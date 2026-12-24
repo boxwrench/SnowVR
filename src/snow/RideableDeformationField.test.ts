@@ -14,6 +14,8 @@ function brush(overrides: Partial<RideableDeformationBrush> = {}): RideableDefor
     ice: 0,
     wetness: 0,
     affectsRide: true,
+    maxDepression: 1,
+    maxBerm: 1,
     ...overrides,
   }
 }
@@ -88,5 +90,20 @@ describe('rideable deformation field', () => {
     expect(wetField.getHeight(1.7, 0)).toBeGreaterThan(
       dryField.getHeight(1.7, 0) + 0.5,
     )
+  })
+
+  it('keeps a capped brush shallow however long it is stamped', () => {
+    const field = new RideableDeformationField()
+    const carve = brush({ depth: 1, berm: 1, maxDepression: 0.2, maxBerm: 0.15 })
+    for (let frame = 0; frame < 72; frame += 1) field.update(1 / 72, carve, 0)
+
+    let largest = 0
+    for (let x = -4; x <= 4; x += 0.25) {
+      for (let z = -4; z <= 4; z += 0.25) {
+        largest = Math.max(largest, Math.abs(field.getHeightOffset(x, z)))
+      }
+    }
+    expect(largest).toBeGreaterThan(0.1)
+    expect(largest).toBeLessThanOrEqual(0.28)
   })
 })

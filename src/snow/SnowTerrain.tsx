@@ -23,7 +23,24 @@ export interface BrushState {
   ice: number
   wetness: number
   affectsRide: boolean
+  maxDepression: number
+  maxBerm: number
 }
+
+export function createIdleBrush(): BrushState {
+  return {
+    pos: new THREE.Vector3(999, 999, 0.5),
+    depth: 0,
+    berm: 1.2,
+    ice: 0,
+    wetness: 0,
+    affectsRide: false,
+    maxDepression: 1,
+    maxBerm: 1,
+  }
+}
+
+const IDLE_BRUSH = createIdleBrush()
 
 interface SnowTerrainProps {
   readonly brushRef: React.RefObject<BrushState>
@@ -101,14 +118,7 @@ export function SnowTerrain({
   }, [deformationBuffer, snowMaterial, terrainGradientMap, terrainHeightMap])
 
   useFrame((_, delta) => {
-    const brush = brushRef.current ?? {
-      pos: new THREE.Vector3(999, 999, 0.5),
-      depth: 0,
-      berm: 1.2,
-      ice: 0,
-      wetness: 0,
-      affectsRide: false,
-    }
+    const brush = brushRef.current ?? IDLE_BRUSH
 
     // The GPU deformation texture and the CPU collision mirror are two views of
     // one simulation, so they must be suspended and resumed together. Gating
@@ -123,16 +133,7 @@ export function SnowTerrain({
 
     if (activityStep.shouldSimulate) {
       // Update GPU ping-pong deformation FBO with direct ref read
-      deformationBuffer.update(
-        gl,
-        delta,
-        brush.pos,
-        brush.depth,
-        brush.berm,
-        brush.ice,
-        brush.wetness,
-        windDecay
-      )
+      deformationBuffer.update(gl, delta, brush, windDecay)
       deformationField.update(delta, brush, windDecay)
     }
 

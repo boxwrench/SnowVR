@@ -9,6 +9,12 @@ import {
   SkiPenguinCharacter,
   type CharacterMotion,
 } from '../character/SkiPenguinCharacter'
+import {
+  CARVE_MAX_BERM,
+  CARVE_MAX_DEPRESSION,
+  CARVE_MIN_RADIUS,
+  CARVE_TRAIL_OFFSET,
+} from '../snow/brushCaps'
 import { TERRAIN_HALF_SIZE } from '../snow/terrainMath'
 import {
   createMovementKeyState,
@@ -349,6 +355,8 @@ export function SnowSurferController({
         brushRef.current.ice = activeSpell.brushIce * mult
         brushRef.current.wetness = activeSpell.brushWetness * mult
         brushRef.current.affectsRide = true
+        brushRef.current.maxDepression = 1
+        brushRef.current.maxBerm = 1
 
         // Trigger VR Controller Haptics while casting
         if (rightGamepad && now - lastHapticTime.current >= 60) {
@@ -360,15 +368,17 @@ export function SnowSurferController({
         }
       } else if (speed > 0.5) {
         brushRef.current.pos.set(
-          position.current.x,
-          position.current.z,
-          0.45 + speed * 0.015
+          position.current.x - moveDir.x * CARVE_TRAIL_OFFSET,
+          position.current.z - moveDir.z * CARVE_TRAIL_OFFSET,
+          Math.max(CARVE_MIN_RADIUS, 0.45 + speed * 0.015),
         )
         brushRef.current.depth = 0.35 * (0.6 + speed * 0.02)
         brushRef.current.berm = 0.6 * (0.6 + Math.abs(bankRoll.current) * 2.0)
         brushRef.current.ice = 0.2
         brushRef.current.wetness = 0.0
         brushRef.current.affectsRide = false
+        brushRef.current.maxDepression = CARVE_MAX_DEPRESSION
+        brushRef.current.maxBerm = CARVE_MAX_BERM
       } else {
         brushRef.current.depth = 0
         brushRef.current.berm = 0

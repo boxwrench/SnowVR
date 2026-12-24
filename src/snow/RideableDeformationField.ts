@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { applyCapped } from './brushCaps'
 import { getReferenceFrameScale } from './simulationTiming'
 import { getTerrainHeight, TERRAIN_SIZE } from './terrainMath'
 
@@ -15,6 +16,8 @@ export interface RideableDeformationBrush {
   readonly ice: number
   readonly wetness: number
   readonly affectsRide: boolean
+  readonly maxDepression: number
+  readonly maxBerm: number
 }
 
 function clamp01(value: number): number {
@@ -116,16 +119,22 @@ export class RideableDeformationField {
 
         const index = row * this.resolution + column
         if (brush.depth >= 0) {
-          this.depression[index] = clamp01(
-            this.depression[index] + stamp * brush.depth * 0.45 * frameScale,
+          this.depression[index] = applyCapped(
+            this.depression[index],
+            stamp * brush.depth * 0.45 * frameScale,
+            brush.maxDepression,
           )
-          this.berm[index] = clamp01(
-            this.berm[index] + bermRing * brush.depth * brush.berm * 0.55 * frameScale,
+          this.berm[index] = applyCapped(
+            this.berm[index],
+            bermRing * brush.depth * brush.berm * 0.55 * frameScale,
+            brush.maxBerm,
           )
         } else {
           const buildHeight = -brush.depth
-          this.berm[index] = clamp01(
-            this.berm[index] + stamp * buildHeight * 0.6 * frameScale,
+          this.berm[index] = applyCapped(
+            this.berm[index],
+            stamp * buildHeight * 0.6 * frameScale,
+            brush.maxBerm,
           )
           this.depression[index] = Math.max(
             0,

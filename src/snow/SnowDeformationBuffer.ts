@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { withPreservedRenderTarget } from '../rendering/renderTargetState'
+import type { RideableDeformationBrush } from './RideableDeformationField'
 import { getReferenceFrameScale } from './simulationTiming'
 
 // High-fidelity FBO ping-pong compute shader: 4-channel surface state (R=depth, G=berm/height, B=ice, A=wetness)
@@ -11,12 +12,19 @@ uniform float uBrushDepth; // Positive = depress/trench, negative = build height
 uniform float uBrushBerm;  // Side berm height multiplier
 uniform float uBrushIce;   // Ice compression factor
 uniform float uBrushWetness; // Water slush factor
+uniform float uMaxDepression; // Stamping never pushes past these caps...
+uniform float uMaxBerm;       // ...but never lowers taller existing snow
 uniform float uWindDecay;  // Refill decay speed
 uniform float uDeltaTime;
 uniform float uFrameScale; // Stamp amount relative to one 72 Hz reference frame
 uniform vec2 uWindVector;  // Prevailing wind direction for anisotropic infill
 
 varying vec2 vUv;
+
+// Mirrors applyCapped in brushCaps.ts.
+float applyCapped(float current, float amount, float cap) {
+  return max(current, min(current + amount, cap));
+}
 
 void main() {
   vec2 texel = 1.0 / uResolution;
@@ -49,12 +57,12 @@ void main() {
 
   if (uBrushDepth >= 0.0) {
     // DIG / TRENCH / MELT MODE
-    depression = clamp(depression + stamp * uBrushDepth * 0.45 * uFrameScale, 0.0, 1.0);
-    berm = clamp(berm + bermRing * uBrushDepth * uBrushBerm * 0.55 * uFrameScale, 0.0, 1.0);
+    depression = applyCapped(depression, stamp * uBrushDepth * 0.45 * uFrameScale, uMaxDepression);
+    berm = applyCapped(berm, bermRing * uBrushDepth * uBrushBerm * 0.55 * uFrameScale, uMaxBerm);
   } else {
     // BUILD HEIGHT / VORTEX MOUNTAIN MODE
     float buildHeight = -uBrushDepth;
-    berm = clamp(berm + stamp * buildHeight * 0.6 * uFrameScale, 0.0, 1.0);
+    berm = applyCapped(berm, stamp * buildHeight * 0.6 * uFrameScale, uMaxBerm);
     depression = max(0.0, depression - stamp * buildHeight * 0.5 * uFrameScale);
   }
 
@@ -126,6 +134,8 @@ export class SnowDeformationBuffer {
         uBrushBerm: { value: 1.2 },
         uBrushIce: { value: 0.0 },
         uBrushWetness: { value: 0.0 },
+        uMaxDepression: { value: 1 },
+        uMaxBerm: { value: 1 },
         uWindDecay: { value: 0.15 },
         uWindVector: { value: new THREE.Vector2(1.0, 0.3).normalize() },
         uDeltaTime: { value: 0.016 },
@@ -144,22 +154,20 @@ export class SnowDeformationBuffer {
   public update(
     renderer: THREE.WebGLRenderer,
     deltaTime: number,
-    brushPos: THREE.Vector3,
-    brushDepth: number,
-    brushBerm: number,
-    brushIce: number,
-    brushWetness: number,
-    windDecay: number
+    brush: RideableDeformationBrush,
+    windDecay: number,
   ) {
     const readTarget = this.isA ? this.targetA : this.targetB
     const writeTarget = this.isA ? this.targetB : this.targetA
 
     this.simMaterial.uniforms.uCurrentState.value = readTarget.texture
-    this.simMaterial.uniforms.uBrushPos.value.copy(brushPos)
-    this.simMaterial.uniforms.uBrushDepth.value = brushDepth
-    this.simMaterial.uniforms.uBrushBerm.value = brushBerm
-    this.simMaterial.uniforms.uBrushIce.value = brushIce
-    this.simMaterial.uniforms.uBrushWetness.value = brushWetness
+    this.simMaterial.uniforms.uBrushPos.value.copy(brush.pos)
+    this.simMaterial.uniforms.uBrushDepth.value = brush.depth
+    this.simMaterial.uniforms.uBrushBerm.value = brush.berm
+    this.simMaterial.uniforms.uBrushIce.value = brush.ice
+    this.simMaterial.uniforms.uBrushWetness.value = brush.wetness
+    this.simMaterial.uniforms.uMaxDepression.value = brush.maxDepression
+    this.simMaterial.uniforms.uMaxBerm.value = brush.maxBerm
     this.simMaterial.uniforms.uWindDecay.value = windDecay
     this.simMaterial.uniforms.uDeltaTime.value = Math.min(deltaTime, 0.05)
     this.simMaterial.uniforms.uFrameScale.value = getReferenceFrameScale(deltaTime)

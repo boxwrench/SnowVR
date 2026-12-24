@@ -17,7 +17,7 @@ import {
   markContextLost,
   markContextRestored,
 } from './rendering/contextLoss'
-import { SnowTerrain, type BrushState } from './snow/SnowTerrain'
+import { createIdleBrush, SnowTerrain, type BrushState } from './snow/SnowTerrain'
 import { RideableDeformationField } from './snow/RideableDeformationField'
 import { DevOverlay } from './ui/DevOverlay'
 import { SpellBar } from './ui/SpellBar'
@@ -63,14 +63,7 @@ export function App() {
   const deformationField = useMemo(() => new RideableDeformationField(), [])
 
   // Single mutable BrushState ref to prevent per-frame React re-renders!
-  const brushRef = useRef<BrushState>({
-    pos: new THREE.Vector3(999, 999, 0.5),
-    depth: 0,
-    berm: 1.2,
-    ice: 0,
-    wetness: 0,
-    affectsRide: false,
-  })
+  const brushRef = useRef<BrushState>(createIdleBrush())
 
   // Dev controls state
   const [windDecay, setWindDecay] = useState(0.15)
