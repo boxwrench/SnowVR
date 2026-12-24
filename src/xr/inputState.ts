@@ -29,14 +29,18 @@ export interface SurferTelemetry {
   readonly isCasting: boolean
 }
 
-const CAST_KEYS = new Set(['e', 'shift'])
+/** KeyboardEvent.code values, so casting survives layout and modifier changes. */
+const CAST_CODES = new Set(['KeyE', 'ShiftLeft', 'ShiftRight'])
 
-export function updateCastingKeys(pressedKeys: Set<string>, key: string, pressed: boolean): boolean {
-  const normalizedKey = key.toLowerCase()
-  if (!CAST_KEYS.has(normalizedKey)) return pressedKeys.size > 0
+export function isCastingCode(code: string): boolean {
+  return CAST_CODES.has(code)
+}
 
-  if (pressed) pressedKeys.add(normalizedKey)
-  else pressedKeys.delete(normalizedKey)
+export function updateCastingKeys(pressedKeys: Set<string>, code: string, pressed: boolean): boolean {
+  if (!isCastingCode(code)) return pressedKeys.size > 0
+
+  if (pressed) pressedKeys.add(code)
+  else pressedKeys.delete(code)
   return pressedKeys.size > 0
 }
 

@@ -89,7 +89,9 @@ void main() {
   // Slope calculation for triplanar rock shading on steep faces
   vSlope = 1.0 - max(0.0, dot(vWorldNormal, vec3(0.0, 1.0, 0.0)));
   
-  vec4 clipPos = projectionMatrix * modelViewMatrix * vec4(displacedPosition, 1.0);
+  // fog_vertex reads this exact name; without it the program never links.
+  vec4 mvPosition = modelViewMatrix * vec4(displacedPosition, 1.0);
+  vec4 clipPos = projectionMatrix * mvPosition;
   vClipPos = clipPos;
   gl_Position = clipPos;
 

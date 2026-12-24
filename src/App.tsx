@@ -122,12 +122,21 @@ export function App() {
       }
     }
 
+    // Keyup and mouseup never arrive once focus is lost, so release explicitly.
+    const releaseCasting = () => {
+      castingKeysRef.current.clear()
+      mouseCastingRef.current = false
+      setDesktopCasting(false)
+    }
+
+    window.addEventListener('blur', releaseCasting)
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('keyup', handleKeyUp)
     window.addEventListener('mousedown', handleMouseDown)
     window.addEventListener('mouseup', handleMouseUp)
 
     return () => {
+      window.removeEventListener('blur', releaseCasting)
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('mousedown', handleMouseDown)
@@ -146,7 +155,7 @@ export function App() {
   }
 
   return (
-    <div className="app-container">
+    <div className="app-container" data-casting={isCasting}>
       {/* Glassmorphic UI Overlays */}
       <header className="overlay-panel header-overlay">
         <h1 className="header-title">SnowVR Quest Downhill</h1>

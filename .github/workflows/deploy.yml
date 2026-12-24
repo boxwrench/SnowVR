@@ -37,6 +37,12 @@ jobs:
       - name: Validate and build SnowVR demo
         run: npm run validate
 
+      - name: Install test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Check the built game in a real browser
+        run: npm run test:browser
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 

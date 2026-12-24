@@ -14,10 +14,11 @@ const button = (pressed = false) => ({ pressed })
 describe('desktop input state', () => {
   it('keeps casting active until every casting key is released', () => {
     const keys = new Set<string>()
-    expect(updateCastingKeys(keys, 'Shift', true)).toBe(true)
-    expect(updateCastingKeys(keys, 'e', true)).toBe(true)
-    expect(updateCastingKeys(keys, 'Shift', false)).toBe(true)
-    expect(updateCastingKeys(keys, 'e', false)).toBe(false)
+    expect(updateCastingKeys(keys, 'ShiftLeft', true)).toBe(true)
+    expect(updateCastingKeys(keys, 'KeyE', true)).toBe(true)
+    expect(updateCastingKeys(keys, 'ShiftLeft', false)).toBe(true)
+    expect(updateCastingKeys(keys, 'KeyE', false)).toBe(false)
+    expect(updateCastingKeys(keys, 'KeyW', true)).toBe(false)
   })
 
   it('updates and resets movement keys', () => {
