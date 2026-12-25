@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## [0.3.0] - 2026-12-25
+
+SnowVR becomes a game: a run from the summit to the village, with obstacles in
+the way and four powers that reshape real-looking snow to get past them.
+
+### Highlights
+
+- A 460 m run through deep powder, a snow wall, a winding gully and a chasm.
+- Raise, Push, Carve and Freeze answer the trigger at once, and show on the penguin.
+- Flips and spins, praised in full nineties style.
+- Twelve stranded penguins to bring home, and animals along the way.
+- Low sun, long shadows, and snow that slides, sprays and sparkles.
+- Music for the ride and for the village.
 
 ### Fixed
 
@@ -123,4 +135,5 @@ browsers.
   collision, surface physics, XR session policy, input, aiming, camera
   behavior, loop transitions, performance statistics, and production builds.
 
+[0.3.0]: https://github.com/boxwrench/SnowVR/releases/tag/v0.3.0
 [0.1.0]: https://github.com/boxwrench/SnowVR/releases/tag/v0.1.0
