@@ -496,7 +496,13 @@ try {
   const baseUrl = `http://127.0.0.1:${port}/SnowVR/`
   // ONLY=runGully,wall plays just those, for a closer look while working.
   const only = process.env.ONLY?.split(',')
-  const queue = Object.entries(SCENARIOS).filter(([name]) => !only || only.includes(name))
+  // SHARD=2/4 plays every fourth scenario from the second, so machines can share the work.
+  const [shard, shards] = (process.env.SHARD ?? '1/1').split('/').map(Number)
+  assert(shard >= 1 && shard <= shards, `SHARD should look like 2/4, not ${process.env.SHARD}`)
+  const queue = Object.entries(SCENARIOS)
+    .filter(([name]) => !only || only.includes(name))
+    .filter((_, i) => i % shards === shard - 1)
+  assert(queue.length > 0, 'no scenarios to play')
   const results = []
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {

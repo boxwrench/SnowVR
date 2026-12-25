@@ -16,10 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,19 +34,57 @@ jobs:
       - name: Validate and build SnowVR demo
         run: npm run validate
 
+      - name: Upload dist artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './dist'
+
+  # The runners have no graphics card, so four of them share the playing.
+  browser:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The very files that will be published, not a second build of them.
+      - name: Download the built game
+        uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+
+      - name: Unpack the built game
+        run: mkdir dist && tar -xf artifact.tar -C dist
+
       - name: Install test browser
         run: npx playwright install --with-deps chromium
 
       - name: Check the built game in a real browser
         run: npm run test:browser
+        env:
+          SHARD: ${{ matrix.shard }}/4
 
+  deploy:
+    needs: browser
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
-
-      - name: Upload dist artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: './dist'
 
       - name: Deploy to GitHub Pages
         id: deployment
