@@ -12,8 +12,12 @@ const FARTHEST = 22
 const PAINT_REACH = 20
 const PAINT_STEP = 3.5
 const RIBBON_STEP = RIBBON_PIECE - 0.4
+/** Metres of fall within 4 m that mark a chasm, not a ledge or a ramp's back. */
+const CHASM_DROP = 8
 /** Ground this far below the ice's level counts as a gap to bridge. */
 const GAP = 2
+const FAR_SIDE = 40
+const STEEPEST_ICE = 0.15
 
 /** Decides where a cast lands and hands it to the snow, or to the ice ribbon. */
 export class Caster {
@@ -28,22 +32,30 @@ export class Caster {
     private readonly surface: RideSurface,
   ) {}
 
-  /** Distance ahead to the foot of a drift, or to the edge of a drop. */
+  /** Distance ahead to the foot of a drift, or to the brink of a chasm. */
   private seek(rider: RiderState, what: 'drift' | 'drop'): number | null {
     const sin = Math.sin(rider.heading)
     const cos = Math.cos(rider.heading)
     const { x, z } = rider.position
-    let before = this.surface.getSnowHeight(x, z)
+    const start = this.surface.getSnowHeight(x, z)
     for (let d = 0.5; d <= SEEK; d += 0.5) {
       const px = x + sin * d
       const pz = z + cos * d
       if (what === 'drift') {
-        if (sampleCourse(1, px, pz) > 0.4 && this.surface.getSnowHeight(px, pz) - before > -0.5) return d
-      } else {
-        const height = this.surface.getSnowHeight(px, pz)
-        if (before - height > 1) return d - 0.5
-        before = height
+        if (sampleCourse(1, px, pz) > 0.4) return d
+        continue
       }
+      const height = this.surface.getSnowHeight(px, pz)
+      // Rock in the way: whatever lies beyond is not on this path.
+      if (height > start + 3) return null
+      const beyond = this.surface.getSnowHeight(px + sin * 4, pz + cos * 4)
+      if (height - beyond <= CHASM_DROP) continue
+      // Found within a few metres; now walk up to the very edge.
+      let edge = d
+      while (this.surface.getSnowHeight(x + sin * (edge + 0.5), z + cos * (edge + 0.5)) > height - 0.5) {
+        edge += 0.5
+      }
+      return edge
     }
     return null
   }
@@ -130,10 +142,15 @@ export class Caster {
       const nextX = this.lastX + (dx / left) * step
       const nextZ = this.lastZ + (dz / left) * step
       if (overGap) {
-        // Ease toward the height the rider left from, which the far side shares.
-        this.level += Math.max(-0.25, Math.min(0.25, rider.checkpoint.y - this.level))
-          * (rider.checkpoint.z > 0 ? 1 : 0)
-        this.ribbon.extend((this.lastX + nextX) / 2, this.level, (this.lastZ + nextZ) / 2, heading)
+        const slope = this.slopeToFarSide(dx / left, dz / left)
+        this.ribbon.extend(
+          (this.lastX + nextX) / 2,
+          this.level + (slope * step) / 2,
+          (this.lastZ + nextZ) / 2,
+          heading,
+          slope,
+        )
+        this.level += slope * step
       } else {
         this.shapes.add(createShape(power, this.lastX, this.lastZ, heading, 1))
         if (rider.grounded || ground > this.level - GAP) this.level = ground
@@ -151,6 +168,19 @@ export class Caster {
       laid += 1
     }
     return laid
+  }
+
+  /** Grade that brings the ice level with the snow beyond the gap, if any is in reach. */
+  private slopeToFarSide(dirX: number, dirZ: number): number {
+    for (let d = 1; d <= FAR_SIDE; d += 1) {
+      const height = this.surface.getSnowHeight(this.lastX + dirX * d, this.lastZ + dirZ * d)
+      if (height < this.level - GAP) continue
+      // Partway up the far wall is not yet the far side.
+      const beyond = this.surface.getSnowHeight(this.lastX + dirX * (d + 1), this.lastZ + dirZ * (d + 1))
+      if (beyond - height > 0.25) continue
+      return Math.max(-STEEPEST_ICE, Math.min(STEEPEST_ICE, (height - this.level) / d))
+    }
+    return 0
   }
 
   /** Ends the stroke; the next one starts at the board again. */

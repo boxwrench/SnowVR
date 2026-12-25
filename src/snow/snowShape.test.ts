@@ -93,6 +93,38 @@ describe('carve and freeze', () => {
     expect(Math.max(...banks)).toBeGreaterThan(1.2)
   })
 
+  it('can always be ridden out of at its far end', () => {
+    const field = cast([createShape('carve', 0, 30, 0, 1)], 30, 5)
+    for (let z = 32; z < 42; z += CELL) {
+      const climb = (field.getHeightOffset(0, z + CELL) - field.getHeightOffset(0, z)) / CELL
+      expect(climb, `z = ${z}`).toBeLessThan(0.8)
+    }
+  })
+
+  it('stays open around a bend, whichever piece was cut first', () => {
+    const pieces: SnowShape[] = []
+    let x = 0
+    let z = 20
+    for (let i = 0; i < 9; i += 1) {
+      const heading = Math.sin(i * 1.7) * 1.1
+      pieces.push({ ...createShape('carve', x, z, heading, 1), length: 3.5 })
+      x += Math.sin(heading) * 3.5
+      z += Math.cos(heading) * 3.5
+    }
+    for (const order of [pieces, [...pieces].reverse()]) {
+      const field = cast(order, 40, 3)
+      for (const piece of pieces) {
+        for (const u of [0.5, 1.75, 3]) {
+          const height = field.getHeightOffset(
+            piece.x + Math.sin(piece.heading) * u,
+            piece.z + Math.cos(piece.heading) * u,
+          )
+          expect(height).toBeLessThan(-1.2)
+        }
+      }
+    }
+  })
+
   it('freezes a rideable strip without changing its height', () => {
     const field = cast([createShape('freeze', 0, 30, 0, 1)], 30)
     expect(field.getIce(0, 32)).toBeGreaterThan(0.9)

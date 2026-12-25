@@ -35,7 +35,8 @@ export class RideSurface implements Ground {
   }
 
   public getPowder(x: number, z: number): number {
-    return sampleCourse(3, x, z)
+    // Pressed snow is firm enough to ride however deep it was.
+    return sampleCourse(3, x, z) * (1 - Math.min(1, this.snow.getPacked(x, z) * 1.5))
   }
 
   /** The snow alone, ignoring any bridge. */

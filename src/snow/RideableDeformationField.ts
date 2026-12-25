@@ -17,7 +17,14 @@ import {
   REFILL_FADE_TO,
   slideStep,
 } from './slide'
-import { evaluateShape, shapeReach, type ShapeSample, type SnowShape } from './snowShape'
+import {
+  BANK_FADE_FROM,
+  BANK_FADE_TO,
+  evaluateShape,
+  shapeReach,
+  type ShapeSample,
+  type SnowShape,
+} from './snowShape'
 import { TERRAIN_SIZE } from './terrainMath'
 
 const DEFAULT_RESOLUTION = 257
@@ -156,6 +163,11 @@ export class RideableDeformationField {
     return Math.max(0, this.sampleChannel(this.ice, x, z))
   }
 
+  /** 1 where a power has pressed the snow firm. */
+  public getPacked(x: number, z: number): number {
+    return Math.max(0, -this.sampleChannel(this.ice, x, z))
+  }
+
   public getWetness(x: number, z: number): number {
     return this.sampleChannel(this.wetness, x, z)
   }
@@ -185,6 +197,9 @@ export class RideableDeformationField {
         const x = (column / (this.resolution - 1) - 0.5) * TERRAIN_SIZE
         const i = row * this.resolution + column
         evaluateShape(shape, x, z, sampleCourse(1, x, z), sample)
+        if (shape.kind === 'carve') {
+          sample.raise *= 1 - smoothstep(BANK_FADE_FROM, BANK_FADE_TO, this.depression[i])
+        }
         this.berm[i] = Math.max(
           Math.min(this.berm[i], MAX_RAISED_UNITS * (1 - sample.clear)),
           sample.raise / METRES_PER_BERM_UNIT,

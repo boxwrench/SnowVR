@@ -19,6 +19,9 @@ const DRIFT_HEIGHT = 5
 const CANYON_HEIGHT = 12
 const CHASM_DEPTH = 17
 const GULLY_SWING = 9.5
+/** The bends hold soft snow: not a bog, but slow without a channel. */
+const GULLY_BENDS = [190, 282] as const
+const SOFT_GULLY = 0.4
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value))
@@ -55,7 +58,7 @@ export function courseDrift(x: number, z: number): number {
 
 /** Depth of unpacked snow, 0 to 1. Boards sink and crawl where it is 1. */
 export function coursePowder(_x: number, z: number): number {
-  return within(COURSE.powder, 4, z)
+  return Math.max(within(COURSE.powder, 4, z), SOFT_GULLY * within(GULLY_BENDS, 8, z))
 }
 
 /** How far into the canyon rock this point is: 0 on the floor, 1 on the plateau. */

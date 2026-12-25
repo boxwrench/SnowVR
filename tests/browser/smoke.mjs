@@ -246,6 +246,20 @@ const SCENARIOS = {
     console.log(`  after the chasm: z ${position[2].toFixed(1)}, grounded ${grounded}`)
     assert(grounded && position[2] > 300 && position[2] < 320, 'the rider should be back at the near edge')
   },
+  /** Freeze, held from before the edge, carries the rider over the chasm. */
+  async bridge(page) {
+    await page.evaluate(() => window.__snowvr.teleport(0, 306))
+    await page.keyboard.press('4')
+    await page.mouse.move(VIEWPORT.width * 0.5, VIEWPORT.height * 0.5)
+    await page.keyboard.down('e')
+    await play(page, 0.3)
+    await page.keyboard.down('w')
+    await page.waitForFunction(() => window.__snowvr.rider().position[2] > 331, null, { timeout: 30000 })
+    await page.screenshot({ path: `${SHOT_DIR}/bridgeMiddle.png` })
+    await page.waitForFunction(() => window.__snowvr.rider().position[2] > 346, null, { timeout: 30000 })
+    const { position, grounded } = await page.evaluate(() => window.__snowvr.rider())
+    console.log(`  over the bridge: z ${position[2].toFixed(1)}, grounded ${grounded}`)
+  },
   /** Letting go of the window abandons the cast; a key tap makes a real one. */
   async cast(page) {
     await hold(page, 'e', 0.3)
@@ -339,6 +353,59 @@ for (const z of !USE_GPU ? [] : [100, 140, 172, 235, 306, 372, 430]) {
   }
 }
 
+/**
+ * The course played with real keys: steering for the riding line, and using a
+ * power between two distances. In four parts, which run at the same time.
+ */
+const LEGS = {
+  Powder: { from: 60, to: 128, key: '4', hold: [62, 122], look: 95 },
+  Wall: { from: 126, to: 176, key: '2', hold: [130, 131], look: 150 },
+  Gully: { from: 176, to: 296, key: '3', hold: [178, 284], look: 235 },
+  Village: { from: 292, to: 455, key: '1', hold: [294, 295], look: 326 },
+}
+for (const [name, leg] of USE_GPU ? Object.entries(LEGS) : []) {
+  SCENARIOS[`run${name}`] = async (page) => {
+    await page.evaluate(({ from }) => window.__snowvr.teleport(window.__snowvr.lineAt(from), from), leg)
+    await page.keyboard.press(leg.key)
+    await page.mouse.move(VIEWPORT.width * 0.5, VIEWPORT.height * 0.5)
+    const started = await page.evaluate(() => window.__snowvr.gameTime())
+    await page.evaluate(({ hold }) => {
+      const down = {}
+      const key = (k, code, on) => {
+        if (Boolean(down[k]) === on) return
+        down[k] = on
+        window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { key: k, code }))
+      }
+      const steer = () => {
+        const { position: [x, , z], heading, speed } = window.__snowvr.rider()
+        const ahead = 8 + speed * 0.35
+        const off = Math.atan2(window.__snowvr.lineAt(z + ahead) - x, ahead) - heading
+        key('w', 'KeyW', true)
+        key(' ', 'Space', true)
+        key('a', 'KeyA', off > 0.06)
+        key('d', 'KeyD', off < -0.06)
+        key('e', 'KeyE', z >= hold[0] && z < hold[1])
+        requestAnimationFrame(steer)
+      }
+      steer()
+    }, leg)
+    const reach = async (z) => {
+      try {
+        await page.waitForFunction((to) => window.__snowvr.rider().position[2] >= to, z, { timeout: 20000 })
+      } catch {
+        await page.screenshot({ path: `${SHOT_DIR}/stuck${name}.png` })
+        const rider = await page.evaluate(() => window.__snowvr.rider())
+        throw new Error(`never reached z = ${z}: ${JSON.stringify(rider)}`)
+      }
+    }
+    await reach(leg.look)
+    await page.screenshot({ path: `${SHOT_DIR}/look${name}.png` })
+    await reach(leg.to)
+    const seconds = await page.evaluate((from) => window.__snowvr.gameTime() - from, started)
+    console.log(`  ${name}: ${leg.to - leg.from} m in ${seconds.toFixed(1)} s`)
+  }
+}
+
 async function runScenario(browser, baseUrl, name, act) {
   const page = await browser.newPage({ viewport: VIEWPORT })
   const problems = []
@@ -377,7 +444,9 @@ try {
   browser = await chromium.launch({ channel: 'chromium', args: GPU_ARGS })
   const { port } = server.httpServer.address()
   const baseUrl = `http://127.0.0.1:${port}/SnowVR/`
-  const queue = Object.entries(SCENARIOS)
+  // ONLY=runGully,wall plays just those, for a closer look while working.
+  const only = process.env.ONLY?.split(',')
+  const queue = Object.entries(SCENARIOS).filter(([name]) => !only || only.includes(name))
   const results = []
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {

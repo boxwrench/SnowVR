@@ -57,7 +57,7 @@ const WALL_SLOPE = Math.tan(WALL_ANGLE)
 const WALL_NORMAL_Y = Math.cos(WALL_ANGLE)
 /** The board leaves the snow only if it would clear it by this much this soon. */
 const LAUNCH_LOOKAHEAD = 0.12
-const LAUNCH_CLEARANCE = 0.12
+const LAUNCH_CLEARANCE = 0.2
 const MAX_LIFT = 9
 const POWDER_SPEED = 2.5
 const FALL_DEPTH = 6

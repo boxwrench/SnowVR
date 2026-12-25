@@ -16,7 +16,7 @@ import {
   CARVE_MIN_RADIUS,
   CARVE_TRAIL_OFFSET,
 } from '../snow/brushCaps'
-import { COURSE } from '../course/courseProfile'
+import { COURSE, gullyCentre } from '../course/courseProfile'
 import { createRunCycle, stepRunCycle } from '../course/runCycle'
 import { installTestHook } from '../ui/testHook'
 import {
@@ -27,7 +27,7 @@ import {
   updateMovementKey,
   type SurferTelemetry,
 } from './inputState'
-import { getXrChaseYaw } from './chaseCamera'
+import { clearSightHeight, getXrChaseYaw } from './chaseCamera'
 import { createContactShadowMaterial } from './contactShadowMaterial'
 import { resolveTerrainAim } from './terrainAim'
 import { placeRider, stepRider, type RiderInput } from '../ride/riderMotion'
@@ -168,8 +168,10 @@ export function SnowSurferController({
     rider: () => ({
       position: rider.position.toArray(),
       speed: rider.velocity.length(),
+      heading: rider.heading,
       grounded: rider.grounded,
     }),
+    lineAt: gullyCentre,
   }), [moveRiderTo, rider])
 
   useFrame((_, delta) => {
@@ -369,10 +371,13 @@ export function SnowSurferController({
       -Math.cos(heading) * camDist,
     )
     const targetCamPos = scratch.targetCamPos.copy(position).add(camOffset)
-    // Stay above the snow behind the rider, so a canyon wall never hides them.
-    targetCamPos.y = Math.max(
+    // High enough to see over a canyon wall or a channel's bank.
+    targetCamPos.y = clearSightHeight(
+      position,
+      targetCamPos.x,
       cameraHeight.current + camHeight,
-      snow.getHeight(targetCamPos.x, targetCamPos.z) + 1.2,
+      targetCamPos.z,
+      snow.getHeight,
     )
 
     const camDamp = 1.0 - Math.exp(-8.0 * dt)
@@ -385,7 +390,7 @@ export function SnowSurferController({
         xrOriginRef.current.position.copy(xrOriginPos.current)
         xrOriginRef.current.rotation.y = xrOriginYaw.current
       }
-    } else if (followCamera && speed > 0.2) {
+    } else if (followCamera) {
       camera.position.lerp(targetCamPos, camDamp)
       // Aim past the rider so the run ahead and the peaks share the frame.
       camera.lookAt(

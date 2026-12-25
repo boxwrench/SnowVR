@@ -31,6 +31,10 @@ export const GROW_SECONDS = 0.5
 /** Metres of fall beyond a ramp's lip, and of soft edge around every shape. */
 const LIP_DROP = 1.2
 const MARGIN = 5
+const CHANNEL_EXIT = 4.2
+/** Existing depth, in depression units, over which a new bank gives way to an old channel. */
+export const BANK_FADE_FROM = 0.3
+export const BANK_FADE_TO = 0.8
 /** Order matters: the index is the shape's kind in the shader. */
 export const SHAPE_KINDS: readonly PowerId[] = ['raise', 'push', 'carve', 'freeze']
 
@@ -115,8 +119,10 @@ export function evaluateShape(
     out.dig = Math.max(drift, 0.2) * inside
     out.packed = inside
   } else if (shape.kind === 'carve') {
-    const along = ease(-1.4, 0, u) * (1 - ease(length, length + 1.4, u)) * grown
-    out.dig = 1.8 * (1 - ease(1.5, 2.5, v)) * along
+    // The far end rises gently, or whoever rides in could never ride out.
+    const along = ease(-1.4, 0, u) * (1 - ease(length, length + CHANNEL_EXIT, u)) * grown
+    out.clear = (1 - ease(1.5, 2.5, v)) * along
+    out.dig = 1.8 * out.clear
     out.raise = height * ease(2, half, v) * (1 - ease(half + 0.2, half + 1.5, v)) * along
     out.packed = v < half + 1.5 && along > 0.02 ? 1 : 0
   } else {
@@ -163,9 +169,11 @@ vec4 applyShape(vec4 state, vec4 place, vec4 size, int kind, vec2 ground, float 
     dig = max(drift, 0.2) * inside;
     packed = inside;
   } else if (kind == 2) {
-    float along = smoothstep(-1.4, 0.0, u) * (1.0 - smoothstep(len, len + 1.4, u)) * grown;
-    dig = 1.8 * (1.0 - smoothstep(1.5, 2.5, v)) * along;
-    raise = size.z * smoothstep(2.0, halfWidth, v) * (1.0 - smoothstep(halfWidth + 0.2, halfWidth + 1.5, v)) * along;
+    float along = smoothstep(-1.4, 0.0, u) * (1.0 - smoothstep(len, len + ${CHANNEL_EXIT.toFixed(1)}, u)) * grown;
+    sweep = (1.0 - smoothstep(1.5, 2.5, v)) * along;
+    dig = 1.8 * sweep;
+    raise = size.z * smoothstep(2.0, halfWidth, v) * (1.0 - smoothstep(halfWidth + 0.2, halfWidth + 1.5, v)) * along
+      * (1.0 - smoothstep(${BANK_FADE_FROM.toFixed(1)}, ${BANK_FADE_TO.toFixed(1)}, state.r));
     packed = v < halfWidth + 1.5 && along > 0.02 ? 1.0 : 0.0;
   } else {
     ice = (1.0 - smoothstep(halfWidth - 0.4, halfWidth + 0.2, v))
