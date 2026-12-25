@@ -105,6 +105,7 @@ export function SnowSurferController({
 
   // Desktop Key States
   const keys = useRef(createMovementKeyState())
+  const jumpHeld = useRef(false)
 
   // Reused every frame. Allocating these inside useFrame produced roughly 850
   // objects per second, and the resulting GC pauses are felt as judder in VR.
@@ -234,6 +235,9 @@ export function SnowSurferController({
     input.forward = forwardInput
     input.boost = boostInput
     input.brake = finished ? 3 : 0
+    const jump = questInput.jump || keys.current.jump
+    input.jump = jump && !jumpHeld.current
+    jumpHeld.current = jump
     stepLove(love, flock.following, dt)
     input.love = love.level
     ribbon.step(dt)

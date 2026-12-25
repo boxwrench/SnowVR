@@ -27,6 +27,8 @@ export interface RiderInput {
   brake?: number
   /** Help from the penguins brought along, 0 to 1: a faster board and higher jumps. */
   love?: number
+  /** True on the frame the player presses jump. */
+  jump?: boolean
 }
 
 export interface RiderState {
@@ -82,6 +84,9 @@ const CLIMB_BANK = 1.7
 const LAUNCH_LOOKAHEAD = 0.12
 const LAUNCH_CLEARANCE = 0.2
 const MAX_LIFT = 9
+/** A jump without a ramp: under a metre up, and at speed never long enough for the chasm. */
+const HOP_LIFT = 5
+const HOP_LENGTH = 13
 /** Shares of extra speed, and of extra lift at take-off, with every penguin along. */
 const LOVE_SPEED = 0.25
 const LOVE_LIFT = 0.12
@@ -322,6 +327,17 @@ function isClinging({ position, velocity, grounded }: RiderState, ground: Ground
   return ground.getNormal(position.x, position.z, normal, position.y).y < WALL_NORMAL_Y
 }
 
+/** A small jump from the flat. Not off a steep face, where jump after jump would climb it. */
+function hop(state: RiderState, ground: Ground): void {
+  const { position, velocity } = state
+  if (ground.getNormal(position.x, position.z, normal, position.y).y < WALL_NORMAL_Y) return
+  const speed = Math.max(0.01, Math.hypot(velocity.x, velocity.z))
+  velocity.y = Math.max(0, velocity.y) + Math.min(HOP_LIFT, (TERRAIN_GRAVITY * HOP_LENGTH) / (2 * speed))
+  state.grounded = false
+  state.airTime = 0
+  state.event = 'launch'
+}
+
 /** Advances the rider in place. Results do not depend on the frame rate. */
 export function stepRider(state: RiderState, input: RiderInput, ground: Ground, dt: number): void {
   state.event = 'none'
@@ -338,6 +354,7 @@ export function stepRider(state: RiderState, input: RiderInput, ground: Ground, 
   }
 
   state.bank += (-input.turn * FULL_BANK - state.bank) * (1 - Math.exp(-12 * frame))
+  if (input.jump && state.grounded) hop(state, ground)
   const steps = Math.ceil(frame / SUBSTEP)
   for (let step = 0; step < steps; step += 1) {
     if (state.grounded) stepGrounded(state, input, ground, frame / steps)

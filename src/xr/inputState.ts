@@ -14,6 +14,7 @@ export interface QuestInputState {
   /** In the air, the same two buttons do tricks. */
   readonly flip: boolean
   readonly spin: boolean
+  readonly jump: boolean
   readonly casting: boolean
 }
 
@@ -24,6 +25,7 @@ export interface MovementKeyState {
   right: boolean
   boost: boolean
   spin: boolean
+  jump: boolean
 }
 
 export interface SurferTelemetry {
@@ -55,6 +57,7 @@ export function createMovementKeyState(): MovementKeyState {
     right: false,
     boost: false,
     spin: false,
+    jump: false,
   }
 }
 
@@ -82,6 +85,9 @@ export function updateMovementKey(state: MovementKeyState, key: string, pressed:
     case 'q':
       state.spin = pressed
       return true
+    case 'f':
+      state.jump = pressed
+      return true
     default:
       return false
   }
@@ -94,6 +100,7 @@ export function resetMovementKeys(state: MovementKeyState): void {
   state.right = false
   state.boost = false
   state.spin = false
+  state.jump = false
 }
 
 function sampleThumbstick(gamepad: GamepadState | undefined): { x: number; y: number } {
@@ -131,6 +138,7 @@ export function sampleQuestInput(
     forward: shapeForward(thumbstick.y),
     flip: Boolean(leftGamepad?.buttons[0]?.pressed),
     spin: Boolean(leftGamepad?.buttons[1]?.pressed),
+    jump: Boolean(leftGamepad?.buttons[4]?.pressed),
     boost: Boolean(leftGamepad?.buttons[0]?.pressed || leftGamepad?.buttons[1]?.pressed),
     casting: Boolean(rightGamepad?.buttons[0]?.pressed),
   }

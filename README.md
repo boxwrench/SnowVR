@@ -19,6 +19,7 @@
 |-------|--------|
 | **Left Thumbstick** | Ride and steer |
 | **Left Grip / Trigger** | Speed boost (16 → 28 m/s) |
+| **Left X** | Small jump |
 | **In the air** | Left Trigger flips, Left Grip spins; hold to keep turning |
 | **Right Controller** | Aim |
 | **Right Trigger** | Use your power at once. Sweep up as you pull for a bigger ramp |
@@ -31,6 +32,7 @@
 |-------|--------|
 | **WASD / Arrows** | Ride and steer |
 | **Space** | Speed boost; in the air, a flip |
+| **F** | Small jump |
 | **Q** | In the air, a spin |
 | **1 to 4** | Choose a power |
 | **Click and drag up** | Cast; a longer drag is bigger. Hold to paint with Carve or Freeze |

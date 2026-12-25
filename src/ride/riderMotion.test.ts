@@ -80,6 +80,21 @@ describe('leaving the ground', () => {
     expect(launches).toBe(0)
   })
 
+  it('hops when asked, and lands again further on', () => {
+    const surface = ground(flat)
+    const state = rider(0, 12, surface)
+    let top = 0
+    stepRider(state, { ...COAST, jump: true }, surface, 1 / 72)
+    expect(state).toMatchObject({ grounded: false, event: 'launch' })
+    run(state, COAST, surface, 2, (s) => {
+      top = Math.max(top, s.position.y)
+      return s.event === 'land'
+    })
+    expect(state.event).toBe('land')
+    expect(top).toBeGreaterThan(0.6)
+    expect(top).toBeLessThan(1)
+  })
+
   it('steers in the air, but less than on snow', () => {
     const air = createRider()
     air.position.set(0, 60, 0)
