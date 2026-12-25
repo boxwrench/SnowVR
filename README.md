@@ -46,7 +46,7 @@
 ## 🏗️ Technical Architecture
 
 - **WebXR & Quest 3 Native FFR:** Uses Meta Quest Browser's native Fixed Foveated Rendering (`gl.xr.setFoveation(0.5)`) to optimize stereo GPU rendering headroom.
-- **Toroidal Snow Deformation FBO:** 1024² ping-pong `RGBA16F` half-float render targets tracking 4 surface channels:
+- **Snow Deformation Field:** 1024² ping-pong `RGBA16F` half-float render targets tracking 4 surface channels:
   - **R (Depression):** Trench depth & impact craters
   - **G (Displaced Mass):** Raised side-berms and Vortex Mountains
   - **B (Ice):** Hard ice compression
@@ -55,7 +55,8 @@
 - **3rd-Person VR Chase Rig:** Trailing horizon-stable camera tracking (`<XROrigin>`) following rider position and heading smoothly while preserving free 360° VR head-look.
 - **Adaptive GPGPU Particles:** GPU-driven ping-pong particle system (`GPGPUParticleSystem.ts`) budgeted to 4,096 active particles with automatic idle pause during normal riding.
 - **Zero-Asset Web Audio:** Procedural Web Audio synthesis (`SnowAudioController.tsx`) generating wind hiss and board scrape audio based on velocity.
-- **Unified Atmosphere:** Sky, fog, sun, and backdrop colours resolve from a single `atmosphereConfig.ts` module. The snow shader runs through the standard Three.js tone-mapping, colour-space, and fog chunks so the terrain matches every other material in the scene.
+- **Low Sun and Long Shadows:** An 18° sun, blue shade, sunlit peaks, and a heightfield shadow pass that includes everything you carve or raise. All of it resolves from `atmosphereConfig.ts`.
+- **Snow That Behaves Like Snow:** Loose piles slide to a natural angle, powder flies off the outside of a turn, and ripples, grain, and sparkle are fixed to the ground.
 - **Instanced Slalom Gates:** Single-draw-call instanced slalom poles (`SlalomPoles.tsx`) every 18m for immediate visual scale and speed anchors.
 - **Camera-Following Snowfall:** 1,200 points wrapped toroidally around the viewer, so snowfall density is constant across the whole run.
 - **Performance Monitoring:** Optional real-time FPS, frame time (ms), and native FFR diagnostics (`DevOverlay.tsx`). Enable the head-following headset panel only when profiling with `?dev=1`.
@@ -77,6 +78,7 @@ npm run dev
 npm run typecheck   # TypeScript type checking
 npm run build       # Production build
 npm run validate    # Type checking, unit tests, and production build
+npm run test:browser # Plays the built game in a real browser (run after a build)
 ```
 
 Physical Meta Quest setup and the native-device test gates are documented in

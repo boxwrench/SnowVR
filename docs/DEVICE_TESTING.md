@@ -66,6 +66,15 @@ Verify these interactions with both controllers awake:
 - Casting produces throttled right-controller haptics.
 - Disconnecting or ending the XR session clears casting state.
 
+## Snow gate
+
+- Snow, board trails, and raised shapes are visible in both eyes.
+- Sparkle and ripples stay fixed to the ground while the head moves.
+- Shadows follow newly raised snow without flicker.
+- Powder leaves the outside of a turn and never hides the view ahead.
+- With `?dev=1`, p95 frame time stays below 13.5 ms while riding and casting. If
+  it does not, reduce in this order: spray count, shadow resolution, sparkle.
+
 ## Native Quest verification
 
 Last physically verified on Meta Quest 3 on July 29, 2026:

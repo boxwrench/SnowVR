@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The snow renders again. In 0.2.0 its shader never compiled, because the fog
+  code read a variable that was never declared.
+- E and Shift cast spells on desktop, and casting stops when the window loses focus.
+- Board trails no longer grow into 1.8 m spikes.
+- The snow you see and the snow you ride no longer drift apart over time, when
+  idle, or after the headset sleeps.
+
+### Added
+
+- Low sun, blue shade, new sky, distant ground, and sunlit peaks.
+- Terrain shadows and a long rider shadow.
+- Wind ripples, powder grain, and sparkle fixed to the ground.
+- Loose snow that slides to a natural angle, and powder spray from the board.
+- A browser test that plays the built game and blocks deployment on any shader error.
+
+### Changed
+
+- The rider is the optimized penguin model.
+- Vortex Mountain raises loose snow and no longer lays ice.
+
 ## 0.2.0
 
 ### Fixed

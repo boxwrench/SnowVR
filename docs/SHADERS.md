@@ -36,7 +36,7 @@ mipmap level, and previous XR-enabled state even if a pass throws.
 | B | Ice compression |
 | A | Wetness or slush |
 
-The brush uses the same UV-to-world mapping as the heightfield. Stamp accumulation is scaled by `deltaTime * 72`, preserving the authored 72 Hz strength at 72, 80, 90, and 120 Hz. Diffusion, wind refill, and drying are already elapsed-time based.
+The brush uses the same UV-to-world mapping as the heightfield. Stamp accumulation is scaled by `deltaTime * 72`, preserving the authored 72 Hz strength at 72, 80, 90, and 120 Hz. Sliding, wind refill, and drying are already elapsed-time based.
 
 The rendered displacement is:
 
@@ -46,38 +46,53 @@ deformHeight = (-depression * 1.2 + berm * bermScale) * displacementScale
 ```
 
 The CPU rideable field uses the same brush accumulation and displacement
-weights at terrain-grid resolution. Its decay is an inexpensive approximation
-of the GPU diffusion and wind refill, avoiding a render-target readback stall
-in the XR frame loop.
+weights at terrain-grid resolution. It applies the same sliding rule ten times a
+second, avoiding a render-target readback stall in the XR frame loop.
 
 The wetness-dependent berm scale gives Hydro Stream taller sidewalls while
 leaving dry Vortex Mountain displacement unchanged.
 
-## Displaced normals
+## Sliding snow
 
-Normals sample adjacent base-height vertices and matching deformation coordinates. Because V and world Z are inverted:
+Between each pair of neighbouring cells, loose raised snow moves downhill when
+the height difference exceeds what a 38 degree face can hold:
+
+```text
+excess = heightFrom - heightTo - tan(38 deg) * cellSize
+flow   = min(berm * 0.25, rate * max(0, excess) / 1.8) * (1 - ice) * (1 - wetness)
+```
+
+Both cells read the previous state, so snow is neither created nor lost. `rate`
+never exceeds 0.2, above which four neighbours could overshoot.
+
+## Normals
+
+The vertex shader passes the precomputed base slope. The fragment shader adds
+the deformation slope from central differences one deformation texel (11.7 cm)
+apart. Because V and world Z are inverted:
 
 ```text
 negative world Z -> uv + (0, texel)
 positive world Z -> uv - (0, texel)
 ```
 
-The central-difference normal is:
+## Sun shadows
 
-```text
-normalize(heightNegX - heightPosX, 2 * worldStep, heightNegZ - heightPosZ)
-```
+`SnowShadowPass.ts` first flattens base terrain plus deformation into a
+filterable 512 x 512 height texture, then steps from each texel toward the sun
+with steps that lengthen from 0.35 m to about 58 m. Edges soften with distance
+from the caster. `marchShadow` is the CPU reference used by the tests.
 
 ## Surface shading
 
-`SnowMaterial.ts` combines:
+`shadeSnow` in `snowLightingChunk.ts` combines warm sun, blue skylight, cavity
+occlusion, and light passing through thin edges. `SnowMaterial.ts` adds:
 
-- wrapped sun diffuse and sky ambient;
-- slope-based rock blending;
-- depth-tinted subsurface backscatter;
-- GGX wet/ice specular;
-- Fresnel enhancement in the foveal region;
-- multi-frequency snow micro-normals;
-- screen-space quality tiers for glints and expensive shading.
+- wind ripples and close-range grain;
+- sparkle from random crystal facets, in cells that double in size with distance;
+- GGX highlights and sky reflection on ice and wet snow;
+- rock where the mountain itself is steep;
+- the rider's long shadow.
 
-Native fixed foveation is configured once by the XR store at `0.5`. The material's own foveal quality tiers are a separate shader optimization.
+Every pattern is a function of world position. Nothing may depend on screen
+position: it would slide as the head turns and differ between the eyes.
