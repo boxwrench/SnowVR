@@ -1,6 +1,8 @@
 # SnowVR: Real Snow, Real Powers — Design
 
-Status: awaiting approval. Size: a project, built in four playable stages.
+Status: stage 1 built. Revised 2026-12-24 after the owner played it in a desktop
+browser; the revision awaits approval. Size: a project, built in three playable
+stages.
 
 Items marked **(my call)** were chosen by Claude, not stated by the owner.
 
@@ -13,11 +15,16 @@ The owner agreed that powers should change how you ride, with one avalanche-size
 payoff. Every cast should matter within a second or two, because you are about to
 ride on what you made.
 
+After playing stage 1 the owner asked to "vary the enviroment so the spells
+actually are needed to traverse", then for "some npcs" and to "make the enviroment
+nicers". Powers and the terrain that needs them are therefore built together.
+
 ## Goals
 
 1. A first-time player reacts to the snow before being told to do anything.
 2. Each power visibly changes the ground and changes the ride that follows.
-3. One short run needs every power and ends in an avalanche the player sets off.
+3. One run has an obstacle for every power, and ends in an avalanche the player
+   sets off.
 4. It holds 72 fps on Quest 3, with p95 frame time below 13.5 ms (the v0.2 target).
 
 ## Non-goals
@@ -96,16 +103,18 @@ Claude picked the first; the owner left the technical choice open.
 
 ## Powers
 
-Hold the right trigger and move the controller. The strength of the movement sets
-the size. On desktop, hold the left button and drag. A/B or keys 1–4 still choose
+Raise and Push are single gestures: hold the right trigger and move the controller,
+and the strength of the movement sets the size. Carve and Freeze are painted: they
+keep forming where you aim for as long as you hold. On desktop, hold the left
+button (drag to size Raise and Push) or press E. A/B or keys 1–4 still choose
 the power, so a gesture is never misread as a different one. (my call)
 
 | Power | Gesture | Snow | Effect on the ride |
 |---|---|---|---|
 | **Raise** | Sweep up | A ridge up to 6 m heaves out of the slope, shedding chunks | A ramp for real airtime |
 | **Push** | Thrust forward | A shockwave flattens and throws snow away | Opens blocked paths; breaks the cornice |
-| **Carve** | Drag along the ground | A deep channel with high banks | Banked walls that hold speed in turns |
-| **Freeze** | Sweep sideways | Snow turns to clear ice; over a gap, an ice ribbon grows | Speed, and a landing strip in mid-air |
+| **Carve** | Hold and aim along the ground | A deep channel with high banks | Banked walls that hold speed in turns |
+| **Freeze** | Hold and aim | Snow turns to clear ice; over a gap, an ice ribbon grows | Speed, and a landing strip in mid-air |
 
 Raise, Carve and Freeze grow out of Vortex Mountain, Hydro Stream and Glacier
 Trail. Push replaces Thermal Melt. (my call)
@@ -122,23 +131,55 @@ ground check consults alongside the snow.
 
 ## The mountain
 
-One continuous authored run of about 900 m with no whiteout. (my call)
+One continuous authored run with no whiteout. It is about 460 m until stage 3 adds
+the cornice and run-out. (my call)
 
-1. **Powder bowl:** open and safe. The snow makes its first impression here.
-2. **The wall:** a drift blocks the way. Push through it, or Raise a ramp over it.
-3. **The chasm:** too wide to jump unaided. Raise to launch, Freeze to land.
-4. **The gully:** tight bends where Carve builds banks that keep speed up.
-5. **The cornice:** Push breaks an overhanging ridge and the slope lets go.
-6. **The run-out:** ride the avalanche down to a wide valley. Look back and see the
-   mountain you changed, then choose to ride again.
+| Metres | Place | Obstacle | Without a power | Ways through |
+|---|---|---|---|---|
+| 0–70 | Powder bowl among snow-laden pines | none | | |
+| 70–125 | Meadow of soft pillows | deep powder | about 2.5 m/s | Freeze a road |
+| 150–158 | Canyon mouth, drifted shut | 5 m snow wall | blocked | Push through, or Raise over |
+| 180–290 | Canyon with rock walls | three tight bends | walls scrub off your speed | Carve banks |
+| 320–342 | Blue glacier with ice arches | 22 m chasm | fall, back in a second | Raise and boost, Freeze a bridge, or both |
+| 342–460 | Warm valley with an igloo village | none | | |
 
-Slalom gates are removed. Real peaks replace the backdrop rings.
+- The wall and chasm truly need a power. Powder and bends can be slogged through
+  slowly, so nobody is ever stuck.
+- The far lip of the chasm is level with the near one, so speed alone never clears it.
+- Each obstacle is visible at least 40 m ahead.
+- At the village the run ends. Boost, or a short wait, starts it again from the top.
+- Slalom gates and the whiteout loop are removed.
 
-**Technique:** a pure height function describes the whole run. The detailed 120 m
-window follows the rider in whole-cell steps, and both snow stores use wraparound
-addressing, clearing rows as they enter. A coarse mesh draws the rest of the run.
-Changes that leave the window are lost, except for the large shapes, which are
-kept in a list so they still appear from the valley.
+**Technique:** a pure height function describes the run and is baked once into a
+static texture. The detailed 120 m window follows the rider downhill in steps of four
+mesh cells. The snow texture is already copied each step, so scrolling is an offset on
+that copy, and the CPU store shifts its rows; no wraparound addressing is needed. The
+window never moves sideways. A coarse mesh draws everything outside it. Changes that
+leave the window are lost.
+
+## Scenery
+
+- Each place has its own shapes and colour of air: gold bowl, cool blue canyon,
+  turquoise glacier, warm valley. Colours blend as you ride; the sun never moves.
+- Pines, rocks, ice arches, igloos and flags are instanced low-poly models made in
+  code. They stay out of the riding line and cast long shadows on the snow.
+- An ice cave needs a ceiling the snow surface cannot have, so arches overhead give
+  that feeling instead. (my call)
+
+## Penguins
+
+Small penguins are stranded at each obstacle. Open the way and they hop in line and
+belly-slide down behind you; by the village a dozen are following. (my call)
+
+- They make powers matter to someone, and they teach without text: one is stuck in the
+  powder, some stare up at the wall, some peer into the chasm.
+- They follow the exact path you rode, jumps included, so they never get lost or stuck.
+- They cannot be hurt or lost. If you fall, they wait at the edge with you.
+- They cheer big jumps and clean landings. A crowd greets you at the village.
+- In stage 3 they race the avalanche with you.
+- They are instanced low-poly models. The player's own model is 29,600 triangles and
+  has no skeleton, so a crowd of copies would be too heavy for a Quest and could not
+  move its wings.
 
 ## The avalanche
 
@@ -165,11 +206,10 @@ It is staged for spectacle and reliability:
 
 Each stage is playable and is checked in a headset before the next begins.
 
-1. **Real snow:** the defects above, light, shadows, surface and spray.
-2. **Real powers:** airtime, the four powers, gestures and the ice ribbon, tried in
-   the existing patch.
-3. **The mountain:** the continuous run and its first four sections.
-4. **The avalanche:** cornice, run-out and ending.
+1. **Real snow (built):** the defects above, light, shadows, surface and spray.
+2. **Powers and the run:** airtime, the four powers, the ice ribbon, the 460 m run,
+   scenery and penguins.
+3. **The avalanche:** cornice, slide, run-out and ending.
 
 ## Checking it works
 
@@ -178,10 +218,12 @@ Each stage is playable and is checked in a headset before the next begins.
 - Fixed-viewpoint screenshots of each stage are looked at, not merely generated.
 - Unit tests cover launch, landing, gestures, shapes, window movement and the
   avalanche's pacing.
+- A simulated rider attempts every obstacle without a power, and must fail or crawl,
+  then with each listed solution, and must pass.
 - Frame time is measured on a Quest 3 using the existing `?dev=1` panel. Claude
   cannot do this part; the owner or another headset user must.
 
-If a stage misses the frame budget, reduce in this order: powder cloud count,
+If a stage misses the frame budget, reduce in this order: spray, trees, powder cloud count,
 chunk count, shadow resolution, sparkle detail. Keep the size of the powers.
 
 ## Left to the builder
