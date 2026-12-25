@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Rescued penguins give back: each one makes the board faster and jumps higher, and
+  adds to a trail of light behind it.
+
 ## [0.3.0] - 2026-12-25
 
 SnowVR becomes a game: a run from the summit to the village, with obstacles in

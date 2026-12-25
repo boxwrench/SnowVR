@@ -237,6 +237,39 @@ describe('surfaces', () => {
   })
 })
 
+describe('love', () => {
+  const pace = (love: number, boost: boolean) => {
+    const surface = ground(flat)
+    const state = rider(0, 0, surface)
+    run(state, { ...RIDE, boost, love }, surface, 6)
+    return state.velocity.length()
+  }
+  const leap = (love: number) => {
+    const surface = ground(ramp)
+    const state = rider(5, 20, surface)
+    let highest = 0
+    run(state, { ...COAST, love }, surface, 4, (s) => {
+      highest = Math.max(highest, s.position.y)
+      return s.event === 'land'
+    })
+    return highest - ramp(0, 7.99)
+  }
+
+  it('makes the board faster, by a quarter at most', () => {
+    for (const boost of [false, true]) {
+      expect(pace(0.5, boost)).toBeGreaterThan(pace(0, boost) * 1.08)
+      expect(pace(1, boost) / pace(0, boost)).toBeGreaterThan(1.2)
+      expect(pace(1, boost) / pace(0, boost)).toBeLessThan(1.27)
+    }
+  })
+
+  it('makes jumps higher', () => {
+    expect(leap(0.5)).toBeGreaterThan(leap(0) * 1.15)
+    expect(leap(1)).toBeGreaterThan(leap(0) * 1.35)
+    expect(leap(1)).toBeLessThan(leap(0) * 1.6)
+  })
+})
+
 describe('mishaps', () => {
   const chasm = ground((_x, z) => (z > 320 && z < 342 ? -17 : 0))
 

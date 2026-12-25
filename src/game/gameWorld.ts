@@ -3,6 +3,7 @@ import { type Callouts, createCallouts } from '../callouts/callouts'
 import { Caster } from '../powers/Caster'
 import { createFlock, type Flock } from '../penguins/flock'
 import { FollowTrail } from '../penguins/followTrail'
+import { createLove, type Love } from '../penguins/love'
 import { IceRibbon } from '../ride/IceRibbon'
 import { createRider, placeRider, type RiderState } from '../ride/riderMotion'
 import { RideSurface } from '../ride/RideSurface'
@@ -20,6 +21,7 @@ export interface GameWorld {
   readonly caster: Caster
   readonly flock: Flock
   readonly trail: FollowTrail
+  readonly love: Love
   readonly callouts: Callouts
   readonly tricks: Tricks
   /** Where the player points, on the snow. */
@@ -37,5 +39,5 @@ export function createGameWorld(): GameWorld {
   const flock = createFlock(surface.getStandingHeight)
   const trail = new FollowTrail()
   const callouts = createCallouts()
-  return { snow, shapes, ribbon, surface, rider, caster, flock, trail, callouts, tricks: createTricks(), aim: new THREE.Vector3(0, 0, 8) }
+  return { snow, shapes, ribbon, surface, rider, caster, flock, trail, love: createLove(), callouts, tricks: createTricks(), aim: new THREE.Vector3(0, 0, 8) }
 }

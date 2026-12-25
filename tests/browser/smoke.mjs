@@ -318,6 +318,8 @@ const SCENARIOS = {
     await hold(page, 'w', 1.8)
     const followers = await page.evaluate(() => window.__snowvr.followers())
     assert(followers === 12, `a dozen penguins should follow, not ${followers}`)
+    const love = await page.evaluate(() => window.__snowvr.love())
+    assert(love > 0.7, `their love should be nearly full by now, not ${love.toFixed(2)}`)
   },
   /** Every file loads, casting is heard, and M silences only the music. */
   async sound(page) {

@@ -49,7 +49,7 @@
 | 3 | **Carve** | Cuts a banked channel that presses the snow firm | Hold speed in the gully |
 | 4 | **Freeze** | Lays fast ice, up to 34 m/s, that also spans gaps | Cross deep powder, bridge the chasm |
 
-Most obstacles have more than one answer. Three penguins are stranded at each of the four. Go near them and they ride along beside you to the village.
+Most obstacles have more than one answer. Three penguins are stranded at each of the four. Go near them and they ride along beside you to the village. Their love makes you faster and lifts your jumps, and leaves a trail of light that grows with each one you save.
 
 ### Tricks
 

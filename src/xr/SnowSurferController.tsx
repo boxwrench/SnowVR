@@ -31,6 +31,7 @@ import {
 } from './inputState'
 import { uprightPitch } from '../character/riderPose'
 import { CastAura } from '../powers/CastAura'
+import { stepLove } from '../penguins/love'
 import { stepTricks } from '../tricks/tricks'
 import { clearSightHeight, createView, getXrChaseYaw, stepBlink, stepView } from './chaseCamera'
 import { createContactShadowMaterial } from './contactShadowMaterial'
@@ -78,7 +79,7 @@ export function SnowSurferController({
   const rightController = useXRInputSourceState('controller', 'right')
 
   // Character Physics State
-  const { surface, rider, snow, ribbon, caster, tricks, aim } = world
+  const { surface, rider, snow, ribbon, caster, tricks, aim, flock, love } = world
   const riderInput = useRef<RiderInput>({ turn: 0, forward: 0, boost: false, brake: 0 })
   const runCycle = useRef(createRunCycle())
   /** How the board is drawn: lying across the snow, levelling out in the air. */
@@ -187,7 +188,8 @@ export function SnowSurferController({
       grounded: rider.grounded,
     }),
     lineAt: gullyCentre,
-  }), [moveRiderTo, rider])
+    love: () => love.level,
+  }), [love, moveRiderTo, rider])
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
@@ -232,6 +234,8 @@ export function SnowSurferController({
     input.forward = forwardInput
     input.boost = boostInput
     input.brake = finished ? 3 : 0
+    stepLove(love, flock.following, dt)
+    input.love = love.level
     ribbon.step(dt)
     stepRider(rider, input, surface, dt)
     stepTricks(tricks, rider, questInput.flip || keys.current.boost, questInput.spin || keys.current.spin, dt)

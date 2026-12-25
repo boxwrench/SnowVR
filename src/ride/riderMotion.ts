@@ -25,6 +25,8 @@ export interface RiderInput {
   boost: boolean
   /** Extra friction, used to coast to rest at the end of the run. */
   brake?: number
+  /** Help from the penguins brought along, 0 to 1: a faster board and higher jumps. */
+  love?: number
 }
 
 export interface RiderState {
@@ -80,6 +82,9 @@ const CLIMB_BANK = 1.7
 const LAUNCH_LOOKAHEAD = 0.12
 const LAUNCH_CLEARANCE = 0.2
 const MAX_LIFT = 9
+/** Shares of extra speed, and of extra lift at take-off, with every penguin along. */
+const LOVE_SPEED = 0.25
+const LOVE_LIFT = 0.12
 /** Deep powder is slower than packed snow, never a trap. */
 const POWDER_SPEED = 8
 const POWDER_BOOST_SPEED = 10.5
@@ -190,7 +195,8 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
     * (1 - THREE.MathUtils.smoothstep(iceAmount, 0.15, 0.5))
   const friction = getSurfaceFriction(ice, ground.getWetness(position.x, position.z)) + powder * POWDER_DRAG
   const brake = input.brake ?? 0
-  const topSpeed = THREE.MathUtils.lerp(
+  const eager = 1 + (input.love ?? 0) * LOVE_SPEED
+  const topSpeed = eager * THREE.MathUtils.lerp(
     getSurfaceMaxSpeed(input.boost, ice),
     input.boost ? POWDER_BOOST_SPEED : POWDER_SPEED,
     powder,
@@ -206,7 +212,7 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
   }
   direction.set(Math.sin(state.heading), 0, Math.cos(state.heading))
   const along = velocity.dot(direction)
-  const push = input.forward * (input.boost ? 40 : 25)
+  const push = input.forward * (input.boost ? 40 : 25) * eager
   let pull = push - (friction + brake) * along
   if (input.forward >= 0 && along > 0) {
     // The stick sets the pace, but easing off rolls out instead of stopping dead.
@@ -264,7 +270,7 @@ function stepGrounded(state: RiderState, input: RiderInput, ground: Ground, h: n
       state.grounded = false
       state.airTime = 0
       state.event = 'launch'
-      velocity.y = lift
+      velocity.y = lift > 0 ? lift * (1 + (input.love ?? 0) * LOVE_LIFT) : lift
       return
     }
   }

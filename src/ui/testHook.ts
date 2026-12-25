@@ -18,6 +18,8 @@ export interface SnowTestHook {
   rider(): { position: number[]; speed: number; heading: number; grounded: boolean }
   /** Penguins rescued so far this run. */
   followers(): number
+  /** How much the rescued penguins help, 0 to 1. */
+  love(): number
   /** The words popping up right now, if any. */
   callout(): string | null
   /** What the player hears: files ready, effects started, and music levels. */

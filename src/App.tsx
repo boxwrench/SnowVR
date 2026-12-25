@@ -14,6 +14,7 @@ import { FallingSnowParticles } from './environment/FallingSnowParticles'
 import { FarTerrain } from './environment/FarTerrain'
 import { SnowSpray, type SprayMotion } from './environment/SnowSpray'
 import { createGameWorld } from './game/gameWorld'
+import { LoveTrail } from './penguins/LoveTrail'
 import { Penguins } from './penguins/Penguins'
 import { DesktopHand } from './powers/desktopHand'
 import { PowerCaster } from './powers/PowerCaster'
@@ -277,6 +278,7 @@ export function App() {
 
           <Animals world={world} />
           <Penguins world={world} />
+          <LoveTrail world={world} />
           <CalloutSign world={world} />
           <PraiseBurst world={world} />
           <PowerCaster world={world} powerRef={powerRef} hand={hand} />

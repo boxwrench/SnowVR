@@ -25,6 +25,8 @@ interface Plan {
   speed?: number
   boost?: boolean
   seconds?: number
+  /** How much the rescued penguins help, 0 to 1. */
+  love?: number
   /** Sized casts, made as the rider passes each z. */
   casts?: { at: number; power: PowerId }[]
   /** Held from the first z to the second. */
@@ -66,7 +68,7 @@ export function ride(plan: Plan, world: GameWorld = createGameWorld()): Outcome 
     snow.scrollTo(windowCentreFor(position.z, snow.centreZ))
     snow.update(DT, IDLE, 0.15, shapes.active)
     ribbon.step(DT)
-    stepRider(rider, { turn, forward: 1, boost: plan.boost ?? false }, surface, DT)
+    stepRider(rider, { turn, forward: 1, boost: plan.boost ?? false, love: plan.love }, surface, DT)
     if (!rider.grounded) outcome.airborne += DT
     if (rider.event === 'fall') outcome.falls += 1
     outcome.furthest = Math.max(outcome.furthest, position.z)
@@ -103,6 +105,10 @@ describe('the wall', () => {
       const { furthest } = ride({ from: 110, to: 170, x, boost, speed: 20 })
       expect(furthest, `boost ${boost}`).toBeLessThan(158)
     }
+  })
+
+  it('still needs a power, however many penguins help', () => {
+    expect(ride({ from: 110, to: 170, boost: true, speed: 25, love: 1 }).furthest).toBeLessThan(158)
   })
 
   it('cannot be climbed by weaving at its foot', () => {
@@ -161,6 +167,17 @@ describe('the chasm', () => {
   it.each([6, 14, 22, 28, 34])('cannot be jumped unaided at %i m/s', (speed) => {
     const outcome = ride({ from: near - 14, to: far + 6, speed, boost: true })
     expect(outcome.falls).toBe(1)
+  })
+
+  it.each([20, 34, 42])('still needs a power with every penguin helping, at %i m/s', (speed) => {
+    expect(ride({ from: near - 14, to: far + 6, speed, boost: true, love: 1 }).falls).toBe(1)
+  })
+
+  it.each([0.5, 1])('can be jumped off a ramp and landed with help %f', (love) => {
+    const outcome = ride({
+      from: 292, to: far + 6, speed: 11, boost: true, love, casts: [{ at: 294, power: 'raise' }],
+    })
+    expect(outcome).toMatchObject({ arrived: true, falls: 0 })
   })
 
   it('can be jumped off a ramp with boost', () => {
