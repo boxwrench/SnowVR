@@ -2,18 +2,25 @@
 
 ## Shared base heightfield
 
-`src/snow/terrainMath.ts` evaluates the intended slope, transverse dune ridges, and sastrugi profile once into a 257 x 257 float grid over a 120 m square.
+`src/course/courseMap.ts` bakes the whole 600 m run once into a float texture:
 
-Texture coordinates map to world coordinates as:
+| Channel | Content |
+| --- | --- |
+| R | Ground height in metres |
+| G | Height of drifts, which powers can clear |
+| B | Height of trees, rocks and igloos |
+| A | Powder depth, 0 to 1 |
+
+The detailed terrain is a 120 m window centred on `centreZ`:
 
 ```text
 worldX = (u - 0.5) * 120
-worldZ = (0.5 - v) * 120
+worldZ = centreZ + (0.5 - v) * 120
 ```
 
-Texture V therefore runs opposite world Z. The terrain vertex shader samples texel centers with nearest filtering so every mesh vertex receives exactly the corresponding heightfield value. CPU grounding interpolates the same grid using the same triangle diagonal as Three.js `PlaneGeometry`.
+Texture V therefore runs opposite world Z.
 
-Spell-authored deformation is mirrored by `RideableDeformationField.ts` for
+Deformation is mirrored by `RideableDeformationField.ts` for
 rider collision, aiming, and particle grounding. The board's ordinary carving
 stamp remains visual-only to prevent the rider from sinking into its own
 newly-created track.
@@ -32,8 +39,8 @@ mipmap level, and previous XR-enabled state even if a pass throws.
 | Channel | State |
 | --- | --- |
 | R | Depression depth |
-| G | Berm or spire height |
-| B | Ice compression |
+| G | Raised snow |
+| B | Ice; negative values mean packed snow |
 | A | Wetness or slush |
 
 The brush uses the same UV-to-world mapping as the heightfield. Stamp accumulation is scaled by `deltaTime * 72`, preserving the authored 72 Hz strength at 72, 80, 90, and 120 Hz. Sliding, wind refill, and drying are already elapsed-time based.
@@ -49,8 +56,13 @@ The CPU rideable field uses the same brush accumulation and displacement
 weights at terrain-grid resolution. It applies the same sliding rule ten times a
 second, avoiding a render-target readback stall in the XR frame loop.
 
-The wetness-dependent berm scale gives Hydro Stream taller sidewalls while
-leaving dry Vortex Mountain displacement unchanged.
+## Power shapes
+
+A power does not add to the snow each frame. `snowShape.ts` gives the depth and
+height the snow should reach at each point, and the simulation takes whichever
+is greater, so a cast looks the same at any frame rate and repeating it does not
+pile up. `evaluateShape` in TypeScript and `snowShapeChunk` in GLSL must stay the
+same formula; the browser test compares their results.
 
 ## Sliding snow
 
@@ -59,7 +71,7 @@ the height difference exceeds what a 38 degree face can hold:
 
 ```text
 excess = heightFrom - heightTo - tan(38 deg) * cellSize
-flow   = min(berm * 0.25, rate * max(0, excess) / 1.8) * (1 - ice) * (1 - wetness)
+flow   = min(berm * 0.25, rate * max(0, excess) / 1.8) * (1 - |ice|) * (1 - wetness)
 ```
 
 Both cells read the previous state, so snow is neither created nor lost. `rate`
@@ -97,8 +109,12 @@ occlusion, and light passing through thin edges. `SnowMaterial.ts` adds:
 - wind ripples and close-range grain;
 - sparkle from random crystal facets, in cells that double in size with distance;
 - GGX highlights and sky reflection on ice and wet snow;
-- rock where the mountain itself is steep;
+- layered rock where the mountain itself is steep, and glacier ice in the chasm (`rockChunk.ts`);
 - the rider's long shadow.
 
 Every pattern is a function of world position. Nothing may depend on screen
 position: it would slide as the head turns and differ between the eyes.
+
+`iceChunk.ts` draws ice for both the snow and the bridges: plates, fractures and
+depth. `propMaterial.ts` lights everything built from simple shapes. All of them
+share one `uShadeColor` uniform, which changes along the run.

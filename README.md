@@ -2,7 +2,7 @@
 
 # SnowVR ❄️🏂
 
-**SnowVR** is an AI-assisted WebXR procedural snow rendering and downhill interaction sandbox built as a hands-on learning tool. It explores real-time GPU-driven snow deformation, WebXR performance optimization, and controller-first VR interactions targeting 72 FPS on Meta Quest 3.
+**SnowVR** is a WebXR snowboarding game about snow you can move. You ride a penguin down a mountain that keeps getting in the way, and you have four powers that reshape it. The snow is simulated on the GPU, and what you see is what you ride. It targets 72 FPS on Meta Quest 3 and also plays in a desktop browser.
 
 **🌐 Live Demo:** [`https://boxwrench.github.io/SnowVR/`](https://boxwrench.github.io/SnowVR/)
 
@@ -13,51 +13,50 @@
 ### Meta Quest 3 (WebXR VR)
 | Input | Action |
 |-------|--------|
-| **Left Thumbstick** | Steer left / right & accelerate / reverse |
-| **Right Controller Ray** | Aim elemental reticle across snowfield |
-| **Right Trigger** | Fire active elemental spell stream |
-| **Right A / B Buttons** | Cycle to the next active spell |
-| **Left Grip / Trigger** | Speed boost (16 → 28 m/s / ~62 mph) |
-| **Haptics** | Tactile feedback on carving and spell casting |
+| **Left Thumbstick** | Ride and steer |
+| **Left Grip / Trigger** | Speed boost (16 → 28 m/s) |
+| **Right Controller** | Aim |
+| **Hold Right Trigger and sweep** | Cast Raise (sweep up) or Push (sweep forward) |
+| **Hold Right Trigger** | Paint with Carve or Freeze |
+| **Right A / B** | Next power |
 
-### Desktop Sandbox
+### Desktop
 | Input | Action |
 |-------|--------|
-| **W / S / ↑ / ↓** | Accelerate / Reverse |
-| **A / D / ← / →** | Steer left / right (banks into turns) |
-| **Spacebar** | Speed Boost (16 → 28 m/s) |
-| **Keys 1–4** | Select active spell |
-| **Left Click / Shift / E** | Fire active spell stream |
-| **Right Click + Drag** | Orbit camera |
+| **WASD / Arrows** | Ride and steer |
+| **Space** | Speed boost |
+| **1 to 4** | Choose a power |
+| **Click and drag up** | Cast; a longer drag is bigger. Hold to paint with Carve or Freeze |
+| **E / Shift** | Cast from the keyboard |
+| **M** | Music on or off |
+| **C** | Orbit camera |
 
 ---
 
-## 🔮 Elemental Spells
+## ❄️ The Powers
 
-| Key | Spell | Effect |
-|-----|-------|--------|
-| 1 | **Hydro Stream** | Cuts a wide halfpipe with tall rideable walls and speed-sapping wet slush |
-| 2 | **Glacier Trail** | Paints a wide, clear ice route that accelerates the board up to 34 m/s |
-| 3 | **Thermal Melt** | Melts deep smooth holes into reflective wet slush pools |
-| 4 | **Vortex Mountain** | Pulls snow inward to build rideable snow mountains |
+| Key | Power | What it does | Where you need it |
+|-----|-------|--------------|-------------------|
+| 1 | **Raise** | Heaves up a ramp | Jump the chasm |
+| 2 | **Push** | Blasts a path 24 m long through standing snow | Break the wall |
+| 3 | **Carve** | Cuts a banked channel that presses the snow firm | Hold speed in the gully |
+| 4 | **Freeze** | Lays fast ice, up to 34 m/s, that also spans gaps | Cross deep powder, bridge the chasm |
+
+Most obstacles have more than one answer. Three penguins are stranded at each of the four. Get past it and they ride along behind you to the village.
 
 ---
 
 ## 🏗️ Technical Architecture
 
 - **WebXR & Quest 3 Native FFR:** Uses Meta Quest Browser's native Fixed Foveated Rendering (`gl.xr.setFoveation(0.5)`) to optimize stereo GPU rendering headroom.
-- **Snow Deformation Field:** 1024² ping-pong `RGBA16F` half-float render targets tracking 4 surface channels:
-  - **R (Depression):** Trench depth & impact craters
-  - **G (Displaced Mass):** Raised side-berms and Vortex Mountains
-  - **B (Ice):** Hard ice compression
-  - **A (Wetness):** Slush saturation with wind drying
-- **Rideable Dynamic Terrain:** A compact CPU collision mirror follows spell-authored GPU deformation. Trenches and holes lower the rider, mountains raise and tilt the board, terrain slopes apply gravity, ice accelerates, and wet slush adds drag.
+- **Snow Deformation Field:** 1024² ping-pong `RGBA16F` render targets hold depth, raised snow, ice or packed snow, and wetness. A 120 m window of it follows the rider down the run.
+- **Rideable Snow:** A CPU copy runs the same rules, so ramps launch you, channels hold you and ice speeds you up.
+- **One Baked Course:** A 600 m heightmap holds the ground, drifts, powder depth, and the trees and rocks, for both drawing and riding.
 - **3rd-Person VR Chase Rig:** Trailing horizon-stable camera tracking (`<XROrigin>`) following rider position and heading smoothly while preserving free 360° VR head-look.
-- **Adaptive GPGPU Particles:** GPU-driven ping-pong particle system (`GPGPUParticleSystem.ts`) budgeted to 4,096 active particles with automatic idle pause during normal riding.
-- **Zero-Asset Web Audio:** Procedural Web Audio synthesis (`SnowAudioController.tsx`) generating wind hiss and board scrape audio based on velocity.
+- **Scenery in Code:** Pines, canyon rock, ice arches, igloos, animals and penguins are built from simple shapes, one draw call for each kind.
+- **Sound:** Recorded music and effects, with wind and board noise synthesised from your speed (`src/audio`).
 - **Low Sun and Long Shadows:** An 18° sun, blue shade, sunlit peaks, and a heightfield shadow pass that includes everything you carve or raise. All of it resolves from `atmosphereConfig.ts`.
 - **Snow That Behaves Like Snow:** Loose piles slide to a natural angle, powder flies off the outside of a turn, and ripples, grain, and sparkle are fixed to the ground.
-- **Instanced Slalom Gates:** Single-draw-call instanced slalom poles (`SlalomPoles.tsx`) every 18m for immediate visual scale and speed anchors.
 - **Camera-Following Snowfall:** 1,200 points wrapped toroidally around the viewer, so snowfall density is constant across the whole run.
 - **Performance Monitoring:** Optional real-time FPS, frame time (ms), and native FFR diagnostics (`DevOverlay.tsx`). Enable the head-following headset panel only when profiling with `?dev=1`.
 
@@ -79,6 +78,7 @@ npm run typecheck   # TypeScript type checking
 npm run build       # Production build
 npm run validate    # Type checking, unit tests, and production build
 npm run test:browser # Plays the built game in a real browser (run after a build)
+node tests/browser/perf.mjs # Measures frame cost along the run (run after a build)
 ```
 
 Physical Meta Quest setup and the native-device test gates are documented in
@@ -100,6 +100,12 @@ Physical Meta Quest setup and the native-device test gates are documented in
 SnowVR was heavily inspired by the exceptional work of [**Noniv**](https://github.com/Noniv) and their project [**`Noniv/snowflow_demo`**](https://github.com/Noniv/snowflow_demo) (released under the [MIT License](https://github.com/Noniv/snowflow_demo/blob/main/LICENSE)). 
 
 `snowflow_demo` demonstrated state-of-the-art procedural WebGPU snow rendering, multi-channel toroidal FBO deformation, anisotropic slump diffusion, and elemental landscape manipulation without pre-authored texture or mesh assets. SnowVR adapts these concepts into a 3rd-person WebXR VR experience tailored for Meta Quest 3 using Three.js and React Three Fiber.
+
+---
+
+## 🎵 Sound Credits
+
+The music and sound effects are machine-generated: the music with MiniMax-Music3, the effects with Stable Audio 3.
 
 ---
 

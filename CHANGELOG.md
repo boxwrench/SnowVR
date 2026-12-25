@@ -17,12 +17,21 @@
 - Terrain shadows and a long rider shadow.
 - Wind ripples, powder grain, and sparkle fixed to the ground.
 - Loose snow that slides to a natural angle, and powder spray from the board.
+- A 460 m run: deep powder, a snow wall, a winding gully, a chasm and a village.
+- Four powers that reshape the snow, Raise, Push, Carve and Freeze, cast with a sweep of the hand.
+- Jumping, landing and falling. Freeze builds ice bridges over gaps.
+- Pines, canyon rock, ice arches and igloos, with different air in each place.
+- Reindeer, hares, goats, seals and an eagle, and twelve stranded penguins to rescue.
+- Music and recorded effects. M turns the music off.
 - A browser test that plays the built game and blocks deployment on any shader error.
 
 ### Changed
 
 - The rider is the optimized penguin model.
-- Vortex Mountain raises loose snow and no longer lays ice.
+
+### Removed
+
+- The four elemental spells, their particles, and the endless loop of slalom gates.
 
 ## 0.2.0
 

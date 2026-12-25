@@ -53,16 +53,11 @@ Verify these interactions with both controllers awake:
 
 - Left thumbstick steers and drives forward/backward.
 - Left trigger, left grip, or Space boosts.
-- Right trigger casts and releases cleanly.
-- A or B advances to the next spell.
-- The right-controller reticle follows uneven terrain when aimed downward and
-  falls back to a stable forward ground target when the controller is level.
-- Hydro Stream produces a wide channel with tall sidewalls that the board can
-  carve up and descend from; Thermal Melt produces a hole the board must climb
-  out of.
-- Glacier Trail paints ice that automatically accelerates the board toward
-  34 m/s while ridden.
-- Vortex Mountain raises the board and changes its slope as it is crossed.
+- Holding the right trigger and sweeping up casts Raise; sweeping forward casts
+  Push. A bigger sweep makes a bigger shape. Riding alone never casts.
+- Holding the right trigger paints with Carve and Freeze.
+- A or B advances to the next power.
+- The outline on the snow shows where the cast will land.
 - Casting produces throttled right-controller haptics.
 - Disconnecting or ending the XR session clears casting state.
 
@@ -77,7 +72,8 @@ Verify these interactions with both controllers awake:
 
 ## Native Quest verification
 
-Last physically verified on Meta Quest 3 on July 29, 2026:
+Last physically verified on Meta Quest 3 on July 29, 2026, before the powers
+and the run existed:
 
 - immersive stereo rendering enters without a black frame;
 - board movement produces persistent snow carving and raised berms;
@@ -89,18 +85,39 @@ These behaviors specifically exercise the offscreen snow-deformation and
 particle-compute passes while WebXR is presenting, so they should be repeated
 after Three.js, React Three Fiber, or WebXR integration upgrades.
 
-## Endless-run gate
+## Run gate
 
-Run at least two terrain loops at normal speed and two while boosted. Each loop should:
+Ride from the start to the village without help from anyone who knows the game:
 
-- fade fully into the snow veil before the coordinate rebase;
-- preserve rider velocity and heading;
-- avoid a camera snap in desktop and XR;
-- return smoothly without exposing the terrain edge.
+- each obstacle is understood without an explanation, and can be passed;
+- jumps, landings and falls are comfortable;
+- stranded penguins join after each obstacle and follow over jumps;
+- music, effects and the village cheer are heard, and none is too loud;
+- reaching the end fades out and restarts without a camera snap.
+
+None of this has been checked in a headset yet.
+
+## Desktop measurements
+
+`node tests/browser/perf.mjs`, December 24, 2026, hardware GPU at 1280 x 720,
+one eye, casting while riding. These numbers do not replace a headset check:
+a Quest is much slower and draws two eyes.
+
+| Place | Script time, median | p95 | Draw calls | Triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Bowl | 0.3 ms | 0.7 ms | 34 | 353,809 |
+| Powder | 0.3 ms | 0.7 ms | 34 | 353,827 |
+| Wall | 0.3 ms | 0.6 ms | 34 | 353,869 |
+| Canyon | 0.2 ms | 0.6 ms | 34 | 353,889 |
+| Chasm | 0.2 ms | 0.5 ms | 34 | 353,827 |
+| Glacier | 0.3 ms | 0.5 ms | 34 | 353,809 |
+| Village | 0.2 ms | 0.5 ms | 34 | 353,889 |
+
+Limits: p95 script time 4 ms, 60 draw calls, 450,000 triangles.
 
 ## Performance soak
 
-For a release candidate, run a ten-minute native Quest session with representative steering, boost, and spell casting. At 72 Hz, watch the in-headset `?dev=1` panel for sustained frame pacing and inspect browser/ADB logs for WebGL, WebXR, or out-of-memory errors.
+For a release candidate, run a ten-minute native Quest session with representative steering, boost, and casting. At 72 Hz, watch the in-headset `?dev=1` panel for sustained frame pacing and inspect browser/ADB logs for WebGL, WebXR, or out-of-memory errors.
 
 ## Same-network testing
 
