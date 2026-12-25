@@ -1,7 +1,10 @@
 import * as THREE from 'three'
 import { withPreservedRenderTarget } from '../rendering/renderTargetState'
 import type { RideableDeformationBrush } from './RideableDeformationField'
+import { deformationHeightChunk } from './deformationHeightChunk'
 import { getReferenceFrameScale } from './simulationTiming'
+import { LOOSE_SNOW_SLOPE, MAX_SLIDE_RATE, METRES_PER_BERM_UNIT } from './slide'
+import { TERRAIN_SIZE } from './terrainMath'
 
 // High-fidelity FBO ping-pong compute shader: 4-channel surface state (R=depth, G=berm/height, B=ice, A=wetness)
 const deformationSimFragmentShader = `
@@ -20,6 +23,14 @@ uniform float uFrameScale; // Stamp amount relative to one 72 Hz reference frame
 uniform vec2 uWindVector;  // Prevailing wind direction for anisotropic infill
 
 varying vec2 vUv;
+
+${deformationHeightChunk}
+// Raised snow moving from one texel to a neighbour. Mirrors slideStep in slide.ts.
+float slideFlow(vec4 from, vec4 to, float holdable, float rate) {
+  float excess = sampleDeformationHeight(from) - sampleDeformationHeight(to) - holdable;
+  return min(from.g * 0.25, rate * max(0.0, excess) / ${METRES_PER_BERM_UNIT.toFixed(2)})
+    * (1.0 - from.b) * (1.0 - from.a);
+}
 
 // Mirrors applyCapped in brushCaps.ts.
 float applyCapped(float current, float amount, float cap) {
@@ -69,10 +80,16 @@ void main() {
   ice = clamp(ice + stamp * uBrushIce * 0.6 * uFrameScale, 0.0, 1.0);
   wetness = clamp(wetness + stamp * uBrushWetness * 0.6 * uFrameScale, 0.0, 1.0);
   
-  // Anisotropic Slump Diffusion: Loose berms slump 3x faster than packed trench floor
+  // Loose snow slides until it reaches an angle it can hold. Flows read only the
+  // previous state, so what leaves one texel arrives exactly in the next.
+  float holdable = ${(LOOSE_SNOW_SLOPE * TERRAIN_SIZE).toFixed(5)} * texel.x;
+  float slideRate = min(${MAX_SLIDE_RATE.toFixed(2)}, ${MAX_SLIDE_RATE.toFixed(2)} * uFrameScale);
+  berm += slideFlow(top, current, holdable, slideRate) - slideFlow(current, top, holdable, slideRate)
+    + slideFlow(bottom, current, holdable, slideRate) - slideFlow(current, bottom, holdable, slideRate)
+    + slideFlow(left, current, holdable, slideRate) - slideFlow(current, left, holdable, slideRate)
+    + slideFlow(right, current, holdable, slideRate) - slideFlow(current, right, holdable, slideRate);
+  berm = clamp(berm, 0.0, 1.0);
   float neighborBermAvg = (top.g + bottom.g + left.g + right.g) * 0.25;
-  float bermSlump = (berm - neighborBermAvg) * 2.2 * uDeltaTime;
-  berm = max(0.0, berm - bermSlump);
   
   // Berm-into-depression slump (berms collapse back into nearby trenches)
   float bermToTrench = max(0.0, neighborBermAvg - current.r) * 1.2 * uDeltaTime;
@@ -178,6 +195,17 @@ export class SnowDeformationBuffer {
     })
 
     this.isA = !this.isA
+  }
+
+  /** Height in metres at a world position. Stalls the GPU: tests only. */
+  public readHeight(renderer: THREE.WebGLRenderer, x: number, z: number): number {
+    const target = this.isA ? this.targetA : this.targetB
+    const column = Math.floor((x / TERRAIN_SIZE + 0.5) * target.width)
+    const row = Math.floor((0.5 - z / TERRAIN_SIZE) * target.height)
+    const texel = new Uint16Array(4)
+    renderer.readRenderTargetPixels(target, column, row, 1, 1, texel)
+    const [depression, berm, , wetness] = Array.from(texel, (half) => THREE.DataUtils.fromHalfFloat(half))
+    return -depression * 1.2 + berm * (METRES_PER_BERM_UNIT + wetness * 1.4)
   }
 
   public dispose() {

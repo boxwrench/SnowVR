@@ -1,0 +1,57 @@
+/** Loose snow slides until no face is steeper than 38 degrees. */
+export const LOOSE_SNOW_SLOPE = Math.tan((38 * Math.PI) / 180)
+/** Above this, exchange between four neighbours could overshoot and ring. */
+export const MAX_SLIDE_RATE = 0.2
+/** Metres of height in one unit of dry raised snow. */
+export const METRES_PER_BERM_UNIT = 1.8
+
+const DEPRESSION_METRES = 1.2
+const WET_BERM_BONUS_METRES = 1.4
+
+export interface SlideField {
+  readonly depression: Float32Array
+  readonly berm: Float32Array
+  readonly ice: Float32Array
+  readonly wetness: Float32Array
+  /** Same length as the others; holds the change while the old state is read. */
+  readonly scratch: Float32Array
+  readonly resolution: number
+}
+
+/**
+ * Moves loose raised snow downhill between neighbouring cells. Every transfer
+ * is computed once from the previous state and applied to both cells, so no
+ * snow appears or vanishes. Ice and wet snow hold their shape.
+ * The GPU simulation applies the same rule; keep the two in step.
+ */
+export function slideStep(field: SlideField, cellSize: number, rate: number): void {
+  const { depression, berm, ice, wetness, scratch, resolution } = field
+  const step = Math.min(rate, MAX_SLIDE_RATE)
+  const holdable = LOOSE_SNOW_SLOPE * cellSize
+  scratch.fill(0)
+
+  const heightAt = (i: number) => -depression[i] * DEPRESSION_METRES
+    + berm[i] * (METRES_PER_BERM_UNIT + wetness[i] * WET_BERM_BONUS_METRES)
+
+  const exchange = (a: number, b: number) => {
+    if (berm[a] === 0 && berm[b] === 0) return
+    const drop = heightAt(a) - heightAt(b)
+    const excess = Math.abs(drop) - holdable
+    if (excess <= 0) return
+    const from = drop > 0 ? a : b
+    const to = drop > 0 ? b : a
+    const loose = (1 - ice[from]) * (1 - wetness[from])
+    const flow = Math.min(berm[from] * 0.25, (step * excess) / METRES_PER_BERM_UNIT) * loose
+    scratch[from] -= flow
+    scratch[to] += flow
+  }
+
+  for (let row = 0; row < resolution; row += 1) {
+    for (let column = 0; column < resolution; column += 1) {
+      const i = row * resolution + column
+      if (column + 1 < resolution) exchange(i, i + 1)
+      if (row + 1 < resolution) exchange(i, i + resolution)
+    }
+  }
+  for (let i = 0; i < berm.length; i += 1) berm[i] += scratch[i]
+}

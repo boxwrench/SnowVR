@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { applyCapped } from './brushCaps'
 import { getReferenceFrameScale } from './simulationTiming'
+import { MAX_SLIDE_RATE, slideStep } from './slide'
 import { getTerrainHeight, TERRAIN_SIZE } from './terrainMath'
 
 const DEFAULT_RESOLUTION = 257
@@ -38,18 +39,29 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
  * and exposes bilinear height/material samples to rider physics.
  */
 export class RideableDeformationField {
-  private readonly depression: Float32Array
-  private readonly berm: Float32Array
-  private readonly ice: Float32Array
-  private readonly wetness: Float32Array
+  public readonly depression: Float32Array
+  public readonly berm: Float32Array
+  public readonly ice: Float32Array
+  public readonly wetness: Float32Array
+  public readonly scratch: Float32Array
   private decayAccumulator = 0
 
-  public constructor(private readonly resolution = DEFAULT_RESOLUTION) {
+  public constructor(public readonly resolution = DEFAULT_RESOLUTION) {
     const length = resolution * resolution
     this.depression = new Float32Array(length)
     this.berm = new Float32Array(length)
     this.ice = new Float32Array(length)
     this.wetness = new Float32Array(length)
+    this.scratch = new Float32Array(length)
+  }
+
+  /** Returns to untouched snow, matching a freshly created GPU field. */
+  public clear(): void {
+    this.depression.fill(0)
+    this.berm.fill(0)
+    this.ice.fill(0)
+    this.wetness.fill(0)
+    this.decayAccumulator = 0
   }
 
   public update(
@@ -60,7 +72,8 @@ export class RideableDeformationField {
     const dt = Math.max(0, Math.min(deltaTime, 0.05))
     this.decayAccumulator += dt
     if (this.decayAccumulator >= DECAY_INTERVAL) {
-      this.applyDecay(this.decayAccumulator, windDecay)
+      const hasRaisedSnow = this.applyDecay(this.decayAccumulator, windDecay)
+      if (hasRaisedSnow) slideStep(this, TERRAIN_SIZE / (this.resolution - 1), MAX_SLIDE_RATE)
       this.decayAccumulator = 0
     }
 
@@ -152,8 +165,9 @@ export class RideableDeformationField {
     }
   }
 
-  private applyDecay(deltaTime: number, windDecay: number): void {
-    const bermRetention = Math.exp(-0.08 * deltaTime)
+  /** Returns whether any raised snow is left to slide. */
+  private applyDecay(deltaTime: number, windDecay: number): boolean {
+    let hasRaisedSnow = false
     const windDepressionDecay = Math.max(0, windDecay) * 0.04 * deltaTime
     const windBermDecay = Math.max(0, windDecay) * 0.02 * deltaTime
 
@@ -165,10 +179,12 @@ export class RideableDeformationField {
       )
       this.berm[index] = Math.max(
         0,
-        this.berm[index] * bermRetention - windBermDecay,
+        this.berm[index] - windBermDecay,
       )
       this.wetness[index] = Math.max(0, this.wetness[index] - deltaTime * 0.08)
+      if (this.berm[index] > 0) hasRaisedSnow = true
     }
+    return hasRaisedSnow
   }
 
   private sampleChannel(channel: Float32Array, x: number, z: number): number {

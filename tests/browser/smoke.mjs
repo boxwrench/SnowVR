@@ -9,11 +9,17 @@
  *   SNOWVR_GPU=1 npm run test:browser   # hardware GPU instead of SwiftShader
  */
 import { mkdir } from 'node:fs/promises'
+import { availableParallelism } from 'node:os'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 
-const SHOT_DIR = '.review-tmp/stage1'
-const GPU_ARGS = process.env.SNOWVR_GPU === '1'
+const USE_GPU = process.env.SNOWVR_GPU === '1'
+const SHOT_DIR = `.review-tmp/stage1/${USE_GPU ? 'gpu' : 'software'}`
+// Software rendering is CPU-bound, so small CI machines run fewer pages at once.
+const PARALLEL_PAGES = USE_GPU ? 6 : Math.max(1, Math.floor(availableParallelism() / 4))
+// A smaller frame keeps software rendering quick; the checks are proportional.
+const VIEWPORT = USE_GPU ? { width: 960, height: 540 } : { width: 640, height: 360 }
+const GPU_ARGS = USE_GPU
   ? ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist']
   : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 
@@ -63,48 +69,71 @@ const IMAGE_CHECKS = {
   },
 }
 
-/**
- * Holds keys the way a keyboard does, auto-repeat included. A single early
- * keydown is lost while the rider model is still loading.
- */
-async function hold(page, keys, milliseconds) {
-  const end = Date.now() + milliseconds
-  while (Date.now() < end) {
-    for (const key of keys) await page.keyboard.down(key)
-    await page.waitForTimeout(100)
-  }
+/** Waits for simulated time, so a slow software renderer plays the same scene. */
+async function play(page, seconds) {
+  const end = await page.evaluate((s) => window.__snowvr.gameTime() + s, seconds)
+  await page.waitForFunction((t) => window.__snowvr.gameTime() >= t, end, { timeout: 40000 })
+}
+
+async function hold(page, key, seconds) {
+  await page.keyboard.down(key)
+  await play(page, seconds)
 }
 
 const SCENARIOS = {
   async start(page) {
-    await page.waitForTimeout(3000)
+    await play(page, 1.5)
   },
   async ride(page) {
-    await page.waitForTimeout(1000)
-    await hold(page, ['w'], 2000)
+    await hold(page, 'w', 2)
   },
+  /** What the player sees and what the board rides must be the same shape. */
   async mountain(page) {
-    await page.waitForTimeout(1000)
     await page.keyboard.press('4')
-    await page.mouse.move(420, 300)
-    await hold(page, ['w'], 700)
+    await page.mouse.move(VIEWPORT.width * 0.44, VIEWPORT.height * 0.55)
+    await hold(page, 'w', 0.7)
     await page.keyboard.up('w')
-    await hold(page, ['e'], 700)
+    await hold(page, 'e', 1)
+    const target = await page.evaluate(() => window.__snowvr.brushPosition())
     await page.keyboard.up('e')
-    await page.waitForTimeout(1500)
+    await play(page, 2)
+    const { gpu, cpu } = await page.evaluate(([x, z]) => window.__snowvr.sampleSnow(x, z), target)
+    console.log(`  mountain height: seen ${gpu.toFixed(2)} m, ridden ${cpu.toFixed(2)} m`)
+    assert(gpu > 0.5 && cpu > 0.5, 'the raised mountain should stand taller than 0.5 m')
+    assert(Math.abs(gpu - cpu) < 0.25, 'seen and ridden snow disagree')
+  },
+  /** The Quest browser drops the WebGL context when the headset sleeps. */
+  async recover(page) {
+    await page.keyboard.press('4')
+    await hold(page, 'e', 0.7)
+    const target = await page.evaluate(() => window.__snowvr.brushPosition())
+    await page.keyboard.up('e')
+    const before = await page.evaluate(([x, z]) => window.__snowvr.sampleSnow(x, z), target)
+    assert(before.cpu > 0.5, 'expected a mountain before losing the context')
+    await page.evaluate(async () => {
+      const extension = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context')
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 300))
+      extension.loseContext()
+      await settle()
+      extension.restoreContext()
+      await settle()
+    })
+    await page.waitForFunction(() => window.__snowvr?.gameTime() > 0.2, null, { timeout: 30000 })
+    const after = await page.evaluate(([x, z]) => window.__snowvr.sampleSnow(x, z), target)
+    assert(Math.abs(after.gpu) < 0.3 && Math.abs(after.cpu) < 0.3,
+      `snow should reset together: seen ${after.gpu}, ridden ${after.cpu}`)
   },
   async cast(page) {
-    await page.keyboard.down('e')
-    await page.waitForTimeout(1000)
+    await hold(page, 'e', 1)
     assert(await casting(page) === 'true', `holding E should cast, data-casting=${await casting(page)}`)
     await page.evaluate(() => window.dispatchEvent(new Event('blur')))
-    await page.waitForTimeout(300)
+    await play(page, 0.2)
     assert(await casting(page) === 'false', 'losing focus should stop casting')
   },
 }
 
 async function runScenario(browser, baseUrl, name, act) {
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
+  const page = await browser.newPage({ viewport: VIEWPORT })
   const problems = []
   page.on('pageerror', (error) => problems.push(`page error: ${error.message}`))
   page.on('console', (message) => {
@@ -115,8 +144,10 @@ async function runScenario(browser, baseUrl, name, act) {
     route.fulfill({ status: 200, contentType: 'text/css', body: '' }))
 
   try {
-    await page.goto(baseUrl)
-    await page.waitForSelector('canvas', { timeout: 15000 })
+    await page.goto(`${baseUrl}?dev=1`)
+    // Everything, the rider model included, is loaded and has drawn a frame.
+    await page.waitForLoadState('networkidle')
+    await page.waitForFunction(() => window.__snowvr?.gameTime() > 0.2, null, { timeout: 30000 })
     await act(page)
     await page.addStyleTag({ content: '.overlay-panel{opacity:0!important}' })
     const png = await page.screenshot({ path: `${SHOT_DIR}/${name}.png` })
@@ -135,10 +166,15 @@ try {
   browser = await chromium.launch({ channel: 'chromium', args: GPU_ARGS })
   const { port } = server.httpServer.address()
   const baseUrl = `http://127.0.0.1:${port}/SnowVR/`
-  const results = await Promise.all(
-    Object.entries(SCENARIOS).map(async ([name, act]) =>
-      [name, await runScenario(browser, baseUrl, name, act)]),
-  )
+  const queue = Object.entries(SCENARIOS)
+  const results = []
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [name, act] = next
+      results.push([name, await runScenario(browser, baseUrl, name, act)])
+    }
+  }
+  await Promise.all(Array.from({ length: PARALLEL_PAGES }, worker))
   for (const [name, problems] of results) {
     console.log(`${problems.length === 0 ? 'PASS' : 'FAIL'} ${name}`)
     for (const problem of problems) console.log(`  ${problem}`)

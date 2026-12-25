@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { installTestHook } from '../ui/testHook'
 import { SnowDeformationBuffer } from './SnowDeformationBuffer'
 import { createSnowMaterial } from './SnowMaterial'
 import { SnowShadowPass } from './SnowShadowPass'
@@ -115,6 +116,23 @@ export function SnowTerrain({
   const shadowFrame = useRef(0)
   const shadowStale = useRef(true)
 
+  // The GPU field starts empty here, including after a lost WebGL context, so
+  // the snow the board rides has to start empty with it.
+  useEffect(() => deformationField.clear(), [deformationBuffer, deformationField])
+
+  const gameTime = useRef(0)
+  useEffect(() => installTestHook({
+    gameTime: () => gameTime.current,
+    brushPosition: () => {
+      const position = brushRef.current?.pos
+      return position ? [position.x, position.y] : [0, 0]
+    },
+    sampleSnow: (x, z) => ({
+      gpu: deformationBuffer.readHeight(gl, x, z),
+      cpu: deformationField.getHeightOffset(x, z),
+    }),
+  }), [brushRef, deformationBuffer, deformationField, gl])
+
   useEffect(() => {
     return () => {
       shadowPass.dispose()
@@ -126,6 +144,7 @@ export function SnowTerrain({
   }, [deformationBuffer, shadowPass, snowMaterial, terrainGradientMap, terrainHeightMap])
 
   useFrame((_, delta) => {
+    gameTime.current += Math.min(delta, 0.05)
     const brush = brushRef.current ?? IDLE_BRUSH
 
     // The GPU deformation texture and the CPU collision mirror are two views of

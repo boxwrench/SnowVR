@@ -106,4 +106,23 @@ describe('rideable deformation field', () => {
     expect(largest).toBeGreaterThan(0.1)
     expect(largest).toBeLessThanOrEqual(0.28)
   })
+
+  it('slumps a steep loose pile outward for the rider too', () => {
+    const field = new RideableDeformationField()
+    const pile = brush({ pos: new THREE.Vector3(0, 0, 1), depth: -9 })
+    for (let frame = 0; frame < 20; frame += 1) field.update(1 / 72, pile, 0)
+    const beyondThePile = field.getHeightOffset(1.6, 0)
+    const idle = brush({ pos: new THREE.Vector3(999, 999, 1), affectsRide: false })
+    for (let frame = 0; frame < 144; frame += 1) field.update(1 / 72, idle, 0)
+    expect(field.getHeightOffset(1.6, 0)).toBeGreaterThan(beyondThePile + 0.05)
+  })
+
+  it('clears back to untouched snow when the GPU field is rebuilt', () => {
+    const field = new RideableDeformationField()
+    field.update(1 / 72, brush({ depth: -1, ice: 1, wetness: 1 }), 0)
+    field.clear()
+    expect(field.getHeight(0, 0)).toBe(getTerrainHeight(0, 0))
+    expect(field.getIce(0, 0)).toBe(0)
+    expect(field.getWetness(0, 0)).toBe(0)
+  })
 })

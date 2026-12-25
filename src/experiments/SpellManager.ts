@@ -69,7 +69,8 @@ export const AVAILABLE_SPELLS: ReadonlyArray<SpellEffect> = [
     brushRadius: 2.2,
     brushDepth: -3.0,
     brushBerm: 2.5,
-    brushIce: 0.15,
+    // Ice accumulates and would freeze the pile before it could slide.
+    brushIce: 0,
     brushWetness: 0.0,
     color: '#c084fc',
     vfxType: 'vortex',
