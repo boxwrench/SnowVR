@@ -11,6 +11,8 @@ import { installTestHook } from '../ui/testHook'
 import { SnowDeformationBuffer } from './SnowDeformationBuffer'
 import { createSnowMaterial } from './SnowMaterial'
 import { SnowShadowPass } from './SnowShadowPass'
+import type { ShapeQueue } from './ShapeQueue'
+import { createShape } from './snowShape'
 import { windowCentreFor, windowRow } from './snowWindow'
 import { TERRAIN_SEGMENTS, TERRAIN_SIZE } from './terrainMath'
 import { RideableDeformationField } from './RideableDeformationField'
@@ -65,6 +67,7 @@ interface SnowTerrainProps {
   readonly glintIntensity: number
   readonly deformationField: RideableDeformationField
   readonly riderPositionRef: React.RefObject<THREE.Vector3>
+  readonly shapes: ShapeQueue
 }
 
 export function SnowTerrain({
@@ -74,14 +77,15 @@ export function SnowTerrain({
   glintIntensity,
   deformationField,
   riderPositionRef,
+  shapes,
 }: SnowTerrainProps) {
   const { camera, gl } = useThree()
   const meshRef = useRef<THREE.Mesh>(null)
   const activity = useRef(createDeformationActivityState())
 
   // 1024x1024 Quest-optimized deformation FBO buffer
-  const deformationBuffer = useMemo(() => new SnowDeformationBuffer(1024), [])
   const courseMap = useMemo(() => createCourseTexture(COURSE_MAP, THREE.RGBAFormat), [])
+  const deformationBuffer = useMemo(() => new SnowDeformationBuffer(courseMap, 1024), [courseMap])
   const courseGradient = useMemo(() => createCourseTexture(COURSE_GRADIENT, THREE.RGFormat), [])
   const snowMaterial = useMemo(
     () => createSnowMaterial(courseMap, courseGradient, TERRAIN_SIZE),
@@ -96,8 +100,9 @@ export function SnowTerrain({
   // the snow the board rides has to start empty with it.
   useEffect(() => {
     deformationField.clear()
+    shapes.clear()
     deformationField.centreZ = deformationBuffer.centreZ
-  }, [deformationBuffer, deformationField])
+  }, [deformationBuffer, deformationField, shapes])
 
   const gameTime = useRef(0)
   useEffect(() => installTestHook({
@@ -110,6 +115,9 @@ export function SnowTerrain({
       gpu: deformationBuffer.readHeight(gl, x, z),
       cpu: deformationField.getHeightOffset(x, z),
     }),
+    cast: (kind, x, z, heading, strength) => {
+      shapes.add(createShape(kind, x, z, heading, strength))
+    },
     screenPosition: (x, z) => {
       const point = new THREE.Vector3(x, deformationField.getHeight(x, z), z).project(camera)
       return [(point.x + 1) / 2, (1 - point.y) / 2]
@@ -122,7 +130,7 @@ export function SnowTerrain({
       // Leaves the simulation suspended, as it would be after this long at rest.
       activity.current = createDeformationActivityState()
     },
-  }), [brushRef, camera, deformationBuffer, deformationField, gl, windDecay])
+  }), [brushRef, camera, deformationBuffer, deformationField, gl, shapes, windDecay])
 
   useEffect(() => {
     return () => {
@@ -156,14 +164,15 @@ export function SnowTerrain({
     // to ride.
     // `berm` is a multiplier on depth, not an independent input, so it is not
     // part of this test: a nonzero berm with zero depth stamps nothing.
-    const hasBrushInput = brush.depth !== 0 || brush.ice !== 0 || brush.wetness !== 0
+    shapes.step(Math.min(delta, 0.05))
+    const hasBrushInput = shapes.active.length > 0 || brush.depth !== 0 || brush.ice !== 0 || brush.wetness !== 0
     const activityStep = stepDeformationActivity(activity.current, delta, hasBrushInput)
     activity.current = activityStep.state
 
     if (activityStep.shouldSimulate) {
       // Update GPU ping-pong deformation FBO with direct ref read
-      deformationBuffer.update(gl, delta, brush, windDecay)
-      deformationField.update(delta, brush, windDecay)
+      deformationBuffer.update(gl, delta, brush, windDecay, shapes.active)
+      deformationField.update(delta, brush, windDecay, shapes.active)
     }
 
     // Shadows follow the snow at half rate while it moves. `shadowStale` keeps

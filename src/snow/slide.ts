@@ -3,11 +3,18 @@ export const LOOSE_SNOW_SLOPE = Math.tan((38 * Math.PI) / 180)
 /** Above this, exchange between four neighbours could overshoot and ring. */
 export const MAX_SLIDE_RATE = 0.2
 /** Trickles below this are lost to rounding in the 16-bit snow texture. */
-export const MIN_SLIDE_FLOW = 0.0008
+export const MIN_SLIDE_FLOW = 0.004
 /** Metres of height in one unit of dry raised snow. */
 export const METRES_PER_BERM_UNIT = 1.8
+/** Metres of depth in one unit of depression. */
+export const METRES_PER_DEPRESSION_UNIT = 1.2
+/** The most either store will hold: about 6 m up or down. */
+export const MAX_RAISED_UNITS = 3.4
+export const MAX_DUG_UNITS = 5
+/** Wind fills in trails up to this deep; deeper cuts were made to last. */
+export const REFILL_FADE_FROM = 0.2
+export const REFILL_FADE_TO = 0.3
 
-const DEPRESSION_METRES = 1.2
 const WET_BERM_BONUS_METRES = 1.4
 
 export interface SlideField {
@@ -43,7 +50,7 @@ export function slideStep(
   const bottom = Math.min(resolution - 1, lastRow + 1)
   scratch.fill(0, top * resolution, (bottom + 1) * resolution)
 
-  const heightAt = (i: number) => -depression[i] * DEPRESSION_METRES
+  const heightAt = (i: number) => -depression[i] * METRES_PER_DEPRESSION_UNIT
     + berm[i] * (METRES_PER_BERM_UNIT + wetness[i] * WET_BERM_BONUS_METRES)
 
   const exchange = (a: number, b: number) => {
@@ -53,7 +60,8 @@ export function slideStep(
     if (excess <= 0) return
     const from = drop > 0 ? a : b
     const to = drop > 0 ? b : a
-    const loose = (1 - ice[from]) * (1 - wetness[from])
+    // Negative ice is packed snow, which holds just as firmly.
+    const loose = (1 - Math.abs(ice[from])) * (1 - wetness[from])
     const flow = Math.min(berm[from] * 0.25, (step * excess) / METRES_PER_BERM_UNIT) * loose
     if (flow < MIN_SLIDE_FLOW) return
     scratch[from] -= flow

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { getCourseHeight } from '../course/courseMap'
+import { getCourseHeight, sampleCourse } from '../course/courseMap'
 import { applyCapped } from './brushCaps'
 import {
   createDecaySchedule,
@@ -7,12 +7,21 @@ import {
   stepDecaySchedule,
 } from './decaySchedule'
 import { getReferenceFrameScale } from './simulationTiming'
-import { MAX_SLIDE_RATE, slideStep } from './slide'
+import {
+  MAX_DUG_UNITS,
+  MAX_RAISED_UNITS,
+  MAX_SLIDE_RATE,
+  METRES_PER_BERM_UNIT,
+  METRES_PER_DEPRESSION_UNIT,
+  REFILL_FADE_FROM,
+  REFILL_FADE_TO,
+  slideStep,
+} from './slide'
+import { evaluateShape, shapeReach, type ShapeSample, type SnowShape } from './snowShape'
 import { TERRAIN_SIZE } from './terrainMath'
 
 const DEFAULT_RESOLUTION = 257
-const DEPRESSION_HEIGHT_SCALE = 1.2
-const BERM_HEIGHT_SCALE = 1.8
+const NO_SHAPES: readonly SnowShape[] = []
 const WET_BERM_HEIGHT_BONUS = 1.4
 
 export interface RideableDeformationBrush {
@@ -50,6 +59,9 @@ export class RideableDeformationField {
   public readonly wetness: Float32Array
   public readonly scratch: Float32Array
   private decay = createDecaySchedule()
+  private readonly shapeSample: ShapeSample = {
+    raise: 0, dig: 0, clear: 0, fill: 0, ice: 0, packed: 0,
+  }
   /** World z at the middle of the window. */
   public centreZ = 0
   /** Rows holding raised snow as of the last decay tick; empty when first > last. */
@@ -104,6 +116,7 @@ export class RideableDeformationField {
     deltaTime: number,
     brush: RideableDeformationBrush,
     windDecay: number,
+    shapes: readonly SnowShape[] = NO_SHAPES,
   ): void {
     const dt = Math.max(0, Math.min(deltaTime, 0.05))
     stepDecaySchedule(this.decay, dt)
@@ -121,6 +134,7 @@ export class RideableDeformationField {
       }
     }
 
+    for (const shape of shapes) this.applyShape(shape)
     if (!brush.affectsRide || brush.pos.z <= 0 || dt === 0) return
     this.applyBrush(brush, getReferenceFrameScale(dt))
   }
@@ -133,12 +147,13 @@ export class RideableDeformationField {
     const depression = this.sampleChannel(this.depression, x, z)
     const berm = this.sampleChannel(this.berm, x, z)
     const wetness = this.sampleChannel(this.wetness, x, z)
-    return -depression * DEPRESSION_HEIGHT_SCALE
-      + berm * (BERM_HEIGHT_SCALE + wetness * WET_BERM_HEIGHT_BONUS)
+    return -depression * METRES_PER_DEPRESSION_UNIT
+      + berm * (METRES_PER_BERM_UNIT + wetness * WET_BERM_HEIGHT_BONUS)
   }
 
   public getIce(x: number, z: number): number {
-    return this.sampleChannel(this.ice, x, z)
+    // Below zero the channel records packed snow.
+    return Math.max(0, this.sampleChannel(this.ice, x, z))
   }
 
   public getWetness(x: number, z: number): number {
@@ -150,6 +165,37 @@ export class RideableDeformationField {
     const dx = (this.getHeight(x + eps, z) - this.getHeight(x - eps, z)) / (2 * eps)
     const dz = (this.getHeight(x, z + eps) - this.getHeight(x, z - eps)) / (2 * eps)
     return target.set(-dx, 1, -dz).normalize()
+  }
+
+  /** Mirrors applyShape in snowShape.ts. */
+  private applyShape(shape: SnowShape): void {
+    const cell = TERRAIN_SIZE / (this.resolution - 1)
+    const reach = shapeReach(shape)
+    const centreColumn = (shape.x / TERRAIN_SIZE + 0.5) * (this.resolution - 1)
+    const centreRow = (0.5 - (shape.z - this.centreZ) / TERRAIN_SIZE) * (this.resolution - 1)
+    const cells = Math.ceil(reach / cell)
+    const firstColumn = Math.max(0, Math.floor(centreColumn) - cells)
+    const lastColumn = Math.min(this.resolution - 1, Math.ceil(centreColumn) + cells)
+    const firstRow = Math.max(0, Math.floor(centreRow) - cells)
+    const lastRow = Math.min(this.resolution - 1, Math.ceil(centreRow) + cells)
+    const sample = this.shapeSample
+    for (let row = firstRow; row <= lastRow; row += 1) {
+      const z = this.centreZ + (0.5 - row / (this.resolution - 1)) * TERRAIN_SIZE
+      for (let column = firstColumn; column <= lastColumn; column += 1) {
+        const x = (column / (this.resolution - 1) - 0.5) * TERRAIN_SIZE
+        const i = row * this.resolution + column
+        evaluateShape(shape, x, z, sampleCourse(1, x, z), sample)
+        this.berm[i] = Math.max(
+          Math.min(this.berm[i], MAX_RAISED_UNITS * (1 - sample.clear)),
+          sample.raise / METRES_PER_BERM_UNIT,
+        )
+        this.depression[i] = Math.max(
+          Math.min(this.depression[i], MAX_DUG_UNITS * (1 - sample.fill)),
+          sample.dig / METRES_PER_DEPRESSION_UNIT,
+        )
+        this.ice[i] = Math.max(Math.min(this.ice[i], 1 - 2 * sample.packed), 2 * sample.ice - 1)
+      }
+    }
   }
 
   private applyBrush(brush: RideableDeformationBrush, frameScale: number): void {
@@ -199,9 +245,7 @@ export class RideableDeformationField {
           )
         }
 
-        this.ice[index] = clamp01(
-          this.ice[index] + stamp * brush.ice * 0.6 * frameScale,
-        )
+        this.ice[index] = Math.min(1, this.ice[index] + stamp * brush.ice * 0.6 * frameScale)
         this.wetness[index] = clamp01(
           this.wetness[index] + stamp * brush.wetness * 0.6 * frameScale,
         )
@@ -217,10 +261,11 @@ export class RideableDeformationField {
     const windBermDecay = Math.max(0, windDecay) * RAISED_SNOW_DECAY_PER_SECOND * raisedSeconds
 
     for (let index = 0; index < this.depression.length; index += 1) {
+      const shallow = 1 - smoothstep(REFILL_FADE_FROM, REFILL_FADE_TO, this.depression[index])
       this.depression[index] = Math.max(
         0,
-        this.depression[index] - (this.depression[index] * 0.15 * surfaceSeconds)
-          - windDepressionDecay,
+        this.depression[index] - (this.depression[index] * 0.15 * surfaceSeconds
+          + windDepressionDecay) * shallow,
       )
       this.berm[index] = Math.max(
         0,

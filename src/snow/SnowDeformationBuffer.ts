@@ -8,8 +8,19 @@ import {
 } from './decaySchedule'
 import { deformationHeightChunk } from './deformationHeightChunk'
 import { getReferenceFrameScale } from './simulationTiming'
-import { LOOSE_SNOW_SLOPE, MAX_SLIDE_RATE, MIN_SLIDE_FLOW, METRES_PER_BERM_UNIT } from './slide'
-import { TERRAIN_SIZE } from './terrainMath'
+import {
+  LOOSE_SNOW_SLOPE,
+  MAX_RAISED_UNITS,
+  MAX_SLIDE_RATE,
+  METRES_PER_BERM_UNIT,
+  METRES_PER_DEPRESSION_UNIT,
+  MIN_SLIDE_FLOW,
+  REFILL_FADE_FROM,
+  REFILL_FADE_TO,
+} from './slide'
+import { GROW_SECONDS, MAX_SHAPES, SHAPE_KINDS, snowShapeChunk, type SnowShape } from './snowShape'
+import { windowRow } from './snowWindow'
+import { TERRAIN_SEGMENTS, TERRAIN_SIZE } from './terrainMath'
 
 // High-fidelity FBO ping-pong compute shader: 4-channel surface state (R=depth, G=berm/height, B=ice, A=wetness)
 const deformationSimFragmentShader = `
@@ -28,14 +39,33 @@ uniform float uRaisedSeconds;
 uniform float uCentreZ; // World z at the middle of the window
 uniform float uFrameScale; // Stamp amount relative to one 72 Hz reference frame
 
+uniform sampler2D uCourseMap;
+uniform vec2 uCourseSize;
+uniform float uWindowRow;
+
 varying vec2 vUv;
 
 ${deformationHeightChunk}
+${snowShapeChunk}
+/** Metres of removable drift, blended by hand: float textures may not filter. */
+float courseDrift(vec2 uv) {
+  vec2 grid = uv * ${TERRAIN_SEGMENTS.toFixed(1)};
+  vec2 cell = min(floor(grid), ${(TERRAIN_SEGMENTS - 1).toFixed(1)});
+  vec2 f = grid - cell;
+  vec2 texel = 1.0 / uCourseSize;
+  vec2 origin = (cell + vec2(0.0, uWindowRow) + 0.5) * texel;
+  return mix(
+    mix(texture2D(uCourseMap, origin).g, texture2D(uCourseMap, origin + vec2(texel.x, 0.0)).g, f.x),
+    mix(texture2D(uCourseMap, origin + vec2(0.0, texel.y)).g, texture2D(uCourseMap, origin + texel).g, f.x),
+    f.y
+  );
+}
+
 // Raised snow moving from one texel to a neighbour. Mirrors slideStep in slide.ts.
 float slideFlow(vec4 from, vec4 to, float holdable, float rate) {
   float excess = sampleDeformationHeight(from) - sampleDeformationHeight(to) - holdable;
   float flow = min(from.g * 0.25, rate * max(0.0, excess) / ${METRES_PER_BERM_UNIT.toFixed(2)})
-    * (1.0 - from.b) * (1.0 - from.a);
+    * (1.0 - abs(from.b)) * (1.0 - from.a);
   return flow < ${MIN_SLIDE_FLOW.toFixed(5)} ? 0.0 : flow;
 }
 
@@ -81,7 +111,7 @@ void main() {
     depression = max(0.0, depression - stamp * buildHeight * 0.5 * uFrameScale);
   }
 
-  ice = clamp(ice + stamp * uBrushIce * 0.6 * uFrameScale, 0.0, 1.0);
+  ice = min(1.0, ice + stamp * uBrushIce * 0.6 * uFrameScale);
   wetness = clamp(wetness + stamp * uBrushWetness * 0.6 * uFrameScale, 0.0, 1.0);
   
   // Loose snow slides until it reaches an angle it can hold. Flows read only the
@@ -92,14 +122,18 @@ void main() {
     + slideFlow(bottom, current, holdable, slideRate) - slideFlow(current, bottom, holdable, slideRate)
     + slideFlow(left, current, holdable, slideRate) - slideFlow(current, left, holdable, slideRate)
     + slideFlow(right, current, holdable, slideRate) - slideFlow(current, right, holdable, slideRate);
-  berm = clamp(berm, 0.0, 1.0);
+  berm = clamp(berm, 0.0, ${MAX_RAISED_UNITS.toFixed(1)});
 
   // Wind refill and drying, saved up into steps a half float can hold.
-  depression = max(0.0, depression - (depression * 0.15 + uWindDecay * 0.04) * uSurfaceSeconds);
+  // Trails fill in; deep cuts were made to last.
+  float shallow = 1.0 - smoothstep(${REFILL_FADE_FROM.toFixed(2)}, ${REFILL_FADE_TO.toFixed(2)}, depression);
+  depression = max(0.0, depression - (depression * 0.15 + uWindDecay * 0.04) * shallow * uSurfaceSeconds);
   berm = max(0.0, berm - uWindDecay * ${RAISED_SNOW_DECAY_PER_SECOND.toFixed(3)} * uRaisedSeconds);
   wetness = max(0.0, wetness - uSurfaceSeconds * 0.08);
 
-  gl_FragColor = vec4(depression, berm, ice, wetness);
+  vec4 state = vec4(depression, berm, ice, wetness);
+  if (uShapeCount > 0) state = applyShapes(state, worldXZ, courseDrift(vUv));
+  gl_FragColor = state;
 }
 `
 
@@ -139,7 +173,7 @@ export class SnowDeformationBuffer {
   private simMaterial: THREE.ShaderMaterial
   private simMesh: THREE.Mesh
 
-  constructor(resolution: number = 2048) {
+  constructor(courseMap: THREE.DataTexture, resolution: number = 1024) {
     const options: THREE.RenderTargetOptions = {
       format: THREE.RGBAFormat,
       type: THREE.HalfFloatType,
@@ -173,6 +207,13 @@ export class SnowDeformationBuffer {
         uRaisedSeconds: { value: 0 },
         uFrameScale: { value: 1.0 },
         uCentreZ: { value: 0 },
+        uCourseMap: { value: courseMap },
+        uCourseSize: { value: new THREE.Vector2(courseMap.image.width, courseMap.image.height) },
+        uWindowRow: { value: 0 },
+        uShapeCount: { value: 0 },
+        uShapePlace: { value: Array.from({ length: MAX_SHAPES }, () => new THREE.Vector4()) },
+        uShapeSize: { value: Array.from({ length: MAX_SHAPES }, () => new THREE.Vector4()) },
+        uShapeKind: { value: new Int32Array(MAX_SHAPES) },
       },
     })
 
@@ -189,6 +230,7 @@ export class SnowDeformationBuffer {
     deltaTime: number,
     brush: RideableDeformationBrush,
     windDecay: number,
+    shapes: readonly SnowShape[] = [],
   ) {
     this.simMaterial.uniforms.uCentreZ.value = this.centreZ
     this.simMaterial.uniforms.uBrushPos.value.copy(brush.pos)
@@ -204,6 +246,16 @@ export class SnowDeformationBuffer {
     this.simMaterial.uniforms.uRaisedSeconds.value = this.decay.raisedSeconds
     this.simMaterial.uniforms.uFrameScale.value = getReferenceFrameScale(deltaTime)
 
+    this.simMaterial.uniforms.uWindowRow.value = windowRow(this.centreZ)
+    this.simMaterial.uniforms.uShapeCount.value = shapes.length
+    shapes.forEach((shape, i) => {
+      const grown = Math.min(1, shape.age / GROW_SECONDS)
+      this.simMaterial.uniforms.uShapePlace.value[i]
+        .set(shape.x, shape.z, Math.sin(shape.heading), Math.cos(shape.heading))
+      this.simMaterial.uniforms.uShapeSize.value[i]
+        .set(shape.length, shape.width / 2, shape.height, grown * grown * (3 - 2 * grown))
+      this.simMaterial.uniforms.uShapeKind.value[i] = SHAPE_KINDS.indexOf(shape.kind)
+    })
     this.runPass(renderer, this.simMaterial)
   }
 
@@ -227,15 +279,25 @@ export class SnowDeformationBuffer {
     this.isA = !this.isA
   }
 
-  /** Height in metres at a world position. Stalls the GPU: tests only. */
+  /**
+   * Height in metres at a world position, blended between texels as the vertex
+   * shader's linear filter does. Stalls the GPU: tests only.
+   */
   public readHeight(renderer: THREE.WebGLRenderer, x: number, z: number): number {
     const target = this.isA ? this.targetA : this.targetB
-    const column = Math.floor((x / TERRAIN_SIZE + 0.5) * target.width)
-    const row = Math.floor((0.5 - (z - this.centreZ) / TERRAIN_SIZE) * target.height)
-    const texel = new Uint16Array(4)
-    renderer.readRenderTargetPixels(target, column, row, 1, 1, texel)
-    const [depression, berm, , wetness] = Array.from(texel, (half) => THREE.DataUtils.fromHalfFloat(half))
-    return -depression * 1.2 + berm * (METRES_PER_BERM_UNIT + wetness * 1.4)
+    const u = (x / TERRAIN_SIZE + 0.5) * target.width - 0.5
+    const v = (0.5 - (z - this.centreZ) / TERRAIN_SIZE) * target.height - 0.5
+    const texels = new Uint16Array(16)
+    renderer.readRenderTargetPixels(target, Math.floor(u), Math.floor(v), 2, 2, texels)
+    const fu = u - Math.floor(u)
+    const fv = v - Math.floor(v)
+    const weights = [(1 - fu) * (1 - fv), fu * (1 - fv), (1 - fu) * fv, fu * fv]
+    const channel = (offset: number) => weights.reduce(
+      (sum, weight, i) => sum + weight * THREE.DataUtils.fromHalfFloat(texels[i * 4 + offset]),
+      0,
+    )
+    return -channel(0) * METRES_PER_DEPRESSION_UNIT
+      + channel(1) * (METRES_PER_BERM_UNIT + channel(3) * 1.4)
   }
 
   public dispose() {

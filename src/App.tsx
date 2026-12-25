@@ -21,6 +21,7 @@ import {
 } from './rendering/contextLoss'
 import { createIdleBrush, SnowTerrain, type BrushState } from './snow/SnowTerrain'
 import { RideableDeformationField } from './snow/RideableDeformationField'
+import { ShapeQueue } from './snow/ShapeQueue'
 import { DevOverlay } from './ui/DevOverlay'
 import { SpellBar } from './ui/SpellBar'
 import { updateCastingKeys, type SurferTelemetry } from './xr/inputState'
@@ -75,6 +76,7 @@ export function App() {
   const isCasting = desktopCasting || vrCasting
   const showXrDevPanel = new URLSearchParams(window.location.search).get('dev') === '1'
   const deformationField = useMemo(() => new RideableDeformationField(), [])
+  const shapes = useMemo(() => new ShapeQueue(), [])
 
   // Single mutable BrushState ref to prevent per-frame React re-renders!
   const brushRef = useRef<BrushState>(createIdleBrush())
@@ -224,6 +226,7 @@ export function App() {
             glintIntensity={glintIntensity}
             deformationField={deformationField}
             riderPositionRef={riderPositionRef}
+            shapes={shapes}
           />
 
           <SnowSpray

@@ -2,7 +2,7 @@
 export const RAISED_SNOW_DECAY_PER_SECOND = 0.02
 
 const SURFACE_INTERVAL = 0.1
-const RAISED_INTERVAL = 1
+const RAISED_INTERVAL = 2
 
 /** Seconds of decay to apply this frame. Zero on most frames. */
 export interface DecaySchedule {

@@ -199,7 +199,7 @@ void main() {
     + vec2(west - east, north - south) * uDisplacementScale / (2.0 * texelSize);
   vec3 shapeNormal = normalize(vec3(slope.x, 1.0, slope.y));
 
-  float ice = deform.b;
+  float ice = max(0.0, deform.b); // Below zero is packed snow
   float wetness = deform.a;
   float loose = (1.0 - ice) * (1.0 - wetness);
   float disturbed = clamp((abs(center) - 0.02) * 12.0, 0.0, 1.0);

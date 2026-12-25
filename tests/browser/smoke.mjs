@@ -89,30 +89,36 @@ async function hold(page, key, seconds) {
 
 /** Software rendering simulates slowly; drift per step is the same either way. */
 const SETTLE_SECONDS = USE_GPU ? 30 : 5
+/** The mesh and the rider both sample the snow at this spacing. */
+const CELL = 0.46875
 
-/** Compares drawn and ridden snow along two lines through a freshly cast shape. */
-async function assertShapesAgree(page, spellKey) {
-  await page.keyboard.press(spellKey)
-  await page.mouse.move(VIEWPORT.width * 0.44, VIEWPORT.height * 0.55)
-  await hold(page, 'e', 0.8)
-  const target = await page.evaluate(() => window.__snowvr.brushPosition())
-  await page.keyboard.up('e')
-  const gaps = await page.evaluate(([[x, z], seconds]) => {
+/**
+ * Casts a power down the run from (0, z) and compares what is drawn with what
+ * is ridden at every mesh vertex around it, long after the cast.
+ */
+async function assertShapesAgree(page, kind, z) {
+  await page.evaluate(([kind, z]) => window.__snowvr.cast(kind, 0, z, 0, 1), [kind, z])
+  await play(page, 0.8)
+  const gaps = await page.evaluate(([z, cell, seconds]) => {
     window.__snowvr.settle(seconds)
     const samples = []
-    for (let offset = -5; offset <= 5; offset += 0.5) {
-      samples.push(window.__snowvr.sampleSnow(x + offset, z), window.__snowvr.sampleSnow(x, z + offset))
+    for (let row = Math.floor((z - 2) / cell); row * cell < z + 26; row += 2) {
+      for (let column = -12; column <= 12; column += 2) {
+        samples.push(window.__snowvr.sampleSnow(column * cell, row * cell))
+      }
     }
     const difference = samples.map(({ gpu, cpu }) => Math.abs(gpu - cpu))
+    const heights = samples.map(({ cpu }) => cpu)
     return {
       worst: Math.max(...difference),
       mean: difference.reduce((sum, value) => sum + value, 0) / difference.length,
-      tallest: Math.max(...samples.map(({ cpu }) => cpu)),
+      highest: Math.max(...heights),
+      lowest: Math.min(...heights),
     }
-  }, [target, SETTLE_SECONDS])
-  console.log(`  spell ${spellKey} after ${SETTLE_SECONDS} s: worst gap ${gaps.worst.toFixed(2)} m, mean ${gaps.mean.toFixed(2)} m, tallest ${gaps.tallest.toFixed(2)} m`)
-  assert(gaps.tallest > 0.3, 'expected a raised shape to compare')
+  }, [z, CELL, SETTLE_SECONDS])
+  console.log(`  ${kind} after ${SETTLE_SECONDS} s: worst gap ${gaps.worst.toFixed(2)} m, mean ${gaps.mean.toFixed(3)} m, from ${gaps.lowest.toFixed(1)} to ${gaps.highest.toFixed(1)} m`)
   assert(gaps.worst < 0.35 && gaps.mean < 0.1, 'seen and ridden snow disagree')
+  return gaps
 }
 
 /** Mean colour of a small square around a point given in frame fractions. */
@@ -146,54 +152,42 @@ const SCENARIOS = {
     await hold(page, 'a', 0.5)
   },
   /** What the player sees and what the board rides must be the same shape. */
-  async mountain(page) {
-    await page.keyboard.press('4')
-    await page.mouse.move(VIEWPORT.width * 0.44, VIEWPORT.height * 0.55)
-    await hold(page, 'w', 0.7)
-    await page.keyboard.up('w')
-    await hold(page, 'e', 1)
-    const target = await page.evaluate(() => window.__snowvr.brushPosition())
-    await page.keyboard.up('e')
-    await play(page, 2)
-    const { gpu, cpu } = await page.evaluate(([x, z]) => window.__snowvr.sampleSnow(x, z), target)
-    console.log(`  mountain height: seen ${gpu.toFixed(2)} m, ridden ${cpu.toFixed(2)} m`)
-    assert(gpu > 0.5 && cpu > 0.5, 'the raised mountain should stand taller than 0.5 m')
-    assert(Math.abs(gpu - cpu) < 0.25, 'seen and ridden snow disagree')
+  async raise(page) {
+    const { highest } = await assertShapesAgree(page, 'raise', 14)
+    assert(highest > 5, `a full ramp should stand over 5 m, not ${highest}`)
   },
-  /** Glacier Trail is a route to follow, so it has to stand out from snow. */
+  async push(page) {
+    await page.evaluate(() => window.__snowvr.teleport(0, 132))
+    await play(page, 0.3)
+    const { lowest } = await assertShapesAgree(page, 'push', 143)
+    assert(lowest < -4.5, `the wall should be cut to its floor, not ${lowest}`)
+  },
+  async carve(page) {
+    await page.evaluate(() => [16, 12, 8].forEach((z) => window.__snowvr.cast('carve', 0, z, 0, 1)))
+    const { highest, lowest } = await assertShapesAgree(page, 'carve', 4)
+    assert(highest > 1.2 && lowest < -1.5, 'a channel needs a floor and banks')
+  },
+  /** Ice is a route to follow, so it has to stand out from snow. */
   async ice(page) {
-    await page.keyboard.press('2')
-    await page.mouse.move(VIEWPORT.width * 0.5, VIEWPORT.height * 0.6)
-    await hold(page, 'e', 1)
-    const [x, z] = await page.evaluate(() => window.__snowvr.brushPosition())
-    await page.keyboard.up('e')
-    // Move the aim ring away and let the frost particles fade.
+    await page.evaluate(() => [18, 14, 10, 6].forEach((z) => window.__snowvr.cast('freeze', 0, z, 0, 1)))
     await page.mouse.move(VIEWPORT.width * 0.1, VIEWPORT.height * 0.95)
-    await play(page, 2.5)
-    const spots = await page.evaluate(([x, z]) => [
-      window.__snowvr.screenPosition(x - 0.9, z),
-      window.__snowvr.screenPosition(x - 0.9, z + 5),
-    ], [x, z])
+    await play(page, 1)
+    const spots = await page.evaluate(() => [
+      window.__snowvr.screenPosition(1.3, 12),
+      window.__snowvr.screenPosition(4, 12),
+    ])
     await page.addStyleTag({ content: '.overlay-panel{opacity:0!important}' })
     const png = await page.screenshot()
     const [ice, snow] = [await patchColor(page, png, spots[0]), await patchColor(page, png, spots[1])]
     const distance = Math.hypot(...ice.map((value, c) => value - snow[c]))
     console.log(`  ice rgb ${ice}, snow rgb ${snow}, difference ${distance.toFixed(0)}`)
-    assert(distance >= 90, 'glacier ice is hard to tell from snow')
-  },
-  /** Shapes must still agree long after the cast, not only at first. */
-  async mountainLater(page) {
-    await assertShapesAgree(page, '4')
-  },
-  async channelLater(page) {
-    await assertShapesAgree(page, '1')
+    assert(distance >= 90, 'ice is hard to tell from snow')
   },
   /** The Quest browser drops the WebGL context when the headset sleeps. */
   async recover(page) {
-    await page.keyboard.press('4')
-    await hold(page, 'e', 0.7)
-    const target = await page.evaluate(() => window.__snowvr.brushPosition())
-    await page.keyboard.up('e')
+    const target = [0, 22]
+    await page.evaluate(() => window.__snowvr.cast('raise', 0, 14, 0, 1))
+    await play(page, 0.8)
     const before = await page.evaluate(([x, z]) => window.__snowvr.sampleSnow(x, z), target)
     assert(before.cpu > 0.5, 'expected a mountain before losing the context')
     await page.evaluate(async () => {
@@ -211,11 +205,9 @@ const SCENARIOS = {
   },
   /** A shape must survive the window sliding past it after the snow has gone idle. */
   async scroll(page) {
-    await page.keyboard.press('4')
-    await page.mouse.move(VIEWPORT.width * 0.44, VIEWPORT.height * 0.55)
-    await hold(page, 'e', 0.8)
-    const target = await page.evaluate(() => window.__snowvr.brushPosition())
-    await page.keyboard.up('e')
+    const target = [0, 22]
+    await page.evaluate(() => window.__snowvr.cast('raise', 0, 14, 0, 1))
+    await play(page, 0.8)
     const sample = () => page.evaluate(([x, z]) => {
       const samples = []
       for (let offset = -4; offset <= 4; offset += 0.5) samples.push(window.__snowvr.sampleSnow(x + offset, z))
