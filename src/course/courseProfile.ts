@@ -1,4 +1,4 @@
-import { gradientNoise3D } from '../snow/terrainMath'
+import { createNoiseLayer } from '../snow/terrainMath'
 import { type Course, MOUNTAIN, type Stretch } from './courses'
 
 /** The course being ridden. Replaced only by `commitCourse`, along with its baked map. */
@@ -32,19 +32,28 @@ function ease(from: number, to: number, value: number): number {
   return t * t * (3 - 2 * t)
 }
 
-/** 1 inside a stretch, fading out over `margin` metres beyond each end. */
-function within([from, to]: Stretch, margin: number, value: number): number {
-  return ease(from - margin, from, value) * ease(to + margin, to, value)
-}
+/** One layer for each feature, so each can remember where it was last asked. */
+const LAND = createNoiseLayer(3.7)
+const BUMPS = createNoiseLayer(1.2)
+const DUNES = createNoiseLayer(2.4)
+const ROLLS = createNoiseLayer(9.6)
+const PEAKS = createNoiseLayer(0.5)
+const PILLOWS = createNoiseLayer(8.1)
+const LEDGES = createNoiseLayer(5.5)
+const RIMS = createNoiseLayer(6.3)
 
-function noise(x: number, z: number, layer: number): number {
-  return gradientNoise3D(x, layer, z)
-}
-
-/** Greatest value of `measure` over any stretch; 0 if there are none. */
-function most(stretches: readonly Stretch[], measure: (stretch: Stretch) => number): number {
+/**
+ * How far inside any of the stretches `z` is, 0 to 1, each first drawn in by the
+ * given metres at its ends. Asked for every point of a course, so it allocates nothing.
+ */
+function inside(stretches: readonly Stretch[], margin: number, z: number, start = 0, end = 0): number {
   let result = 0
-  for (const stretch of stretches) result = Math.max(result, measure(stretch))
+  for (let i = 0; i < stretches.length; i += 1) {
+    const from = stretches[i][0] + start
+    const to = stretches[i][1] - end
+    if (z <= from - margin || z >= to + margin) continue
+    result = Math.max(result, ease(from - margin, from, z) * ease(to + margin, to, z))
+  }
   return result
 }
 
@@ -70,8 +79,8 @@ export function courseDrift(x: number, z: number, course: Course = COURSE): numb
 /** Depth of unpacked snow, 0 to 1. Boards sink and crawl where it is 1. */
 export function coursePowder(_x: number, z: number, course: Course = COURSE): number {
   return Math.max(
-    most(course.powders, (powder) => within(powder, 4, z)),
-    SOFT_GULLY * most(course.gullies, ([from, to]) => within([from + BENDS_FROM, to - BENDS_TO], 8, z)),
+    inside(course.powders, 4, z),
+    SOFT_GULLY * inside(course.gullies, 8, z, BENDS_FROM, BENDS_TO),
   )
 }
 
@@ -112,26 +121,29 @@ function groundHeight(x: number, z: number, course: Course): number {
 
   // The riding line only undulates; the land grows wilder away from it.
   const wild = ease(5, 24, offLine)
-  const calmNearChasm = 1 - most(course.chasms, (chasm) => within(chasm, 14, z))
+  const calmNearChasm = 1 - inside(course.chasms, 14, z)
   let height = -SLOPE * (z - level)
-    + noise(x * 0.03, z * 0.035, 3.7) * 1.6 * calmNearChasm
-    + noise(x * 0.11, z * 0.11, 1.2) * 0.45 * calmNearChasm
-    // Wind-laid dunes, whose shaded sides give open snow its shape.
-    + noise(x * 0.05, z * 0.075, 2.4) * 6 * ease(0, 8, offLine) * calmNearChasm
-    + noise(x * 0.05, z * 0.06, 9.6) * 1.5 * calmNearChasm
-  if (wild > 0) {
-    height += wild * Math.pow(Math.abs(noise(x * 0.02, z * 0.02, 0.5)), 1.4) * 13 * calmNearChasm
+  if (calmNearChasm > 0) {
+    height = height
+      + LAND(x * 0.03, z * 0.035) * 1.6 * calmNearChasm
+      + BUMPS(x * 0.11, z * 0.11) * 0.45 * calmNearChasm
+      // Wind-laid dunes, whose shaded sides give open snow its shape.
+      + DUNES(x * 0.05, z * 0.075) * 6 * ease(0, 8, offLine) * calmNearChasm
+      + ROLLS(x * 0.05, z * 0.06) * 1.5 * calmNearChasm
+  }
+  if (wild > 0 && calmNearChasm > 0) {
+    height += wild * Math.pow(Math.abs(PEAKS(x * 0.02, z * 0.02)), 1.4) * 13 * calmNearChasm
   }
   // Valley sides hold the run together and keep the eye on it.
   height += ease(16, 74, Math.abs(x)) * (5 + 7 * calmNearChasm)
 
   const powder = coursePowder(x, z, course)
-  if (powder > 0) height += powder * (0.35 + noise(x * 0.24, z * 0.24, 8.1) * 0.8)
+  if (powder > 0) height += powder * (0.35 + PILLOWS(x * 0.24, z * 0.24) * 0.8)
 
   const wall = canyonWall(x, z, course)
   if (wall > 0) {
     // Ledges: the rock climbs in uneven steps instead of one smooth ramp.
-    const ledges = noise(x * 0.16, z * 0.09, 5.5) * 2.4 * ease(0.35, 1, wall)
+    const ledges = LEDGES(x * 0.16, z * 0.09) * 2.4 * ease(0.35, 1, wall)
     height += wall * CANYON_HEIGHT + ledges
   }
   return height + kickerHeight(x, z, course)
@@ -142,7 +154,7 @@ export function chasmDepth(x: number, z: number, course: Course = COURSE): numbe
   for (const [near, far] of course.chasms) {
     if (z < near - 12 || z > far + 12) continue
     // Ragged away from the riding line, dead straight where the jump is judged.
-    const ragged = ease(9, 22, Math.abs(x)) * noise(x * 0.09, 0, 6.3) * 9
+    const ragged = ease(9, 22, Math.abs(x)) * RIMS(x * 0.09, 0) * 9
     const edge = z - ragged
     return CHASM_DEPTH * ease(near, near + 3, edge) * ease(far, far - 3, edge)
   }
