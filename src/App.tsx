@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { Atmosphere } from './environment/Atmosphere'
 import { DistantMountains } from './environment/DistantMountains'
 import { FallingSnowParticles } from './environment/FallingSnowParticles'
+import { FarTerrain } from './environment/FarTerrain'
 import { GPGPUSpellParticles } from './environment/GPGPUSpellParticles'
 import { SlalomPoles } from './environment/SlalomPoles'
 import { SnowAudioController } from './environment/SnowAudioController'
@@ -31,6 +32,7 @@ import { XRStatusPanel } from './xr/XRStatusPanel'
 const CAMERA_CONFIG = {
   position: [0, 10, 18] as [number, number, number],
   fov: 50,
+  far: 2500,
 }
 const RENDERER_CONFIG = {
   antialias: true,
@@ -199,6 +201,7 @@ export function App() {
           />
           <Atmosphere />
           <DistantMountains />
+          <FarTerrain />
           <SlalomPoles />
           <FallingSnowParticles count={1200} />
 

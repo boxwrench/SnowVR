@@ -23,13 +23,65 @@ function assert(condition, message) {
 
 const casting = (page) => page.getAttribute('.app-container', 'data-casting')
 
+/**
+ * Luminance spread of the snow: the lower half of the frame, minus the middle
+ * where the rider and aim marker sit. Decoded in the page to avoid a PNG
+ * dependency.
+ */
+async function snowLuminance(page, png) {
+  return page.evaluate(async (base64) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${base64}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')
+    context.drawImage(image, 0, 0)
+    const { data, width, height } = context.getImageData(0, 0, image.width, image.height)
+    const values = []
+    for (let y = Math.floor(height * 0.5); y < height; y += 2) {
+      for (let x = 0; x < width; x += 2) {
+        if (x > width * 0.35 && x < width * 0.65) continue
+        const i = (y * width + x) * 4
+        values.push(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2])
+      }
+    }
+    values.sort((a, b) => a - b)
+    const at = (fraction) => Math.round(values[Math.floor((values.length - 1) * fraction)])
+    return { p5: at(0.05), p95: at(0.95) }
+  }, png.toString('base64'))
+}
+
+/** Checks run against the finished screenshot, after the overlays are hidden. */
+const IMAGE_CHECKS = {
+  async ride(page, png) {
+    const { p5, p95 } = await snowLuminance(page, png)
+    console.log(`  ride snow luminance: p5 ${p5}, p95 ${p95}`)
+    assert(p95 <= 245, `sunlit snow is blown out: p95 luminance ${p95}`)
+    assert(p95 - p5 >= 20, `snow is too flat to read: spread ${p95 - p5}`)
+  },
+}
+
+/**
+ * Holds keys the way a keyboard does, auto-repeat included. A single early
+ * keydown is lost while the rider model is still loading.
+ */
+async function hold(page, keys, milliseconds) {
+  const end = Date.now() + milliseconds
+  while (Date.now() < end) {
+    for (const key of keys) await page.keyboard.down(key)
+    await page.waitForTimeout(100)
+  }
+}
+
 const SCENARIOS = {
   async start(page) {
     await page.waitForTimeout(3000)
   },
   async ride(page) {
-    await page.keyboard.down('w')
-    await page.waitForTimeout(3000)
+    await page.waitForTimeout(1000)
+    await hold(page, ['w'], 2000)
   },
   async cast(page) {
     await page.keyboard.down('e')
@@ -57,7 +109,8 @@ async function runScenario(browser, baseUrl, name, act) {
     await page.waitForSelector('canvas', { timeout: 15000 })
     await act(page)
     await page.addStyleTag({ content: '.overlay-panel{opacity:0!important}' })
-    await page.screenshot({ path: `${SHOT_DIR}/${name}.png` })
+    const png = await page.screenshot({ path: `${SHOT_DIR}/${name}.png` })
+    await IMAGE_CHECKS[name]?.(page, png)
   } catch (error) {
     problems.push(error.message)
   }

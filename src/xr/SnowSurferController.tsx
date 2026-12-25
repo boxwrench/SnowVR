@@ -410,7 +410,12 @@ export function SnowSurferController({
       }
     } else if (followCamera && speed > 0.2) {
       camera.position.lerp(targetCamPos, camDamp)
-      camera.lookAt(position.current.x, position.current.y + 1.0, position.current.z)
+      // Aim past the rider so the run ahead and the peaks share the frame.
+      camera.lookAt(
+        position.current.x + moveDir.x * 5,
+        position.current.y + 1.4,
+        position.current.z + moveDir.z * 5,
+      )
     }
   })
 

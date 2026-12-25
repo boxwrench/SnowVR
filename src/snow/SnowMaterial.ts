@@ -1,11 +1,9 @@
 import * as THREE from 'three'
 import {
   DEEP_ICE_COLOR,
-  HORIZON_COLOR,
   ROCK_COLOR,
-  SUN_COLOR,
-  getSunDirection,
 } from '../environment/atmosphereConfig'
+import { createSnowLightingUniforms, snowLightingChunk } from './snowLightingChunk'
 
 const snowVertexShader = `
 #include <common>
@@ -103,9 +101,7 @@ const snowFragmentShader = `
 #include <common>
 #include <fog_pars_fragment>
 
-uniform vec3 uSunDirection;
-uniform vec3 uSunColor;
-uniform vec3 uSkyColor;
+${snowLightingChunk}
 uniform vec3 uDeepIceColor;
 uniform vec3 uRockColor;
 uniform float uGlintScale;
@@ -191,20 +187,7 @@ void main() {
   float iceFactor = vDeformation.b;
   float wetnessFactor = vDeformation.a;
 
-  // ─── SUBSURFACE SCATTERING ───
-  // Centre: Full SSS backscatter with depth-dependent color shift
-  // Peripheral: Flat tinted ambient (cheap)
   float depthThickness = clamp(vDeformation.r * 1.8 + vDeformation.g * 1.2, 0.0, 1.0);
-  vec3 sssLighting;
-  if (periphery < 0.6) {
-    float sssBackscatter = max(0.0, dot(-V, L + N * 0.4));
-    // Centre enhancement: depth-dependent blue shift + view-grazing rim scatter
-    float rimScatter = pow(1.0 - NdotV, 3.0) * 0.3 * (1.0 - periphery);
-    vec3 sssColor = mix(vec3(0.95, 0.98, 1.0), uDeepIceColor, depthThickness * 0.9);
-    sssLighting = sssColor * (sssBackscatter + rimScatter) * 0.5 * (1.0 - vSlope);
-  } else {
-    sssLighting = uDeepIceColor * depthThickness * 0.1;
-  }
 
   // ─── GRAZING-ANGLE GLINTS (Micro crystal sparkles) ───
   // Centre: Enhanced dual-octave glint hash with narrow specular lobe
@@ -247,13 +230,7 @@ void main() {
   baseColor = mix(baseColor, rockTex, rockBlend);
 
   // ─── FINAL LIGHTING & AMBIENT SHADING ───
-  vec3 ambientLight = uSkyColor * (0.28 + N.y * 0.20);
-  vec3 directLight = uSunColor * wrappedDiffuse * 0.85;
-
-  // Cavity occlusion attenuates ALL incoming light, not just the sky ambient.
-  // Occluding only the ambient term leaves carved trenches indistinguishable
-  // from flat snow whenever the sun is strong, which is most of the time here.
-  vec3 finalColor = baseColor * (ambientLight + directLight) * cavityAo + sssLighting;
+  vec3 finalColor = shadeSnow(baseColor, N, L, V, 1.0, cavityAo, depthThickness * 0.5);
   finalColor += vec3(specTerm);
   finalColor += uSunColor * grazingGlint;
 
@@ -276,6 +253,7 @@ export function createSnowMaterial(
     fragmentShader: snowFragmentShader,
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
+      createSnowLightingUniforms(),
       {
         uDeformationMap: { value: null },
         uTerrainHeightMap: { value: null },
@@ -283,9 +261,6 @@ export function createSnowMaterial(
         uDisplacementScale: { value: 1.0 },
         uTerrainGridSize: { value: terrainGridSize },
         uTerrainWorldSize: { value: terrainWorldSize },
-        uSunDirection: { value: getSunDirection(new THREE.Vector3()) },
-        uSunColor: { value: new THREE.Color(SUN_COLOR) },
-        uSkyColor: { value: new THREE.Color(HORIZON_COLOR) },
         uDeepIceColor: { value: new THREE.Color(DEEP_ICE_COLOR) },
         uRockColor: { value: new THREE.Color(ROCK_COLOR) },
         uGlintScale: { value: 85.0 },

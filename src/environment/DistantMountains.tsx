@@ -1,223 +1,150 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { createSnowLightingUniforms, snowLightingChunk } from '../snow/snowLightingChunk'
 import { gradientNoise3D } from '../snow/terrainMath'
-import {
-  HORIZON_COLOR,
-  MOUNTAIN_BASE_Y,
-  MOUNTAIN_RING_HEIGHT,
-  MOUNTAIN_RING_RADIUS,
-  PEAK_COLOR,
-} from './atmosphereConfig'
+import { FAR_PEAK_RADIUS, HORIZON_COLOR, NEAR_PEAK_RADIUS, ROCK_COLOR } from './atmosphereConfig'
 
-interface BackdropLayer {
+interface PeakRing {
   readonly radius: number
-  readonly height: number
-  readonly baseY: number
-  readonly radialSegments: number
-  readonly heightSegments: number
-  /** Ridge displacement amplitudes for three octaves, in metres. */
-  readonly amplitudes: readonly [number, number, number]
-  /** Noise seed, so no two layers share a silhouette. */
+  /** Metres between the lowest pass and the highest summit. */
+  readonly minHeight: number
+  readonly maxHeight: number
+  /** How far the foot of the range extends toward the viewer. */
+  readonly footDepth: number
   readonly seed: number
-  /** Ridge rock tone in shadow. */
-  readonly baseColor: string
-  /** How strongly aerial perspective pulls this layer toward the horizon. */
+  /** Aerial perspective: how far the ring dissolves into the horizon. */
   readonly haze: number
-  /** Height fraction above which snowcaps appear. */
-  readonly snowLine: number
 }
 
-/**
- * Three rings at different distances. They parallax against each other as the
- * rider travels, and that relative motion is what makes a backdrop read as
- * depth rather than as a painted wall. Ordered far to near so painter's-order
- * compositing is correct.
- *
- * The backdrop is deliberately unfogged and stylised. Scene fog reaches full
- * saturation at 92 m, so any world-space ring would be a flat band; each layer
- * instead bakes its own aerial perspective via `haze`.
- */
-const BACKDROP_LAYERS: readonly BackdropLayer[] = [
-  {
-    radius: MOUNTAIN_RING_RADIUS,
-    height: MOUNTAIN_RING_HEIGHT,
-    baseY: MOUNTAIN_BASE_Y,
-    radialSegments: 128,
-    heightSegments: 12,
-    amplitudes: [26, 12, 5],
-    seed: 0,
-    baseColor: '#8fb0c6',
-    haze: 0.9,
-    snowLine: 0.45,
-  },
-  {
-    radius: 150,
-    height: 54,
-    baseY: MOUNTAIN_BASE_Y,
-    radialSegments: 112,
-    heightSegments: 10,
-    amplitudes: [19, 9, 4],
-    seed: 37.4,
-    baseColor: '#6b8ca6',
-    haze: 0.75,
-    snowLine: 0.55,
-  },
-  {
-    radius: 120,
-    height: 40,
-    baseY: MOUNTAIN_BASE_Y + 1,
-    radialSegments: 96,
-    heightSegments: 8,
-    amplitudes: [13, 6, 2.5],
-    seed: 71.9,
-    baseColor: '#4a6b83',
-    haze: 0.6,
-    snowLine: 0.62,
-  },
+const PEAK_RINGS: readonly PeakRing[] = [
+  { radius: FAR_PEAK_RADIUS, minHeight: 70, maxHeight: 250, footDepth: 190, seed: 37.4, haze: 0.55 },
+  { radius: NEAR_PEAK_RADIUS, minHeight: 15, maxHeight: 125, footDepth: 120, seed: 4.2, haze: 0.28 },
 ]
 
-const backdropVertexShader = `
-uniform float uBaseY;
-uniform float uHeight;
+const AROUND = 288
+const ROWS = 14
+/** Matches the run's fall, so the range follows the valley downhill. */
+const VALLEY_SLOPE = 0.12
+const BASE_DROP = 40
 
-varying float vHeightFactor;
+/** 0..1 with sharp crests, the profile of eroded ridgelines. */
+function ridged(x: number, y: number, z: number): number {
+  return 1 - Math.min(1, Math.abs(gradientNoise3D(x, y, z)) * 2.2)
+}
 
+function createPeakGeometry(ring: PeakRing): THREE.BufferGeometry {
+  const positions = new Float32Array(AROUND * ROWS * 3)
+  for (let row = 0; row < ROWS; row += 1) {
+    const climb = row / (ROWS - 1)
+    for (let column = 0; column < AROUND; column += 1) {
+      const angle = (column / AROUND) * Math.PI * 2
+      // Sampling noise on a circle closes the range on itself with no seam.
+      const cos = Math.cos(angle)
+      const sin = Math.sin(angle)
+      const summit = 0.6 * ridged(cos * 1.9, sin * 1.9, ring.seed)
+        + 0.28 * ridged(cos * 4.7, sin * 4.7, ring.seed + 11.7)
+        + 0.12 * ridged(cos * 10.5, sin * 10.5, ring.seed + 23.4)
+      const crest = ring.minHeight + (ring.maxHeight - ring.minHeight) * summit * summit
+
+      // Spurs and gullies running down the face; strongest at mid-height.
+      const spur = ridged(cos * 6.5 + climb * 0.7, sin * 6.5, ring.seed + climb * 1.6) - 0.5
+      const radius = ring.radius - ring.footDepth * (1 - climb)
+        - spur * 46 * Math.sin(climb * Math.PI * 0.85)
+      const x = cos * radius
+      const z = sin * radius
+      const offset = (row * AROUND + column) * 3
+      positions[offset] = x
+      positions[offset + 1] = -z * VALLEY_SLOPE - BASE_DROP
+        + (crest + BASE_DROP) * Math.pow(climb, 1.35)
+      positions[offset + 2] = z
+    }
+  }
+
+  const indices: number[] = []
+  for (let row = 0; row < ROWS - 1; row += 1) {
+    for (let column = 0; column < AROUND; column += 1) {
+      const next = (column + 1) % AROUND
+      const low = row * AROUND
+      const high = low + AROUND
+      // Wound to face the viewer at the centre of the ring.
+      indices.push(low + column, high + column, high + next)
+      indices.push(low + column, high + next, low + next)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+const vertexShader = `
+varying vec3 vWorldPosition;
+varying vec3 vWorldNormal;
 void main() {
-  vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-  vHeightFactor = clamp((worldPosition.y - uBaseY) / uHeight, 0.0, 1.0);
-  gl_Position = projectionMatrix * viewMatrix * worldPosition;
+  vWorldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
+  vWorldNormal = normal;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vWorldPosition, 1.0);
 }
 `
 
-const backdropFragmentShader = `
+const fragmentShader = `
+#include <common>
+${snowLightingChunk}
 uniform vec3 uHazeColor;
-uniform vec3 uPeakColor;
-uniform vec3 uBaseColor;
+uniform vec3 uRockColor;
 uniform float uHaze;
-uniform float uSnowLine;
-
-varying float vHeightFactor;
-
+varying vec3 vWorldPosition;
+varying vec3 vWorldNormal;
 void main() {
-  float snow = smoothstep(uSnowLine, uSnowLine + 0.22, vHeightFactor);
-  vec3 ridge = mix(uBaseColor, uPeakColor, snow);
+  vec3 N = normalize(gl_FrontFacing ? vWorldNormal : -vWorldNormal);
+  vec3 V = normalize(cameraPosition - vWorldPosition);
+  // Snow cannot hold on the steepest faces.
+  float rock = smoothstep(0.46, 0.3, N.y);
+  vec3 albedo = mix(vec3(0.93, 0.95, 0.98), uRockColor * 1.6, rock * 0.75);
+  vec3 color = shadeSnow(albedo, N, uSunDirection, V, 1.0, 1.0, 0.0);
 
-  // Aerial perspective baked in rather than fogged, strongest at the base, so
-  // each ring's foot dissolves into the same colour the terrain fogs into.
-  float haze = uHaze * (0.45 + 0.55 * pow(1.0 - vHeightFactor, 1.6));
-  vec3 color = mix(ridge, uHazeColor, clamp(haze, 0.0, 1.0));
+  // Haze pools in the valley and thins toward the summits.
+  float altitude = clamp((vWorldPosition.y + vWorldPosition.z * ${VALLEY_SLOPE}) / 220.0, 0.0, 1.0);
+  color = mix(color, uHazeColor, mix(min(1.0, uHaze + 0.55), uHaze, altitude));
 
   gl_FragColor = vec4(color, 1.0);
-
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
 `
 
-function createRidgeGeometry(layer: BackdropLayer): THREE.CylinderGeometry {
-  const geo = new THREE.CylinderGeometry(
-    layer.radius,
-    layer.radius * 1.08,
-    layer.height,
-    layer.radialSegments,
-    layer.heightSegments,
-    true,
-  )
-  const array = (geo.attributes.position as THREE.BufferAttribute).array as Float32Array
-  const vertexCount = geo.attributes.position.count
-  const topY = layer.height / 2
-  const [octave0, octave1, octave2] = layer.amplitudes
-
-  for (let i = 0; i < vertexCount; i++) {
-    const x = array[i * 3 + 0]
-    const y = array[i * 3 + 1]
-    const z = array[i * 3 + 2]
-    if (y <= 0) continue
-
-    // Sampling noise on a circle closes the silhouette on itself with no seam
-    // and no visible repetition. The seed offsets each layer's ridge line.
-    const angle = Math.atan2(z, x)
-    const cos = Math.cos(angle)
-    const sin = Math.sin(angle)
-    const ridge =
-      gradientNoise3D(cos * 2.1, sin * 2.1, layer.seed) * octave0 +
-      gradientNoise3D(cos * 5.3, sin * 5.3, layer.seed + 11.7) * octave1 +
-      gradientNoise3D(cos * 11.9, sin * 11.9, layer.seed + 23.4) * octave2
-
-    // Scale by proximity to the top ring so the base stays flat and only the
-    // skyline is broken up.
-    array[i * 3 + 1] = y + ridge * (y / topY)
-  }
-
-  geo.computeVertexNormals()
-  return geo
-}
-
-function createLayerMaterial(layer: BackdropLayer): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    vertexShader: backdropVertexShader,
-    fragmentShader: backdropFragmentShader,
-    uniforms: {
-      uHazeColor: { value: new THREE.Color(HORIZON_COLOR) },
-      uPeakColor: { value: new THREE.Color(PEAK_COLOR) },
-      uBaseColor: { value: new THREE.Color(layer.baseColor) },
-      uHaze: { value: layer.haze },
-      uSnowLine: { value: layer.snowLine },
-      uBaseY: { value: layer.baseY },
-      uHeight: { value: layer.height },
-    },
-    // Not fogged: the per-layer gradient IS the aerial perspective.
-    fog: false,
-    side: THREE.BackSide,
-    // Must write depth. drei's <Sky> is a three-stdlib Sky mesh at the default
-    // renderOrder of 0, so it draws after these negatively-ordered rings, and
-    // its shader forces gl_Position.z = gl_Position.w — depth exactly 1.0. With
-    // three's LessEqualDepth that passes wherever the depth buffer is still at
-    // its cleared 1.0, so a backdrop that writes no depth gets painted over by
-    // the sky. Writing depth at 120/150/180 m occludes the sky correctly and
-    // still lets the near ring overwrite the far one.
-    depthWrite: true,
-  })
-}
-
-/**
- * Procedural 360-degree layered alpine backdrop.
- *
- * Peaks are sampled from gradient noise on a circle, which closes seamlessly at
- * the seam and avoids the repeating silhouette of angle-multiplied sines.
- */
+/** Two sunlit alpine ranges enclosing the valley. */
 export function DistantMountains() {
-  const layers = useMemo(
-    () =>
-      BACKDROP_LAYERS.map((layer) => ({
-        layer,
-        geometry: createRidgeGeometry(layer),
-        material: createLayerMaterial(layer),
-      })),
-    [],
-  )
+  const rings = useMemo(() => PEAK_RINGS.map((ring) => ({
+    ring,
+    geometry: createPeakGeometry(ring),
+    material: new THREE.ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      uniforms: {
+        ...createSnowLightingUniforms(),
+        uHazeColor: { value: new THREE.Color(HORIZON_COLOR) },
+        uRockColor: { value: new THREE.Color(ROCK_COLOR) },
+        uHaze: { value: ring.haze },
+      },
+      // Haze is baked per ring; scene fog would flatten both to one colour.
+      fog: false,
+      side: THREE.DoubleSide,
+    }),
+  })), [])
 
-  useEffect(() => {
-    return () => {
-      for (const { geometry, material } of layers) {
-        geometry.dispose()
-        material.dispose()
-      }
+  useEffect(() => () => {
+    for (const { geometry, material } of rings) {
+      geometry.dispose()
+      material.dispose()
     }
-  }, [layers])
+  }, [rings])
 
   return (
     <>
-      {layers.map(({ layer, geometry, material }, index) => (
-        <mesh
-          key={layer.radius}
-          geometry={geometry}
-          material={material}
-          position={[0, layer.baseY + layer.height / 2, 0]}
-          // Negative and ascending: far ring draws first, near ring last.
-          renderOrder={index - BACKDROP_LAYERS.length}
-          frustumCulled={false}
-        />
+      {rings.map(({ ring, geometry, material }) => (
+        <mesh key={ring.radius} geometry={geometry} material={material} frustumCulled={false} />
       ))}
     </>
   )
