@@ -76,10 +76,28 @@ const IMAGE_CHECKS = {
   },
 }
 
+/** Real time allowed for one wait; GitHub's machines simulate about a tenth of real speed. */
+const SLOWEST = 120000
+
 /** Waits for simulated time, so a slow software renderer plays the same scene. */
 async function play(page, seconds) {
   const end = await page.evaluate((s) => window.__snowvr.gameTime() + s, seconds)
-  await page.waitForFunction((t) => window.__snowvr.gameTime() >= t, end, { timeout: 40000 })
+  await page.waitForFunction((t) => window.__snowvr.gameTime() >= t, end, { timeout: SLOWEST })
+}
+
+/**
+ * Waits for the rider to pass z (or, without z, to leave the ground). The limit
+ * is simulated time: a slow machine needs longer, a stuck rider still fails.
+ */
+async function rideUntil(page, z, seconds) {
+  const end = await page.evaluate((s) => window.__snowvr.gameTime() + s, seconds)
+  const result = await page.waitForFunction(([z, end]) => {
+    const { position, grounded } = window.__snowvr.rider()
+    if (z === null ? !grounded : position[2] > z) return 'there'
+    return window.__snowvr.gameTime() > end && `z ${position[2].toFixed(1)}`
+  }, [z, end], { timeout: SLOWEST })
+  const outcome = await result.jsonValue()
+  assert(outcome === 'there', `the rider should ${z === null ? 'take off' : `pass z ${z}`} within ${seconds} s of play, but is at ${outcome}`)
 }
 
 async function hold(page, key, seconds) {
@@ -239,7 +257,7 @@ const SCENARIOS = {
   async chasm(page) {
     await page.evaluate(() => window.__snowvr.teleport(0, 306))
     await page.keyboard.down('w')
-    await page.waitForFunction(() => !window.__snowvr.rider().grounded, null, { timeout: 30000 })
+    await rideUntil(page, null, 8)
     await page.keyboard.up('w')
     await play(page, 3.2)
     const { position, grounded } = await page.evaluate(() => window.__snowvr.rider())
@@ -254,9 +272,9 @@ const SCENARIOS = {
     await page.keyboard.down('e')
     await play(page, 0.3)
     await page.keyboard.down('w')
-    await page.waitForFunction(() => window.__snowvr.rider().position[2] > 331, null, { timeout: 30000 })
+    await rideUntil(page, 331, 8)
     await page.screenshot({ path: `${SHOT_DIR}/bridgeMiddle.png` })
-    await page.waitForFunction(() => window.__snowvr.rider().position[2] > 346, null, { timeout: 30000 })
+    await rideUntil(page, 346, 8)
     const { position, grounded } = await page.evaluate(() => window.__snowvr.rider())
     console.log(`  over the bridge: z ${position[2].toFixed(1)}, grounded ${grounded}`)
   },
@@ -266,7 +284,7 @@ const SCENARIOS = {
     await play(page, 0.3)
     assert(await page.evaluate(() => window.__snowvr.followers()) === 0, 'nobody is rescued yet')
     await page.keyboard.down('w')
-    await page.waitForFunction(() => window.__snowvr.rider().position[2] > 134, null, { timeout: 35000 })
+    await rideUntil(page, 134, 8)
     await play(page, 0.6)
     const followers = await page.evaluate(() => window.__snowvr.followers())
     assert(followers === 3, `three penguins should follow, not ${followers}`)
