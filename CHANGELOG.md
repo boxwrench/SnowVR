@@ -11,6 +11,7 @@
 - Three stars on every level: all the penguins, a named trick, and a hidden mixtape.
   Stars and levels are remembered on the device.
 - Jump, with A on the right controller or J on a keyboard. B still steps through the powers.
+  Thanks to Roberto Montalti (rhighs), whose rules keep it from replacing them.
 - Six characters to collect, five of them still in the shadows.
 - Rescued penguins give back: each one makes the board faster and jumps higher, and
   adds to a trail of light behind it.

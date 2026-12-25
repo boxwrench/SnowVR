@@ -54,5 +54,7 @@ Characters (one 3D model shown to the owner first), then levels 3 to 5.
 ## Added while building: jump
 
 The user's daughter asked for a jump. A on the right controller, J on a keyboard; pressing just
-before landing counts. It gives enough air for one flip or spin and works on any level. It
+before landing counts. It gives enough air for one flip or spin and works on any level.
+The faster the board, the lower the jump, and steep faces give none. Both rules, and the tests
+that hold jump all the way to the wall and the chasm, come from Roberto Montalti's pull request. It
 never clears a chasm meant for Raise or Freeze, not even at full speed with every penguin.

@@ -92,6 +92,8 @@ const LOVE_SPEED = 0.25
 const LOVE_LIFT = 0.12
 /** Upward speed of a jump, and the most it can reach together with a ramp. */
 const JUMP_LIFT = 5.4
+/** Metres a jump may carry on the flat. The faster the board, the lower the jump, so no gap is cleared without a power. */
+const JUMP_LENGTH = 13
 const MAX_JUMP = 11
 const JUMP_MEMORY = 0.15
 /** Deep powder is slower than packed snow, never a trap. */
@@ -270,12 +272,16 @@ function stepGrounded(state: RiderState, input: RiderInput, ground: Ground, h: n
   }
 
   // A landing gets a frame to itself, so whatever was landed still counts.
-  if (state.jumpWanted > 0 && state.event !== 'land') {
+  // Nor off a steep face, where jump after jump would climb it.
+  const steep = ground.getNormal(position.x, position.z, normal, position.y).y < WALL_NORMAL_Y
+  if (state.jumpWanted > 0 && state.event !== 'land' && !steep) {
     state.jumpWanted = 0
     state.grounded = false
     state.airTime = 0
     state.event = 'launch'
-    velocity.y = Math.min(MAX_JUMP, Math.max(0, lift) + JUMP_LIFT) * (1 + (input.love ?? 0) * LOVE_LIFT)
+    const pace = Math.max(0.01, Math.hypot(velocity.x, velocity.z))
+    const jump = Math.min(JUMP_LIFT, (TERRAIN_GRAVITY * JUMP_LENGTH) / (2 * pace))
+    velocity.y = Math.min(MAX_JUMP, Math.max(0, lift) * (1 + (input.love ?? 0) * LOVE_LIFT) + jump)
     return
   }
 

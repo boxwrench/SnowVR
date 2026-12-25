@@ -109,17 +109,19 @@ describe('jumping', () => {
 describe('a jump is not a power', () => {
   const [near, far] = COURSE.chasms[0]
 
-  it.each([6, 14, 22])('cannot clear the big chasm at %i m/s, however well timed', (speed) => {
-    for (const early of [0.6, 1.5, 3]) {
-      const outcome = ride({ from: near - 14, to: far + 6, speed, boost: true, love: 1, jumps: [near - early] })
-      expect(outcome.falls, `${early} m before the edge`).toBe(1)
+  const everyStep = (from: number, to: number) => Array.from({ length: (to - from) * 4 }, (_, i) => from + i / 4)
+
+  it.each([6, 14, 22, 28, 34, 42])('cannot clear the big chasm at %i m/s, jumping all the way', (speed) => {
+    for (let from = near - 24; from < near - 1; from += 1) {
+      const outcome = ride({ from, to: far + 6, speed, boost: true, love: 1, jumps: everyStep(from, far) })
+      expect(outcome.falls, `from ${from}`).toBe(1)
     }
   })
 
-  it('cannot get over the wall', () => {
-    for (let at = 138; at <= 152; at += 1) {
-      const outcome = ride({ from: 110, to: 170, speed: 22, boost: true, love: 1, jumps: [at, at + 4, at + 8] })
-      expect(outcome.furthest, `jumping at ${at}`).toBeLessThan(158)
+  it.each([-10, -4, 0, 4, 10])('cannot get over the wall, jumping all the way (x = %i)', (x) => {
+    for (const love of [0, 1]) {
+      const { furthest } = ride({ from: 110, to: 170, x, speed: 25, boost: true, love, jumps: everyStep(110, 170) })
+      expect(furthest, `love ${love}`).toBeLessThan(158)
     }
   })
 })
