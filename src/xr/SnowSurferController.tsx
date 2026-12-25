@@ -2,10 +2,10 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useXR, useXRInputSourceState, XROrigin } from '@react-three/xr'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { AVAILABLE_SPELLS, type SpellEffect } from '../experiments/SpellManager'
+import type { GameWorld } from '../game/gameWorld'
+import { POWERS, type Power } from '../powers/powers'
 import type { SprayMotion } from '../environment/SnowSpray'
 import type { BrushState } from '../snow/SnowTerrain'
-import type { RideableDeformationField } from '../snow/RideableDeformationField'
 import {
   SkiPenguinCharacter,
   type CharacterMotion,
@@ -30,13 +30,13 @@ import {
 import { getXrChaseYaw } from './chaseCamera'
 import { createContactShadowMaterial } from './contactShadowMaterial'
 import { resolveTerrainAim } from './terrainAim'
-import { createRider, placeRider, stepRider, type RiderInput } from '../ride/riderMotion'
-import { RideSurface } from '../ride/RideSurface'
+import { placeRider, stepRider, type RiderInput } from '../ride/riderMotion'
 import { orientToSurface } from './surfaceOrientation'
 
 interface SnowSurferControllerProps {
-  readonly activeSpell: SpellEffect
-  readonly onSelectSpell?: (spell: SpellEffect) => void
+  readonly world: GameWorld
+  readonly power: Power
+  readonly onSelectPower?: (power: Power) => void
   readonly brushRef: React.RefObject<BrushState>
   readonly followCamera?: boolean
   readonly desktopCasting?: boolean
@@ -44,12 +44,12 @@ interface SnowSurferControllerProps {
   readonly onTelemetry?: (telemetry: SurferTelemetry) => void
   readonly riderPositionRef: React.RefObject<THREE.Vector3>
   readonly sprayMotionRef: React.RefObject<SprayMotion>
-  readonly deformationField: RideableDeformationField
 }
 
 export function SnowSurferController({
-  activeSpell,
-  onSelectSpell,
+  world,
+  power,
+  onSelectPower,
   brushRef,
   followCamera = true,
   desktopCasting = false,
@@ -57,7 +57,6 @@ export function SnowSurferController({
   onTelemetry,
   riderPositionRef,
   sprayMotionRef,
-  deformationField,
 }: SnowSurferControllerProps) {
   const { camera, pointer, raycaster } = useThree()
   const session = useXR((state) => state.session)
@@ -67,22 +66,16 @@ export function SnowSurferController({
   const rightController = useXRInputSourceState('controller', 'right')
 
   // Character Physics State
-  const surface = useMemo(() => new RideSurface(deformationField), [deformationField])
-  const rider = useMemo(() => {
-    const state = createRider()
-    placeRider(state, surface, 0, 0)
-    return state
-  }, [surface])
+  const { surface, rider, snow, ribbon, caster, aim } = world
   const riderInput = useRef<RiderInput>({ turn: 0, forward: 0, boost: false, brake: 0 })
   const runCycle = useRef(createRunCycle())
   const terrainNormal = useRef(new THREE.Vector3(0, 1, 0))
   /** Drawn tilt. Follows the slope on snow and levels out in the air. */
   const bodyNormal = useRef(new THREE.Vector3(0, 1, 0))
+  const powderSink = useRef(0)
   const cameraPull = useRef(0)
   const cameraHeight = useRef(0)
 
-  // Aiming Target Position
-  const aimTargetPos = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0))
   const castOrigin = useRef(new THREE.Vector3())
   const controllerDirection = useRef(new THREE.Vector3())
 
@@ -92,7 +85,6 @@ export function SnowSurferController({
 
   // Last spell change timestamp for button debouncing
   const lastSpellChangeTime = useRef<number>(0)
-  const lastHapticTime = useRef<number>(0)
   const lastVrCasting = useRef(false)
   const lastTelemetry = useRef<SurferTelemetry | undefined>(undefined)
   const lastTelemetryTime = useRef(0)
@@ -114,13 +106,13 @@ export function SnowSurferController({
   )
 
   const characterGroupRef = useRef<THREE.Group>(null)
-  const characterMotionRef = useRef<CharacterMotion>({ bankRoll: 0, speed: 0 })
+  const characterMotionRef = useRef<CharacterMotion>({ bankRoll: 0, speed: 0, crouch: 0 })
   const contactShadowMaterial = useMemo(() => createContactShadowMaterial(), [])
 
   useEffect(() => () => contactShadowMaterial.dispose(), [contactShadowMaterial])
   const boardGroupRef = useRef<THREE.Group>(null)
   const xrOriginRef = useRef<THREE.Group>(null)
-  const aimReticleRef = useRef<THREE.Group>(null)
+  const contactShadowRef = useRef<THREE.Mesh>(null)
   const transitionVeilRef = useRef<THREE.Mesh>(null)
   const transitionVeilMaterialRef = useRef<THREE.MeshBasicMaterial>(null)
 
@@ -197,9 +189,7 @@ export function SnowSurferController({
     const now = performance.now()
     if (questInput.cycleSpell && now - lastSpellChangeTime.current > 350) {
       lastSpellChangeTime.current = now
-      const currentIndex = AVAILABLE_SPELLS.findIndex((s) => s.id === activeSpell.id)
-      const nextIndex = (currentIndex + 1) % AVAILABLE_SPELLS.length
-      onSelectSpell?.(AVAILABLE_SPELLS[nextIndex])
+      onSelectPower?.(POWERS[(POWERS.indexOf(power) + 1) % POWERS.length])
     }
 
     // Combine desktop & VR steering
@@ -216,7 +206,7 @@ export function SnowSurferController({
       lastVrCasting.current = questInput.casting
       onVrCastingChange?.(questInput.casting)
     }
-    const activeSpellCasting = desktopCasting || questInput.casting
+    const isCasting = desktopCasting || questInput.casting
 
     // ─── 2. RIDING ───
     const input = riderInput.current
@@ -224,13 +214,18 @@ export function SnowSurferController({
     input.forward = forwardInput
     input.boost = boostInput
     input.brake = finished ? 3 : 0
+    ribbon.step(dt)
     stepRider(rider, input, surface, dt)
     const { position, velocity, heading, bank } = rider
     if (rider.event === 'respawn') moveRiderTo(position.x, position.z)
 
     // Rest at the village, then start again from the top behind a fade.
     stepRunCycle(runCycle.current, dt, position.z, boostInput)
-    if (runCycle.current.restartNow) moveRiderTo(0, 0)
+    if (runCycle.current.restartNow) {
+      ribbon.clear()
+      caster.release()
+      moveRiderTo(0, 0)
+    }
     if (transitionVeilMaterialRef.current) {
       transitionVeilMaterialRef.current.opacity = runCycle.current.opacity
     }
@@ -243,7 +238,7 @@ export function SnowSurferController({
     const moveDir = scratch.moveDir.set(Math.sin(heading), 0, Math.cos(heading))
 
     // Lean with the slope on snow; ease level in the air, ready for the landing.
-    if (rider.grounded) surface.getNormal(position.x, position.z, terrainNormal.current)
+    if (rider.grounded) surface.getNormal(position.x, position.z, terrainNormal.current, position.y)
     else terrainNormal.current.set(0, 1, 0)
     bodyNormal.current
       .lerp(terrainNormal.current, 1 - Math.exp(-(rider.grounded ? 18 : 3) * dt))
@@ -252,6 +247,16 @@ export function SnowSurferController({
     const speed = velocity.length()
     characterMotionRef.current.bankRoll = bank
     characterMotionRef.current.speed = speed
+    const groundY = surface.getHeight(position.x, position.z, position.y)
+    // Knees bend just before touching down, then ease straight again.
+    const bracing = !rider.grounded && velocity.y < 0 && position.y - groundY < -velocity.y * 0.35
+    characterMotionRef.current.crouch += ((bracing ? 1 : 0) - characterMotionRef.current.crouch)
+      * (1 - Math.exp(-(bracing ? 14 : 5) * dt))
+    // Deep powder swallows the board unless ice holds it up.
+    const sink = rider.grounded
+      ? surface.getPowder(position.x, position.z) * (1 - surface.getIce(position.x, position.z, position.y)) * 0.35
+      : 0
+    powderSink.current += (sink - powderSink.current) * (1 - Math.exp(-6 * dt))
     if (sprayMotionRef.current) {
       sprayMotionRef.current.speed = speed
       sprayMotionRef.current.bank = bank
@@ -269,7 +274,7 @@ export function SnowSurferController({
     const telemetry: SurferTelemetry = {
       speed,
       carvingIntensity,
-      isCasting: activeSpellCasting,
+      isCasting,
     }
     if (shouldEmitTelemetry(lastTelemetry.current, telemetry, now, lastTelemetryTime.current)) {
       lastTelemetry.current = telemetry
@@ -280,7 +285,7 @@ export function SnowSurferController({
     // ─── 3. CHARACTER MESH PLACEMENT & LEANING ───
     if (characterGroupRef.current) {
       characterGroupRef.current.position.copy(position)
-      characterGroupRef.current.position.y += 0.1
+      characterGroupRef.current.position.y += 0.1 - powderSink.current
       characterGroupRef.current.visible = rider.fallen === 0
       orientToSurface(
         heading,
@@ -289,11 +294,14 @@ export function SnowSurferController({
       )
     }
 
+    // Stays on the snow below during a jump, which is how you judge the landing.
+    if (contactShadowRef.current) contactShadowRef.current.position.y = groundY - position.y - 0.06
+
     if (boardGroupRef.current) {
       boardGroupRef.current.rotation.z = bank
     }
 
-    // ─── 4. INDEPENDENT SPELL AIMING & RAY CASTING ───
+    // ─── 4. AIMING & RAY CASTING ───
     if (session !== undefined && rightController?.object) {
       castOrigin.current.copy(position).addScaledVector(bodyNormal.current, 1.35)
       rightController.object.getWorldDirection(controllerDirection.current).negate()
@@ -301,8 +309,8 @@ export function SnowSurferController({
         castOrigin.current,
         controllerDirection.current,
         moveDir,
-        deformationField.getHeight,
-        aimTargetPos.current,
+        snow.getHeight,
+        aim,
       )
     } else {
       raycaster.setFromCamera(pointer, camera)
@@ -310,47 +318,20 @@ export function SnowSurferController({
       scratch.groundPlane.constant = -position.y
       const hit = scratch.planeHit
       if (raycaster.ray.intersectPlane(scratch.groundPlane, hit)) {
-        aimTargetPos.current.copy(hit)
-        aimTargetPos.current.y = deformationField.getHeight(hit.x, hit.z) + 0.05
+        aim.copy(hit)
+        aim.y = snow.getHeight(hit.x, hit.z) + 0.05
       } else {
-        aimTargetPos.current.copy(position).addScaledVector(moveDir, 6.0)
-        aimTargetPos.current.y = deformationField.getHeight(
-          aimTargetPos.current.x,
-          aimTargetPos.current.z,
+        aim.copy(position).addScaledVector(moveDir, 6.0)
+        aim.y = snow.getHeight(
+          aim.x,
+          aim.z,
         ) + 0.05
       }
     }
 
-    if (aimReticleRef.current) {
-      aimReticleRef.current.position.copy(aimTargetPos.current)
-    }
-
-    // ─── 5. CARVING & SPELL CASTING LOGIC ───
+    // ─── 5. THE BOARD'S TRAIL ───
     if (brushRef.current) {
-      if (activeSpellCasting) {
-        const mult = activeSpell.castMultiplier
-        brushRef.current.pos.set(
-          aimTargetPos.current.x,
-          aimTargetPos.current.z,
-          activeSpell.brushRadius * (1.0 + speed * 0.01)
-        )
-        brushRef.current.depth = activeSpell.brushDepth * mult
-        brushRef.current.berm = activeSpell.brushBerm * mult
-        brushRef.current.ice = activeSpell.brushIce * mult
-        brushRef.current.wetness = activeSpell.brushWetness * mult
-        brushRef.current.affectsRide = true
-        brushRef.current.maxDepression = 1
-        brushRef.current.maxBerm = 1
-
-        // Trigger VR Controller Haptics while casting
-        if (rightGamepad && now - lastHapticTime.current >= 60) {
-          const actuators = rightGamepad.hapticActuators
-          if (actuators?.[0]) {
-            lastHapticTime.current = now
-            void actuators[0].pulse(0.35, 35)
-          }
-        }
-      } else if (speed > 0.5 && rider.grounded) {
+      if (speed > 0.5 && rider.grounded) {
         brushRef.current.pos.set(
           position.x - moveDir.x * CARVE_TRAIL_OFFSET,
           position.z - moveDir.z * CARVE_TRAIL_OFFSET,
@@ -391,7 +372,7 @@ export function SnowSurferController({
     // Stay above the snow behind the rider, so a canyon wall never hides them.
     targetCamPos.y = Math.max(
       cameraHeight.current + camHeight,
-      deformationField.getHeight(targetCamPos.x, targetCamPos.z) + 1.2,
+      snow.getHeight(targetCamPos.x, targetCamPos.z) + 1.2,
     )
 
     const camDamp = 1.0 - Math.exp(-8.0 * dt)
@@ -446,36 +427,16 @@ export function SnowSurferController({
         />
       </mesh>
 
-      {/* Independent Spell Aim Reticle & Targeted Caster Light */}
-      <group ref={aimReticleRef} position={[0, 0.1, 0]}>
-        <pointLight color={activeSpell.color} intensity={5.0} distance={8} decay={2} position={[0, 0.6, 0]} />
-
-        {/* Aim Target Ring */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}>
-          <ringGeometry args={[activeSpell.brushRadius * 0.7, activeSpell.brushRadius * 1.3, 32]} />
-          <meshBasicMaterial color={activeSpell.color} transparent opacity={0.25} side={THREE.DoubleSide} />
-        </mesh>
-
-        {/* Aim Crystal Marker */}
-        <mesh position={[0, 0.4, 0]}>
-          <octahedronGeometry args={[0.2, 0]} />
-          <meshStandardMaterial
-            color={activeSpell.color}
-            emissive={activeSpell.color}
-            emissiveIntensity={3.0}
-          />
-        </mesh>
-      </group>
-
       <group ref={characterGroupRef} position={[0, 0, 0]}>
         {/* Dynamic Carving Light under the board */}
-        <pointLight color={activeSpell.color} intensity={3.0} distance={6} decay={2} position={[0, 0.4, 0]} />
+        <pointLight color={power.color} intensity={3.0} distance={6} decay={2} position={[0, 0.4, 0]} />
 
         {/*
           Contact shadow. Sits in the character group rather than the board
           group so it stays flat on the snow instead of banking into turns.
         */}
         <mesh
+          ref={contactShadowRef}
           rotation={[-Math.PI / 2, 0, 0]}
           position={[0, 0.04, 0]}
           material={contactShadowMaterial}
@@ -487,7 +448,7 @@ export function SnowSurferController({
         <group ref={boardGroupRef}>
           {/* 1980's Ski Penguin 3D Player Character */}
           <SkiPenguinCharacter
-            spellColor={activeSpell.color}
+            spellColor={power.color}
             motionRef={characterMotionRef}
           />
         </group>

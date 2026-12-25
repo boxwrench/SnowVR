@@ -48,10 +48,19 @@ export function createShape(
   z: number,
   heading: number,
   strength: number,
+  out: SnowShape = {} as SnowShape,
 ): SnowShape {
   const { length, width, height } = FULL_SIZE[kind]
   const size = kind === 'raise' ? Math.max(0.35, Math.min(1, strength)) : 1
-  return { kind, x, z, heading, length: length * size, width, height: height * size, age: 0 }
+  out.kind = kind
+  out.x = x
+  out.z = z
+  out.heading = heading
+  out.length = length * size
+  out.width = width
+  out.height = height * size
+  out.age = 0
+  return out
 }
 
 /** Radius around the near end that encloses everything a shape touches. */

@@ -6,7 +6,7 @@ export interface SnowTestHook {
   /** World x and z of the most recent snow brush. */
   brushPosition(): [number, number]
   /** Deformation height in metres as drawn (gpu) and as ridden (cpu). */
-  sampleSnow(x: number, z: number): { gpu: number; cpu: number }
+  sampleSnow(x: number, z: number): { gpu: number; cpu: number; ice: number }
   /** Starts a shape growing, bypassing aim and gesture. */
   cast(kind: PowerId, x: number, z: number, heading: number, strength: number): void
   /** Where a ground point appears, as fractions of the frame from the top left. */

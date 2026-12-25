@@ -2,10 +2,10 @@ import { useFrame } from '@react-three/fiber'
 import { useXR } from '@react-three/xr'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import type { SpellEffect } from '../experiments/SpellManager'
+import type { Power } from '../powers/powers'
 
 interface XRStatusPanelProps {
-  readonly activeSpell: SpellEffect
+  readonly power: Power
   readonly speed: number
   readonly isCasting: boolean
   readonly riderPositionRef: React.RefObject<THREE.Vector3>
@@ -13,7 +13,7 @@ interface XRStatusPanelProps {
 
 function drawStatusPanel(
   canvas: HTMLCanvasElement,
-  activeSpell: SpellEffect,
+  power: Power,
   speed: number,
   isCasting: boolean,
 ) {
@@ -23,22 +23,22 @@ function drawStatusPanel(
   context.clearRect(0, 0, canvas.width, canvas.height)
   context.fillStyle = 'rgba(7, 20, 36, 0.9)'
   context.fillRect(0, 0, canvas.width, canvas.height)
-  context.strokeStyle = activeSpell.color
+  context.strokeStyle = power.color
   context.lineWidth = 10
   context.strokeRect(5, 5, canvas.width - 10, canvas.height - 10)
 
   context.fillStyle = '#8bdcff'
   context.font = '600 28px system-ui, sans-serif'
-  context.fillText('ACTIVE SPELL', 34, 50)
+  context.fillText('POWER', 34, 50)
   context.fillStyle = '#ffffff'
   context.font = '700 50px system-ui, sans-serif'
-  context.fillText(activeSpell.name.toUpperCase(), 34, 108)
+  context.fillText(power.name.toUpperCase(), 34, 108)
 
   context.fillStyle = '#a9c5d8'
   context.font = '600 27px system-ui, sans-serif'
   context.fillText(`SPEED  ${speed.toFixed(1)} m/s`, 34, 158)
 
-  context.fillStyle = isCasting ? activeSpell.color : 'rgba(100, 116, 139, 0.5)'
+  context.fillStyle = isCasting ? power.color : 'rgba(100, 116, 139, 0.5)'
   context.fillRect(490, 42, 240, 116)
   context.fillStyle = isCasting ? '#071424' : '#d7e4ec'
   context.font = '800 42px system-ui, sans-serif'
@@ -48,7 +48,7 @@ function drawStatusPanel(
 }
 
 export function XRStatusPanel({
-  activeSpell,
+  power,
   speed,
   isCasting,
   riderPositionRef,
@@ -70,9 +70,9 @@ export function XRStatusPanel({
   }, [canvas])
 
   useEffect(() => {
-    drawStatusPanel(canvas, activeSpell, speed, isCasting)
+    drawStatusPanel(canvas, power, speed, isCasting)
     texture.needsUpdate = true
-  }, [activeSpell, canvas, isCasting, speed, texture])
+  }, [power, canvas, isCasting, speed, texture])
 
   useEffect(() => () => texture.dispose(), [texture])
 

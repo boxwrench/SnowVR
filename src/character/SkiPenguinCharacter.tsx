@@ -7,6 +7,8 @@ import * as THREE from 'three'
 export interface CharacterMotion {
   bankRoll: number
   speed: number
+  /** 1 when braced for a landing. */
+  crouch: number
 }
 
 interface SkiPenguinCharacterProps {
@@ -161,7 +163,10 @@ export function SkiPenguinCharacter({
 
     // Crouch into speed, with a gentle idle bob.
     const crouch = Math.min(speed / 34, 1) * 0.06
-    rider.position.y = PENGUIN_Y - crouch + Math.sin(t * 2.2) * 0.012
+    // Bracing squashes the body toward the board, with the feet staying put.
+    const brace = (motionRef.current?.crouch ?? 0) * 0.2
+    rider.scale.y = 1 - brace
+    rider.position.y = PENGUIN_Y - (brace * PENGUIN_MODEL_HEIGHT * PENGUIN_SCALE) / 2 - crouch + Math.sin(t * 2.2) * 0.012
   })
 
   return (

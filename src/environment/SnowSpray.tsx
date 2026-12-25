@@ -2,6 +2,8 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { RideableDeformationField } from '../snow/RideableDeformationField'
+import { PUFF_RATE, throwFrom } from '../powers/castImpact'
+import type { ShapeQueue } from '../snow/ShapeQueue'
 import { createSnowLightingUniforms } from '../snow/snowLightingChunk'
 import { getSprayRate, SprayPool } from './sprayPool'
 
@@ -26,6 +28,7 @@ interface SnowSprayProps {
   readonly riderPositionRef: React.RefObject<THREE.Vector3>
   readonly motionRef: React.RefObject<SprayMotion>
   readonly deformationField: RideableDeformationField
+  readonly shapes: ShapeQueue
 }
 
 const FULL_BANK = 0.4
@@ -69,9 +72,10 @@ void main() {
 `
 
 /** Powder thrown by the board: a wisp when gliding, a fan in a hard turn. */
-export function SnowSpray({ riderPositionRef, motionRef, deformationField }: SnowSprayProps) {
+export function SnowSpray({ riderPositionRef, motionRef, deformationField, shapes }: SnowSprayProps) {
   const pool = useMemo(() => new SprayPool(), [])
   const owed = useRef(0)
+  const owedPuffs = useRef(0)
   const seenLoops = useRef(0)
   const scratch = useMemo(() => ({
     origin: new THREE.Vector3(),
@@ -126,6 +130,16 @@ export function SnowSpray({ riderPositionRef, motionRef, deformationField }: Sno
       scratch.velocity.set(motion.velocityX * 0.35, 3.2, motion.velocityZ * 0.35)
       pool.emit(Math.floor(motion.burst), scratch.origin, scratch.velocity, 3)
       motion.burst = 0
+    }
+
+    for (const shape of shapes.active) {
+      owedPuffs.current += PUFF_RATE[shape.kind] * dt
+      while (owedPuffs.current >= 1) {
+        owedPuffs.current -= 1
+        throwFrom(shape, Math.random, scratch.origin, scratch.velocity)
+        scratch.origin.y = deformationField.getHeight(scratch.origin.x, scratch.origin.z) + 0.1
+        pool.emit(1, scratch.origin, scratch.velocity, 0.8)
+      }
     }
 
     // Deep powder billows even at a crawl.

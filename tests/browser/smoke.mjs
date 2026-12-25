@@ -15,8 +15,8 @@ import { preview } from 'vite'
 
 const USE_GPU = process.env.SNOWVR_GPU === '1'
 const SHOT_DIR = `.review-tmp/stage2/${USE_GPU ? 'gpu' : 'software'}`
-// Software rendering is CPU-bound, so small CI machines run fewer pages at once.
-const PARALLEL_PAGES = USE_GPU ? 8 : Math.max(1, Math.floor(availableParallelism() / 3))
+// Software rendering spreads over several cores per page; too many pages starve each other.
+const PARALLEL_PAGES = USE_GPU ? 8 : Math.max(1, Math.floor(availableParallelism() / 5))
 // A smaller frame keeps software rendering quick; the checks are proportional.
 const VIEWPORT = USE_GPU ? { width: 960, height: 540 } : { width: 480, height: 270 }
 const GPU_ARGS = USE_GPU
@@ -246,13 +246,88 @@ const SCENARIOS = {
     console.log(`  after the chasm: z ${position[2].toFixed(1)}, grounded ${grounded}`)
     assert(grounded && position[2] > 300 && position[2] < 320, 'the rider should be back at the near edge')
   },
+  /** Letting go of the window abandons the cast; a key tap makes a real one. */
   async cast(page) {
-    await hold(page, 'e', 1)
+    await hold(page, 'e', 0.3)
     assert(await casting(page) === 'true', `holding E should cast, data-casting=${await casting(page)}`)
     await page.evaluate(() => window.dispatchEvent(new Event('blur')))
-    await play(page, 0.2)
+    await page.keyboard.up('e')
+    await play(page, 0.7)
     assert(await casting(page) === 'false', 'losing focus should stop casting')
+    assert((await snowAhead(page)).highest < 0.1, 'an abandoned cast should not raise snow')
+    await page.keyboard.press('e')
+    await play(page, 0.7)
+    const { highest } = await snowAhead(page)
+    assert(highest > 2, `tapping E should raise a ramp, tallest ${highest}`)
   },
+}
+
+/** Extremes of the snow the rider would meet straight ahead. */
+async function snowAhead(page) {
+  return page.evaluate(() => {
+    const [x, , z] = window.__snowvr.rider().position
+    const samples = []
+    for (let ahead = 2; ahead < 34; ahead += 0.5) {
+      for (const side of [-3, 0, 3]) samples.push(window.__snowvr.sampleSnow(x + side, z + ahead))
+    }
+    return {
+      highest: Math.max(...samples.map(({ cpu }) => cpu)),
+      lowest: Math.min(...samples.map(({ cpu }) => cpu)),
+      ice: Math.max(...samples.map(({ ice }) => ice)),
+    }
+  })
+}
+
+/** Share of the frame that is burnt out to pure white. */
+async function whiteShare(page) {
+  const png = await page.screenshot()
+  return page.evaluate(async (base64) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${base64}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    let white = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (Math.min(data[i], data[i + 1], data[i + 2]) >= 252) white += 1
+    }
+    return white / (data.length / 4)
+  }, png.toString('base64'))
+}
+
+/** Each power as a player uses it: key, mouse drag, and the snow that results. */
+const PLAYED = {
+  Raise: ['1', ({ highest }) => highest > 4],
+  Push: ['2', ({ lowest }) => lowest < -0.15],
+  Carve: ['3', ({ lowest, highest }) => lowest < -1.4 && highest > 0.8],
+  Freeze: ['4', ({ ice }) => ice > 0.9],
+}
+// Input does not depend on the renderer, so software covers it with `cast` alone.
+for (const [name, [key, worked]] of USE_GPU ? Object.entries(PLAYED) : []) {
+  SCENARIOS[`play${name}`] = async (page) => {
+    await page.keyboard.press(key)
+    await page.mouse.move(VIEWPORT.width * 0.5, VIEWPORT.height * 0.62)
+    await play(page, 0.1)
+    await page.mouse.down()
+    await page.mouse.move(VIEWPORT.width * 0.5, VIEWPORT.height * 0.62 - 200, { steps: 6 })
+    await play(page, 0.3)
+    const white = await whiteShare(page)
+    await page.screenshot({ path: `${SHOT_DIR}/impact${name}.png` })
+    // A full sweep casts by itself, without waiting for the button.
+    await play(page, 0.5)
+    const swept = await snowAhead(page)
+    assert(worked(swept), `${name} should not wait for the button to come up`)
+    await page.mouse.up()
+    await play(page, 0.7)
+    const snow = await snowAhead(page)
+    console.log(`  ${name}: ${JSON.stringify(snow, (_, v) => (typeof v === 'number' ? +v.toFixed(2) : v))}, pure white ${(white * 100).toFixed(1)}%`)
+    assert(worked(snow), `${name} did not do its job`)
+    assert(white < 0.05, `${name} burns out ${(white * 100).toFixed(0)}% of the view`)
+  }
 }
 
 /** Fixed viewpoints along the run, to be opened and looked at. */
@@ -292,7 +367,11 @@ async function runScenario(browser, baseUrl, name, act) {
 }
 
 await mkdir(SHOT_DIR, { recursive: true })
-const server = await preview({ preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+const server = await preview({
+  build: { outDir: process.env.SNOWVR_DIST ?? 'dist' },
+  preview: { port: 0, host: '127.0.0.1' },
+  logLevel: 'error',
+})
 let browser
 try {
   browser = await chromium.launch({ channel: 'chromium', args: GPU_ARGS })

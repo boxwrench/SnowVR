@@ -21,8 +21,7 @@ export function createDeformationActivityState(): DeformationActivityState {
 }
 
 /**
- * Gates the deformation simulation pass. Mirrors the GPGPU particle system's
- * idle suspension so a parked scene costs nothing on the GPU.
+ * Gates the deformation simulation pass, so a parked scene costs nothing on the GPU.
  */
 export function stepDeformationActivity(
   state: DeformationActivityState,

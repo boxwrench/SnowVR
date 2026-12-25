@@ -114,6 +114,7 @@ export function SnowTerrain({
     sampleSnow: (x, z) => ({
       gpu: deformationBuffer.readHeight(gl, x, z),
       cpu: deformationField.getHeightOffset(x, z),
+      ice: deformationField.getIce(x, z),
     }),
     cast: (kind, x, z, heading, strength) => {
       shapes.add(createShape(kind, x, z, heading, strength))

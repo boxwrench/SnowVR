@@ -9,10 +9,13 @@ import { EXPOSURE } from './environment/atmosphereConfig'
 import { DistantMountains } from './environment/DistantMountains'
 import { FallingSnowParticles } from './environment/FallingSnowParticles'
 import { FarTerrain } from './environment/FarTerrain'
-import { GPGPUSpellParticles } from './environment/GPGPUSpellParticles'
 import { SnowSpray, type SprayMotion } from './environment/SnowSpray'
 import { SnowAudioController } from './environment/SnowAudioController'
-import { AVAILABLE_SPELLS, type SpellEffect } from './experiments/SpellManager'
+import { createGameWorld } from './game/gameWorld'
+import { DesktopHand } from './powers/desktopHand'
+import { PowerCaster } from './powers/PowerCaster'
+import { POWERS, type Power } from './powers/powers'
+import { SnowChunks } from './powers/SnowChunks'
 import { ContextLossGuard } from './rendering/ContextLossGuard'
 import {
   createContextLossState,
@@ -20,11 +23,9 @@ import {
   markContextRestored,
 } from './rendering/contextLoss'
 import { createIdleBrush, SnowTerrain, type BrushState } from './snow/SnowTerrain'
-import { RideableDeformationField } from './snow/RideableDeformationField'
-import { ShapeQueue } from './snow/ShapeQueue'
 import { DevOverlay } from './ui/DevOverlay'
-import { SpellBar } from './ui/SpellBar'
-import { updateCastingKeys, type SurferTelemetry } from './xr/inputState'
+import { PowerBar } from './ui/PowerBar'
+import { isCastingCode, updateCastingKeys, type SurferTelemetry } from './xr/inputState'
 import { publishPerformanceStats } from './xr/performanceStats'
 import { SnowSurferController } from './xr/SnowSurferController'
 import { xrStore } from './xr/store'
@@ -48,7 +49,7 @@ const RENDERER_CONFIG = {
 const PIXEL_RATIO_RANGE: [number, number] = [1, 1.25]
 
 export function App() {
-  const [activeSpell, setActiveSpell] = useState<SpellEffect>(AVAILABLE_SPELLS[0])
+  const [power, setPower] = useState<Power>(POWERS[0])
   const [desktopCasting, setDesktopCasting] = useState(false)
   const [vrCasting, setVrCasting] = useState(false)
   const [isOrbiting, setIsOrbiting] = useState(false)
@@ -75,8 +76,8 @@ export function App() {
   const riderPositionRef = useRef(new THREE.Vector3())
   const isCasting = desktopCasting || vrCasting
   const showXrDevPanel = new URLSearchParams(window.location.search).get('dev') === '1'
-  const deformationField = useMemo(() => new RideableDeformationField(), [])
-  const shapes = useMemo(() => new ShapeQueue(), [])
+  const world = useMemo(createGameWorld, [])
+  const hand = useMemo(() => new DesktopHand(), [])
 
   // Single mutable BrushState ref to prevent per-frame React re-renders!
   const brushRef = useRef<BrushState>(createIdleBrush())
@@ -99,26 +100,28 @@ export function App() {
         return
       }
 
-      if (e.code === 'Digit1') setActiveSpell(AVAILABLE_SPELLS[0])
-      if (e.code === 'Digit2') setActiveSpell(AVAILABLE_SPELLS[1])
-      if (e.code === 'Digit3') setActiveSpell(AVAILABLE_SPELLS[2])
-      if (e.code === 'Digit4') setActiveSpell(AVAILABLE_SPELLS[3])
+      const chosen = POWERS.find(({ key }) => e.code === `Digit${key}`)
+      if (chosen) setPower(chosen)
 
       if (e.code === 'KeyC') {
         setIsOrbiting((prev) => !prev)
       }
 
+      if (isCastingCode(e.code) && !e.repeat) hand.press()
       updateCastingKeys(castingKeysRef.current, e.code, true)
       setDesktopCasting(castingKeysRef.current.size > 0 || mouseCastingRef.current)
     }
 
     const handleKeyUp = (e: KeyboardEvent) => {
       updateCastingKeys(castingKeysRef.current, e.code, false)
+      if (castingKeysRef.current.size === 0 && !mouseCastingRef.current) hand.release()
       setDesktopCasting(castingKeysRef.current.size > 0 || mouseCastingRef.current)
     }
 
     const handleMouseDown = (e: MouseEvent) => {
-      if (e.button === 0) {
+      // Buttons and panels lie over the canvas and are not part of the world.
+      if (e.button === 0 && e.target instanceof HTMLCanvasElement) {
+        hand.press(e.clientY)
         mouseCastingRef.current = true
         setDesktopCasting(true)
       }
@@ -127,12 +130,16 @@ export function App() {
     const handleMouseUp = (e: MouseEvent) => {
       if (e.button === 0) {
         mouseCastingRef.current = false
+        if (castingKeysRef.current.size === 0) hand.release()
         setDesktopCasting(castingKeysRef.current.size > 0)
       }
     }
 
+    const handleMouseMove = (e: MouseEvent) => hand.drag(e.clientY)
+
     // Keyup and mouseup never arrive once focus is lost, so release explicitly.
     const releaseCasting = () => {
+      hand.cancel()
       castingKeysRef.current.clear()
       mouseCastingRef.current = false
       setDesktopCasting(false)
@@ -143,6 +150,7 @@ export function App() {
     window.addEventListener('keyup', handleKeyUp)
     window.addEventListener('mousedown', handleMouseDown)
     window.addEventListener('mouseup', handleMouseUp)
+    window.addEventListener('mousemove', handleMouseMove)
 
     return () => {
       window.removeEventListener('blur', releaseCasting)
@@ -150,8 +158,9 @@ export function App() {
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('mousedown', handleMouseDown)
       window.removeEventListener('mouseup', handleMouseUp)
+      window.removeEventListener('mousemove', handleMouseMove)
     }
-  }, [])
+  }, [hand])
 
   async function enterVr() {
     setEntryError(null)
@@ -169,13 +178,13 @@ export function App() {
       <header className="overlay-panel header-overlay">
         <h1 className="header-title">SnowVR Quest Downhill</h1>
         <p className="header-subtitle">
-          Ride downhill on your snowboard and cast elemental spells across the arctic snowfield!
+          Ride the mountain. When it stops you, move the mountain.
         </p>
         <div style={{ fontSize: '0.82rem', color: '#74d7ee', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <div>🥽 <b>Quest Controllers:</b> Left Thumbstick = Steer/Move | Right Trigger = Cast Spell | A/B = Swap Spell</div>
-          <div>⌨️ <b>Keys 1 to 4:</b> Select Active Spell (Hydro, Glacier Trail, Melt, Vortex)</div>
-          <div>🏎️ <b>WASD / Arrows:</b> Ride & Steer Snowboard (Space = Speed Boost!)</div>
-          <div>✨ <b>Left Click (or Shift / E):</b> Fire Active Spell Stream</div>
+          <div>🥽 <b>Quest:</b> Left stick = ride | Hold right trigger and sweep up (Raise) or forward (Push), or just hold it to paint | A/B = next power</div>
+          <div>⌨️ <b>1 to 4:</b> Raise, Push, Carve, Freeze</div>
+          <div>🏎️ <b>WASD / Arrows:</b> Ride and steer (Space = boost)</div>
+          <div>✨ <b>Click and drag up:</b> Cast, bigger with a longer drag. Hold to paint. (Or E / Shift)</div>
         </div>
         <button type="button" className="enter-vr-btn" onClick={enterVr}>
           <span>🥽</span> Enter VR
@@ -197,7 +206,7 @@ export function App() {
         setGlintIntensity={setGlintIntensity}
       />
 
-      <SpellBar activeSpell={activeSpell} onSelectSpell={setActiveSpell} />
+      <PowerBar power={power} onSelect={setPower} />
 
       <SnowAudioController speed={telemetry.speed} carvingIntensity={telemetry.carvingIntensity} />
 
@@ -215,7 +224,7 @@ export function App() {
           />
           <Atmosphere />
           <DistantMountains riderPositionRef={riderPositionRef} />
-          <FarTerrain deformationField={deformationField} />
+          <FarTerrain deformationField={world.snow} />
           <FallingSnowParticles count={1200} />
 
           <SnowTerrain
@@ -224,32 +233,36 @@ export function App() {
             windDecay={windDecay}
             glintScale={glintScale}
             glintIntensity={glintIntensity}
-            deformationField={deformationField}
+            deformationField={world.snow}
             riderPositionRef={riderPositionRef}
-            shapes={shapes}
+            shapes={world.shapes}
           />
 
           <SnowSpray
             riderPositionRef={riderPositionRef}
             motionRef={sprayMotionRef}
-            deformationField={deformationField}
+            deformationField={world.snow}
+            shapes={world.shapes}
           />
 
           <SnowSurferController
             sprayMotionRef={sprayMotionRef}
-            activeSpell={activeSpell}
-            onSelectSpell={setActiveSpell}
+            world={world}
+            power={power}
+            onSelectPower={setPower}
             brushRef={brushRef}
             followCamera={!isOrbiting}
             desktopCasting={desktopCasting}
             onVrCastingChange={setVrCasting}
             onTelemetry={setTelemetry}
             riderPositionRef={riderPositionRef}
-            deformationField={deformationField}
           />
 
+          <PowerCaster world={world} power={power} hand={hand} />
+          <SnowChunks world={world} />
+
           <XRStatusPanel
-            activeSpell={activeSpell}
+            power={power}
             speed={telemetry.speed}
             isCasting={isCasting}
             riderPositionRef={riderPositionRef}
@@ -258,14 +271,6 @@ export function App() {
           <XRPerformanceMonitor
             showInHeadset={showXrDevPanel}
             onStats={publishPerformanceStats}
-          />
-
-          <GPGPUSpellParticles
-            key={`spell-particles-${contextLoss.generation}`}
-            activeSpell={activeSpell}
-            brushRef={brushRef}
-            isEmitting={isCasting}
-            deformationField={deformationField}
           />
 
           <OrbitControls enabled={isOrbiting} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={4} maxDistance={60} />

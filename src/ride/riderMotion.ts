@@ -11,8 +11,8 @@ import {
 /** Whatever the board can ride. `y` lets a bridge and the ground below it coexist. */
 export interface Ground {
   getHeight(x: number, z: number, y: number): number
-  getNormal(x: number, z: number, target: THREE.Vector3): THREE.Vector3
-  getIce(x: number, z: number): number
+  getNormal(x: number, z: number, target: THREE.Vector3, y: number): THREE.Vector3
+  getIce(x: number, z: number, y: number): number
   getWetness(x: number, z: number): number
   getPowder(x: number, z: number): number
 }
@@ -103,7 +103,7 @@ function isWallAhead(state: RiderState, ground: Ground, dx: number, dz: number):
   if (rise > WALL_PROBE * WALL_SLOPE) return true
   if (rise < 0.1) return false
   // Traversing must not become a way up a face too steep to climb head on.
-  ground.getNormal(x + dx * WALL_PROBE, z + dz * WALL_PROBE, wallNormal)
+  ground.getNormal(x + dx * WALL_PROBE, z + dz * WALL_PROBE, wallNormal, y)
   return wallNormal.y < WALL_NORMAL_Y && dx * wallNormal.x + dz * wallNormal.z < -0.02
 }
 
@@ -116,7 +116,7 @@ function deflect(state: RiderState, ground: Ground): void {
     const dx = velocity.x / speed
     const dz = velocity.z / speed
     if (!isWallAhead(state, ground, dx, dz)) return
-    ground.getNormal(position.x + dx * WALL_PROBE, position.z + dz * WALL_PROBE, wallNormal)
+    ground.getNormal(position.x + dx * WALL_PROBE, position.z + dz * WALL_PROBE, wallNormal, position.y)
     wallNormal.y = 0
     if (wallNormal.length() < 0.3) wallNormal.set(-dx, 0, -dz)
     wallNormal.normalize()
@@ -133,8 +133,8 @@ function deflect(state: RiderState, ground: Ground): void {
 
 function drive(state: RiderState, input: RiderInput, ground: Ground, h: number): void {
   const { position, velocity } = state
-  ground.getNormal(position.x, position.z, normal)
-  const iceAmount = ground.getIce(position.x, position.z)
+  ground.getNormal(position.x, position.z, normal, position.y)
+  const iceAmount = ground.getIce(position.x, position.z, position.y)
   const ice = getIceBoostFactor(iceAmount)
   const powder = ground.getPowder(position.x, position.z)
     * (1 - THREE.MathUtils.smoothstep(iceAmount, 0.15, 0.5))
@@ -224,7 +224,7 @@ function stepAirborne(state: RiderState, input: RiderInput, ground: Ground, h: n
   position.set(x, Math.max(y, under), z)
   if (y > under) return
 
-  ground.getNormal(x, z, normal)
+  ground.getNormal(x, z, normal, position.y)
   const speed = velocity.length()
   const into = Math.max(0, -velocity.dot(normal))
   state.landingQuality = speed < 0.01
