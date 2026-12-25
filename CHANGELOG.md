@@ -17,6 +17,7 @@
 
 ### Added
 
+- Flips and spins in the air, with a rainbow behind the board and a burst of stars and hearts.
 - Nineties callouts for big jumps, wipeouts, new friends and obstacles beaten.
 - In a headset, the view follows the rider's turns smoothly, with a limit on how fast it swings.
 - Flames, frost, sparks or a shockwave around the penguin while a power is used.

@@ -53,6 +53,7 @@ Verify these interactions with both controllers awake:
 
 - Left thumbstick steers and drives forward/backward.
 - Left trigger, left grip, or Space boosts.
+- In the air, a fresh pull of the left trigger flips and the left grip spins. Only the penguin turns, never the view.
 - Pulling the right trigger casts Raise or Push at once. Sweeping up while it is
   held makes the ramp bigger. Riding alone never casts.
 - Holding the right trigger paints with Carve and Freeze.

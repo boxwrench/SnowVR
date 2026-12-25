@@ -8,6 +8,7 @@ import { createRider, placeRider, type RiderState } from '../ride/riderMotion'
 import { RideSurface } from '../ride/RideSurface'
 import { RideableDeformationField } from '../snow/RideableDeformationField'
 import { ShapeQueue } from '../snow/ShapeQueue'
+import { createTricks, type Tricks } from '../tricks/tricks'
 
 /** Everything that exists on the mountain, shared by the parts that move and draw it. */
 export interface GameWorld {
@@ -20,6 +21,7 @@ export interface GameWorld {
   readonly flock: Flock
   readonly trail: FollowTrail
   readonly callouts: Callouts
+  readonly tricks: Tricks
   /** Where the player points, on the snow. */
   readonly aim: THREE.Vector3
 }
@@ -35,5 +37,5 @@ export function createGameWorld(): GameWorld {
   const flock = createFlock(surface.getStandingHeight)
   const trail = new FollowTrail()
   const callouts = createCallouts()
-  return { snow, shapes, ribbon, surface, rider, caster, flock, trail, callouts, aim: new THREE.Vector3(0, 0, 8) }
+  return { snow, shapes, ribbon, surface, rider, caster, flock, trail, callouts, tricks: createTricks(), aim: new THREE.Vector3(0, 0, 8) }
 }

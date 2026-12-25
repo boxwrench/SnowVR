@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { COURSE } from '../course/courseProfile'
 import { createFlock } from '../penguins/flock'
 import { createRider } from '../ride/riderMotion'
+import { createTricks } from '../tricks/tricks'
 import { createCallouts, stepCallouts, type Callout } from './callouts'
 
 const DT = 1 / 72
@@ -10,10 +11,12 @@ function game() {
   const rider = createRider()
   const flock = createFlock(() => 0)
   const callouts = createCallouts()
+  const tricks = createTricks()
   const step = (seconds = DT) => {
     for (let t = 0; t < seconds; t += DT) {
-      stepCallouts(callouts, rider, flock, DT)
+      stepCallouts(callouts, rider, flock, tricks, DT)
       rider.event = 'none'
+      tricks.landedFlips = tricks.landedSpins = 0
     }
     return callouts.age < DT * 1.5 ? callouts.showing : null
   }
@@ -22,7 +25,7 @@ function game() {
     Object.assign(rider, { event: 'land', airTime, landingQuality })
     return step()
   }
-  return { rider, flock, callouts, step, land }
+  return { rider, flock, callouts, tricks, step, land }
 }
 
 describe('callouts', () => {
@@ -56,6 +59,23 @@ describe('callouts', () => {
       rider.position.z = z
       expect(step()).toBe(callout)
     }
+  })
+
+  it('always praise a trick, even over another callout or a rough landing', () => {
+    const { callouts, tricks, land, step } = game()
+    const trick = (flips: number, spins: number) => {
+      Object.assign(tricks, { landedFlips: flips, landedSpins: spins })
+      return land(0.4, 0.1)
+    }
+    expect(trick(1, 0)).toBe('BACKFLIP!')
+    expect(callouts.forTrick).toBe(true)
+    expect(['RADICAL!', 'GNARLY!', 'TUBULAR!']).toContain(trick(0, 1))
+    expect(trick(0, 1)).toBe('360 SPIN!')
+    expect(trick(2, 0)).toBe('DOUBLE TROUBLE!')
+    expect(trick(1, 1)).toBe('STELLAR!')
+    step(3)
+    land(0.9)
+    expect(callouts.forTrick).toBe(false)
   })
 
   it('do not pile up, and go away', () => {

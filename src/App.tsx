@@ -6,6 +6,7 @@ import * as THREE from 'three'
 
 import { GameAudio } from './audio/GameAudio'
 import { CalloutSign } from './callouts/CalloutSign'
+import { PraiseBurst } from './callouts/PraiseBurst'
 import { Atmosphere } from './environment/Atmosphere'
 import { EXPOSURE } from './environment/atmosphereConfig'
 import { DistantMountains } from './environment/DistantMountains'
@@ -195,6 +196,7 @@ export function App() {
           <div>🥽 <b>Quest:</b> Left stick = ride | Right trigger = use your power at once (sweep up for a bigger ramp, hold to paint) | Right stick = pick a power: up Raise, right Push, down Carve, left Freeze</div>
           <div>⌨️ <b>1 to 4:</b> Raise, Push, Carve, Freeze</div>
           <div>🏎️ <b>WASD / Arrows:</b> Ride and steer (Space = boost)</div>
+          <div>🌟 <b>In the air:</b> Left trigger or Space = flip | Left grip or Q = spin</div>
           <div>✨ <b>Click:</b> Use your power. Drag up for a bigger ramp. Hold to paint. (Or E / Shift)</div>
           <div>🎵 <b>M:</b> Music on or off</div>
         </div>
@@ -276,6 +278,7 @@ export function App() {
           <Animals world={world} />
           <Penguins world={world} />
           <CalloutSign world={world} />
+          <PraiseBurst world={world} />
           <PowerCaster world={world} powerRef={powerRef} hand={hand} />
           <SnowChunks world={world} />
           <GameAudio world={world} speed={telemetry.speed} carving={telemetry.carvingIntensity} />

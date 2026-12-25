@@ -31,6 +31,7 @@ import {
 } from './inputState'
 import { uprightPitch } from '../character/riderPose'
 import { CastAura } from '../powers/CastAura'
+import { stepTricks } from '../tricks/tricks'
 import { clearSightHeight, createView, getXrChaseYaw, stepBlink, stepView } from './chaseCamera'
 import { createContactShadowMaterial } from './contactShadowMaterial'
 import { resolveTerrainAim } from './terrainAim'
@@ -53,6 +54,9 @@ interface SnowSurferControllerProps {
   readonly sprayMotionRef: React.RefObject<SprayMotion>
 }
 
+/** Height of the penguin's middle, which flips turn about. */
+const TRICK_PIVOT = 0.85
+
 export function SnowSurferController({
   world,
   power,
@@ -74,7 +78,7 @@ export function SnowSurferController({
   const rightController = useXRInputSourceState('controller', 'right')
 
   // Character Physics State
-  const { surface, rider, snow, ribbon, caster, aim } = world
+  const { surface, rider, snow, ribbon, caster, tricks, aim } = world
   const riderInput = useRef<RiderInput>({ turn: 0, forward: 0, boost: false, brake: 0 })
   const runCycle = useRef(createRunCycle())
   /** How the board is drawn: lying across the snow, levelling out in the air. */
@@ -120,6 +124,7 @@ export function SnowSurferController({
 
   useEffect(() => () => contactShadowMaterial.dispose(), [contactShadowMaterial])
   const boardGroupRef = useRef<THREE.Group>(null)
+  const trickGroupRef = useRef<THREE.Group>(null)
   const xrOriginRef = useRef<THREE.Group>(null)
   const contactShadowRef = useRef<THREE.Mesh>(null)
   const transitionVeilRef = useRef<THREE.Mesh>(null)
@@ -229,6 +234,8 @@ export function SnowSurferController({
     input.brake = finished ? 3 : 0
     ribbon.step(dt)
     stepRider(rider, input, surface, dt)
+    stepTricks(tricks, rider, questInput.flip || keys.current.boost, questInput.spin || keys.current.spin, dt)
+    if (tricks.landedFlips + tricks.landedSpins > 0) void leftGamepad?.hapticActuators?.[0]?.pulse(0.8, 120)
     const { position, velocity, heading, bank } = rider
     if (rider.event === 'respawn') moveRiderTo(position.x, position.z)
 
@@ -315,6 +322,8 @@ export function SnowSurferController({
     if (boardGroupRef.current) {
       boardGroupRef.current.rotation.z = bank
     }
+    // Only the penguin and board turn over, never the view.
+    trickGroupRef.current?.rotation.set(-tricks.flip, tricks.spin, 0, 'YXZ')
 
     // ─── 4. AIMING & RAY CASTING ───
     if (session !== undefined && rightController?.object) {
@@ -464,13 +473,15 @@ export function SnowSurferController({
           <planeGeometry args={[2.0, 3.4]} />
         </mesh>
 
-        <group ref={boardGroupRef}>
+        <group ref={trickGroupRef} position={[0, TRICK_PIVOT, 0]}>
+          <group ref={boardGroupRef} position={[0, -TRICK_PIVOT, 0]}>
           {/* 1980's Ski Penguin 3D Player Character */}
           <SkiPenguinCharacter
             spellColor={power.color}
             motionRef={characterMotionRef}
           />
           <CastAura world={world} />
+        </group>
         </group>
       </group>
     </>

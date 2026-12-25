@@ -57,6 +57,7 @@
 
 ## Effects, audio, and UI
 
+- `tricks.ts` turns the drawn penguin and board in the air; the ride itself is unaffected. `PraiseBurst` draws the rainbow and stickers.
 - `CastAura` draws a power's flames or sparkles on the penguin: 150 points moved entirely by the vertex shader.
 - Falling snow uses 1,200 CPU-updated points. The board and the powers throw powder from `SprayPool`, a fixed set of 900 particles, and big casts throw solid chunks.
 - The snow terrain material is a non-raw `ShaderMaterial` that includes `tonemapping_fragment`, `colorspace_fragment`, and `fog_fragment` in the same order as Three.js built-in materials. Without those includes the terrain bypasses ACESFilmic tone mapping and sRGB encoding while every other object receives both.

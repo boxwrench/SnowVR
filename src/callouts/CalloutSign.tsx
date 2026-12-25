@@ -18,7 +18,7 @@ const FOLLOW = 7
 
 /** Pops up in the world, not on the glasses, so it is easy on the eyes in a headset. */
 export function CalloutSign({ world }: { readonly world: GameWorld }) {
-  const { callouts, rider, flock } = world
+  const { callouts, rider, flock, tricks } = world
   const above = useXR((state) => state.session) === undefined ? ABOVE : ABOVE_IN_VR
   const { sprite, texture, canvas } = useMemo(() => {
     const canvas = document.createElement('canvas')
@@ -52,7 +52,7 @@ export function CalloutSign({ world }: { readonly world: GameWorld }) {
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
-    stepCallouts(callouts, rider, flock, dt)
+    stepCallouts(callouts, rider, flock, tricks, dt)
     const { showing, age } = callouts
     // Kept in the scene at no size from the start, so its first showing does not stutter.
     if (showing === null) {

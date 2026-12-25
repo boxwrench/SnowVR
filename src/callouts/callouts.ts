@@ -1,10 +1,12 @@
 import { COURSE } from '../course/courseProfile'
 import type { Flock } from '../penguins/flock'
 import type { RiderState } from '../ride/riderMotion'
+import type { Tricks } from '../tricks/tricks'
 
 /** In the order they are drawn on the sheet. */
 export const CALLOUTS = [
   'RADICAL!', 'GNARLY!', 'TUBULAR!', 'COWABUNGA!', 'BOOYAH!', 'WIPEOUT!', 'BFFs 4EVER!', 'AWESOME!',
+  'BACKFLIP!', '360 SPIN!', 'DOUBLE TROUBLE!', 'STELLAR!',
 ] as const
 export type Callout = typeof CALLOUTS[number]
 
@@ -15,6 +17,9 @@ export interface Callouts {
   /** How many have been shown. */
   count: number
   jumps: number
+  tricks: number
+  /** Whether the latest was earned by a trick. */
+  forTrick: boolean
   following: number
   lastZ: number
 }
@@ -31,7 +36,18 @@ const PLACES: readonly (readonly [number, Callout])[] = [
 ]
 
 export function createCallouts(): Callouts {
-  return { showing: null, age: 0, count: 0, jumps: 0, following: 0, lastZ: 0 }
+  return { showing: null, age: 0, count: 0, jumps: 0, tricks: 0, forTrick: false, following: 0, lastZ: 0 }
+}
+
+/** The trick's own name one time, plain praise the next. */
+function praiseTrick(state: Callouts, { landedFlips, landedSpins }: Tricks): Callout | null {
+  if (landedFlips + landedSpins === 0) return null
+  if (landedFlips > 0 && landedSpins > 0) return 'STELLAR!'
+  if (landedFlips + landedSpins > 1) return 'DOUBLE TROUBLE!'
+  state.tricks += 1
+  if (state.tricks % 2 === 1) return landedFlips > 0 ? 'BACKFLIP!' : '360 SPIN!'
+  state.jumps += 1
+  return JUMPS[state.jumps % JUMPS.length]
 }
 
 function choose(state: Callouts, rider: RiderState, flock: Flock): Callout | null {
@@ -48,15 +64,17 @@ function choose(state: Callouts, rider: RiderState, flock: Flock): Callout | nul
   return null
 }
 
-/** Call once per frame, after the rider and the penguins have moved. */
-export function stepCallouts(state: Callouts, rider: RiderState, flock: Flock, dt: number): void {
+/** Call once per frame, after the rider, the tricks and the penguins have moved. */
+export function stepCallouts(state: Callouts, rider: RiderState, flock: Flock, tricks: Tricks, dt: number): void {
   state.age += dt
   if (state.showing && state.age > SHOW_SECONDS) state.showing = null
-  const next = choose(state, rider, flock)
+  const trick = praiseTrick(state, tricks)
+  const next = trick ?? choose(state, rider, flock)
   state.lastZ = rider.position.z
   state.following = flock.following
-  // One at a time: a pile of words is just noise.
-  if (next === null || state.showing) return
+  // One at a time: a pile of words is just noise. A trick is always worth a word.
+  if (next === null || (state.showing && trick === null)) return
+  state.forTrick = trick !== null
   state.showing = next
   state.age = 0
   state.count += 1
