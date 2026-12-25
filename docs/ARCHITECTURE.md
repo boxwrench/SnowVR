@@ -45,8 +45,6 @@
 
 ## Terrain and deformation
 
-## Terrain and deformation
-
 - The detailed terrain is a 120 m square of 256 x 256 segments that follows the rider. Its CPU copy uses the same triangle split as Three.js `PlaneGeometry`.
 - `SnowDeformationBuffer.ts` maintains two 1024 x 1024 `RGBA16F` render targets. Channels store depression, raised snow, ice (negative for packed snow), and wetness.
 - Offscreen passes run through `withPreservedRenderTarget`. The helper temporarily disables Three.js WebXR camera substitution so those passes retain their orthographic simulation camera, then restores both the headset render target and the previous XR state.
@@ -61,14 +59,14 @@
 - Falling snow uses 1,200 CPU-updated points. The board and the powers throw powder from `SprayPool`, a fixed set of 900 particles, and big casts throw solid chunks.
 - The snow terrain material is a non-raw `ShaderMaterial` that includes `tonemapping_fragment`, `colorspace_fragment`, and `fog_fragment` in the same order as Three.js built-in materials. Without those includes the terrain bypasses ACESFilmic tone mapping and sRGB encoding while every other object receives both.
 - Sky, fog, sun, and peak values come from `src/environment/atmosphereConfig.ts`. The sun sits 18 degrees up, ahead and to one side of downhill. `snowLightingChunk.ts` holds the lighting shared by the patch, the far ground, the peaks, and the spray.
-- Beyond the 120 m patch, `farTerrainGeometry.ts` continues the ground to 480 m in square rings that start on the patch edge. Two sunlit peak rings at 520 m and 760 m carry their own haze, because scene fog would flatten both to one colour.
+- Beyond the 120 m patch, `farTerrainGeometry.ts` draws the whole run at low detail, widening to 480 m either side, with the patch cut out of it. Two sunlit peak rings at 520 m and 760 m carry their own haze, because scene fog would flatten both to one colour.
 - `SnowShadowPass.ts` marches the combined heightfield toward the sun into a 512 x 512 texture, at half rate while the snow moves and once more when it settles. The rider's long shadow is analytic, in the snow shader.
 - Falling snow wraps toroidally around the camera on all three axes, so the particle budget follows the rider instead of staying at the world origin.
 - A multiply-blended contact shadow quad under the board adds to the long sun shadow. Three.js shadow maps remain outside budget.
 - Snow detail fades with distance from the viewer and depends only on world position, so it stays fixed to the ground and agrees between the two eyes. Native fixed foveated rendering is configured separately in `src/xr/store.ts`.
 - Base terrain slopes are precomputed into a texture. Deformation slope is sampled per pixel, so trails are sharper than the 0.47 m mesh.
 - The deformation simulation pass suspends when no brush is active and residual decay is below a visible threshold. It resumes on the first brush stamp or cast.
-- The render loop allocates no objects per frame. Scratch vectors, quaternions, and planes live in refs or module scope.
+- The render loop keeps per-frame allocations to a few small objects. Scratch vectors, quaternions, and planes live in refs or module scope.
 - WebGL context loss is recovered rather than fatal: the canvas listens for `webglcontextlost` / `webglcontextrestored`, which the Quest browser raises on headset sleep and resume. The visible and rideable snow are cleared together.
 - `AudioDirector.ts` plays every sound, at most twelve effects at once, and fades between two music tracks past the chasm. `listen.ts` turns what happened in a frame into sounds. If a file fails to load the game is just quieter.
 - The always-available XR status panel shows the active power, rider speed, and CAST/READY state near the rider.
@@ -88,7 +86,7 @@
 | Quest target | 72 Hz, foveation 0.5 |
 | Fog range | 60 m to 700 m, shared by every fogged material |
 | Sun shadow map | 512 x 512, up to 40 steps per texel |
-| Far ground | 10,752 vertices, 1 draw call |
+| Far ground | 32,457 vertices, 1 draw call |
 | Peaks | 2 rings, 2 draw calls, own haze |
 | Board spray | 900 points |
 | Rider character | Draw calls recorded in the v0.2 benchmark; largest single addition in this release |

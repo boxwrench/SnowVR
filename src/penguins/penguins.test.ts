@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { COURSE, courseHeight, gullyCentre } from '../course/courseProfile'
-import { createRider } from '../ride/riderMotion'
+import { createGameWorld } from '../game/gameWorld'
+import { createRider, placeRider, stepRider } from '../ride/riderMotion'
 import { FollowTrail } from './followTrail'
-import { createFlock, resetFlock, stepFlock, type Flock } from './flock'
+import { createFlock, recordTrail, resetFlock, stepFlock, type Flock } from './flock'
 import { createPenguinGeometry, createWingGeometry } from './penguinGeometry'
 
 const DT = 1 / 72
@@ -92,6 +93,30 @@ describe('penguins', () => {
       expect(position.y).toBeGreaterThan(checkpoint.y - 1)
     }
   })
+
+  it.each([['forwards', 285, 0], ['back uphill from the far side', 352, Math.PI]])(
+    'never follow a rider falling %s into the chasm', (_, z, heading) => {
+      const { rider, surface, flock, trail } = createGameWorld()
+      placeRider(rider, surface, 0, z)
+      rider.heading = heading
+      let fell = false
+      let sunk = 0
+      for (let t = 0; t < 9; t += DT) {
+        stepRider(rider, { turn: 0, forward: fell ? 0 : 1, boost: false }, surface, DT)
+        recordTrail(trail, rider)
+        stepFlock(flock, rider, trail, DT, surface.getStandingHeight)
+        const inGap = followers(flock).filter(({ position }) => position.z > 323 && position.z < 339)
+        for (const { position } of inGap) sunk = Math.max(sunk, rider.checkpoint.y - position.y)
+        if (rider.event === 'fall') {
+          fell = true
+          expect(followers(flock).length).toBeGreaterThan(5)
+          expect(inGap).toHaveLength(0)
+        }
+      }
+      expect(fell).toBe(true)
+      expect(sunk).toBeLessThan(1)
+      for (const { position } of followers(flock)) expect(position.y).toBeGreaterThan(rider.checkpoint.y - 2)
+    })
 
   it('go back to their places when the run restarts', () => {
     const flock = createFlock(courseHeight)

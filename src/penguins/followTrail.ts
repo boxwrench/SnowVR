@@ -90,12 +90,17 @@ export class FollowTrail {
     return out
   }
 
-  /** Forgets everything beyond a place, so nobody follows a rider into a chasm. */
-  public rewindTo(checkpoint: THREE.Vector3): void {
-    while (this.length > 1 && this.at(0).z > checkpoint.z) {
+  /** Forgets everything since the rider was at a place, so nobody follows them into a chasm. */
+  public rewindTo({ x, y, z }: THREE.Vector3): void {
+    while (this.length > 0) {
+      const last = this.at(0)
+      if (Math.hypot(last.x - x, last.z - z) <= SPACING * 2) return
       this.newest = (this.newest - 1 + this.points.length) % this.points.length
       this.length -= 1
     }
+    // Longer ago than the trail remembers: start afresh from there.
+    this.clear()
+    this.push(x, y, z, 0, 0, true)
   }
 
   public clear(): void {

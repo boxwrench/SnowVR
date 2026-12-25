@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { COURSE } from '../course/courseProfile'
+import { chasmDepth, COURSE } from '../course/courseProfile'
 import {
   applySlopeGravity,
   getIceBoostFactor,
@@ -52,6 +52,13 @@ const TURN_RATE = 3
 const AIR_TURN = 0.35
 const FULL_BANK = 0.4
 const SIDE_LIMIT = 56
+/** The snow ends a little beyond these. */
+const TOP_LIMIT = COURSE.startZ + 8
+const BOTTOM_LIMIT = COURSE.endZ - 8
+/** Snow displaced by less than this counts as untouched. */
+const MOVED = 0.15
+/** Room to turn round in between a checkpoint and the brink. */
+const BRINK = 6
 /** Metres looked ahead for faces too steep to climb, and the tangent that counts. */
 const WALL_PROBE = 0.6
 const WALL_ANGLE = (46 * Math.PI) / 180
@@ -106,7 +113,8 @@ function isWallAhead(state: RiderState, ground: Ground, dx: number, dz: number):
   const { x, y, z } = state.position
   const rise = ground.getHeight(x + dx * WALL_PROBE, z + dz * WALL_PROBE, y) - y
   if (rise > WALL_PROBE * WALL_SLOPE) return true
-  if (rise < 0.1) return false
+  // Any more, and riding along a face would gain height on every pass.
+  if (rise < 0.02) return false
   // Traversing must not become a way up a face too steep to climb head on.
   ground.getNormal(x + dx * WALL_PROBE, z + dz * WALL_PROBE, wallNormal, y)
   return wallNormal.y < WALL_NORMAL_Y && dx * wallNormal.x + dz * wallNormal.z < -0.02
@@ -123,6 +131,9 @@ function isOwnDigging(state: RiderState, ground: Ground, dx: number, dz: number)
   const pz = z + dz * WALL_PROBE
   const here = ground.getUntouchedHeight(x, z)
   const there = ground.getUntouchedHeight(px, pz)
+  // On untouched snow a steep face is the mountain's, whatever the angle of approach.
+  const moved = Math.max(Math.abs(y - here), Math.abs(ground.getHeight(px, pz, y) - there))
+  if (moved < MOVED) return false
   return there - here < WALL_PROBE * WALL_SLOPE && ground.getHeight(px, pz, y) < there + CLIMB_BANK
 }
 
@@ -205,7 +216,7 @@ function stepGrounded(state: RiderState, input: RiderInput, ground: Ground, h: n
   }
 
   const x = THREE.MathUtils.clamp(position.x + velocity.x * h, -SIDE_LIMIT, SIDE_LIMIT)
-  const z = position.z + velocity.z * h
+  const z = THREE.MathUtils.clamp(position.z + velocity.z * h, TOP_LIMIT, BOTTOM_LIMIT)
   const under = ground.getHeight(x, z, position.y)
   const flightY = position.y + lift * h - 0.5 * TERRAIN_GRAVITY * h * h
   if (under < flightY) {
@@ -234,7 +245,7 @@ function stepAirborne(state: RiderState, input: RiderInput, ground: Ground, h: n
   velocity.set(velocity.x * cos + velocity.z * sin, velocity.y, velocity.z * cos - velocity.x * sin)
 
   const x = THREE.MathUtils.clamp(position.x + velocity.x * h, -SIDE_LIMIT, SIDE_LIMIT)
-  const z = position.z + velocity.z * h
+  const z = THREE.MathUtils.clamp(position.z + velocity.z * h, TOP_LIMIT, BOTTOM_LIMIT)
   const y = position.y + velocity.y * h - 0.5 * TERRAIN_GRAVITY * h * h
   velocity.y -= TERRAIN_GRAVITY * h
   // Asked from the height before the step, so a fast fall cannot skip a bridge.
@@ -284,13 +295,14 @@ export function stepRider(state: RiderState, input: RiderInput, ground: Ground, 
     else stepAirborne(state, input, ground, frame / steps)
   }
 
-  const [near, far] = COURSE.chasm
-  const { position } = state
-  if (position.z > near && position.z < far && position.y < state.checkpoint.y - FALL_DEPTH) {
+  const { x, y, z } = state.position
+  // Asked of the chasm itself, because its edges wander away from the riding line.
+  const overChasm = chasmDepth(x, z) > 0
+  if (overChasm && y < state.checkpoint.y - FALL_DEPTH) {
     state.velocity.set(0, 0, 0)
     state.fallen = FALL_SECONDS
     state.event = 'fall'
-  } else if (state.grounded && (position.z < near - 6 || position.z > far)) {
-    state.checkpoint.copy(position)
+  } else if (state.grounded && !overChasm && chasmDepth(x, z + BRINK) === 0) {
+    state.checkpoint.copy(state.position)
   }
 }

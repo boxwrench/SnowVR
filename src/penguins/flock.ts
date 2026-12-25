@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { COURSE, gullyCentre } from '../course/courseProfile'
+import { chasmDepth, COURSE, gullyCentre } from '../course/courseProfile'
 import type { RiderState } from '../ride/riderMotion'
 import { createTrailPoint, type FollowTrail, type TrailPoint } from './followTrail'
 
@@ -50,6 +50,8 @@ const JOIN_SECONDS = 1.1
 const NEARBY = 24
 const CHEER_SECONDS = 1.8
 const VILLAGE = 405
+/** Metres below the edge at which a rider over the chasm is clearly falling. */
+const LOST = 0.8
 const NOTICE = 45
 
 const [, POWDER_END] = COURSE.powder
@@ -116,6 +118,19 @@ export function resetFlock(flock: Flock, heightAt: HeightAt): void {
   })
 }
 
+/** Over the chasm and dropping, or already lying at the bottom. */
+function isFalling({ position, checkpoint, grounded, fallen }: RiderState): boolean {
+  return fallen > 0 || (!grounded
+    && position.y < checkpoint.y - LOST
+    && chasmDepth(position.x, position.z) > 0)
+}
+
+/** Extends the trail behind the rider, or draws it back to the edge when they fall. */
+export function recordTrail(trail: FollowTrail, rider: RiderState): void {
+  if (isFalling(rider)) trail.rewindTo(rider.checkpoint)
+  else trail.record(rider)
+}
+
 const point: TrailPoint = createTrailPoint()
 const target = new THREE.Vector3()
 
@@ -139,7 +154,7 @@ function wait(bird: Bird, rider: RiderState, dt: number, heightAt: HeightAt): vo
   bird.position.y = heightAt(bird.homeX, bird.homeZ) - bird.stuck
 }
 
-function follow(bird: Bird, trail: FollowTrail, dt: number, heightAt: HeightAt): void {
+function follow(bird: Bird, trail: FollowTrail, scrambling: boolean, dt: number, heightAt: HeightAt): void {
   const row = Math.floor(bird.slot / 2)
   const side = bird.slot % 2 === 0 ? -1 : 1
   trail.sample(FIRST_ROW + row * ROW_GAP, point)
@@ -162,7 +177,7 @@ function follow(bird: Bird, trail: FollowTrail, dt: number, heightAt: HeightAt):
     bird.lie = Math.max(0, t * 2 - 1)
     if (bird.joined === 1) bird.mood = 'sliding'
   } else {
-    bird.position.lerp(target, 1 - Math.exp(-20 * dt))
+    bird.position.lerp(target, 1 - Math.exp(-(scrambling ? 9 : 20) * dt))
     bird.hop = bird.cheer > 0 ? Math.abs(Math.sin(bird.clock * 8)) * 0.35 : 0
     bird.lie += (1 - bird.lie) * (1 - Math.exp(-6 * dt))
   }
@@ -180,6 +195,7 @@ export function stepFlock(
 ): void {
   const applause = rider.event === 'land' && rider.airTime > 0.8 && rider.landingQuality > 0.8
   let applauded = false
+  const scrambling = isFalling(rider)
   for (const bird of flock.birds) {
     bird.clock += dt
     bird.cheer = Math.max(0, bird.cheer - dt)
@@ -198,7 +214,7 @@ export function stepFlock(
         bird.from.set(point.x, point.y, point.z)
       }
     }
-    if (bird.slot >= 0) follow(bird, trail, dt, heightAt)
+    if (bird.slot >= 0) follow(bird, trail, scrambling, dt, heightAt)
     else wait(bird, rider, dt, heightAt)
   }
   if (applauded) flock.cheers += 1

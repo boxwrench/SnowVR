@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { GameWorld } from '../game/gameWorld'
 import { createShape, type SnowShape } from '../snow/snowShape'
-import { cancelGesture, createGesture, gestureProgress, stepGesture, type GestureSample } from './castGesture'
+import { cancelGesture, createGesture, gestureProgress, isTracked, stepGesture, type GestureSample } from './castGesture'
 import type { DesktopHand } from './desktopHand'
 import type { Power } from './powers'
 
@@ -93,7 +93,7 @@ export function PowerCaster({ world, power, hand }: PowerCasterProps) {
       hand.sample(kind, sample)
     } else {
       sample.held = Boolean(gamepad?.buttons[0]?.pressed)
-      sample.tracked = controller?.object !== undefined && session.visibilityState === 'visible'
+      sample.tracked = isTracked(controller?.object) && session.visibilityState === 'visible'
       if (controller?.object) {
         // Measured inside the room, so riding is never mistaken for a sweep.
         controller.object.getWorldPosition(point)
@@ -113,7 +113,7 @@ export function PowerCaster({ world, power, hand }: PowerCasterProps) {
     // A different power, or a fall, must not finish what was started.
     if (lastPower.current !== power.id || rider.fallen > 0) {
       lastPower.current = power.id
-      cancelGesture(gesture.current)
+      cancelGesture(gesture.current, sample.held)
       caster.release()
       if (rider.fallen > 0) {
         outline.visible = false
@@ -123,7 +123,7 @@ export function PowerCaster({ world, power, hand }: PowerCasterProps) {
 
     const wasMoving = gesture.current.phase === 'moving'
     if (painting) {
-      cancelGesture(gesture.current)
+      cancelGesture(gesture.current, sample.held)
       if (sample.held && sample.tracked) {
         if (caster.paint(power.id, rider, world.aim) > 0) pulse(0.35, 35)
       } else {

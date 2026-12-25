@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createGesture, stepGesture, type GestureSample } from './castGesture'
+import { Group } from 'three'
+import { cancelGesture, createGesture, isTracked, stepGesture, type GestureSample } from './castGesture'
 
 const DT = 1 / 72
 
@@ -58,5 +59,26 @@ describe('cast gestures', () => {
     stepGesture(state, { held: true, tracked: true, x: 0, y: 0, z: 0 }, 'raise')
     expect(stepGesture(state, { held: true, tracked: true, x: 0, y: 0.7, z: 0 }, 'raise')).toBe(0)
     expect(stepGesture(state, { held: false, tracked: true, x: 0, y: 0.7, z: 0 }, 'raise')).toBe(0)
+  })
+
+  it('does not cast because the power changed while the trigger was held', () => {
+    const state = createGesture()
+    const hand = { held: true, tracked: true, x: 0, y: 0, z: 0 }
+    cancelGesture(state, true)
+    expect(stepGesture(state, hand, 'raise')).toBe(0)
+    expect(stepGesture(state, { ...hand, held: false }, 'raise')).toBe(0)
+    // The next pull is a fresh one.
+    stepGesture(state, hand, 'raise')
+    expect(stepGesture(state, { ...hand, held: false }, 'raise')).toBe(0.6)
+  })
+
+  it('knows a connected controller without a pose is lost', () => {
+    const space = Object.assign(new Group(), { transformReady: true })
+    const hand = new Group()
+    space.add(hand)
+    expect(isTracked(hand)).toBe(true)
+    space.transformReady = false
+    expect(isTracked(hand)).toBe(false)
+    expect(isTracked(undefined)).toBe(false)
   })
 })

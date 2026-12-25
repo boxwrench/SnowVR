@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { GameWorld } from '../game/gameWorld'
 import { createPropMaterial } from '../scenery/propMaterial'
 import { installTestHook } from '../ui/testHook'
-import { resetFlock, stepFlock } from './flock'
+import { recordTrail, resetFlock, stepFlock } from './flock'
 import { createPenguinGeometry, createWingGeometry } from './penguinGeometry'
 
 const SCARVES = ['#e8403a', '#ffb92e', '#3a86ff', '#35b56a', '#9b5de5', '#ff7ab8']
@@ -47,14 +47,12 @@ export function Penguins({ world }: { readonly world: GameWorld }) {
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
     const { position } = rider
-    if (rider.event === 'fall' || rider.event === 'respawn') {
-      trail.rewindTo(rider.checkpoint)
-    } else if (position.distanceTo(lastPosition.current) > MOVED) {
+    if (rider.event !== 'respawn' && position.distanceTo(lastPosition.current) > MOVED) {
       trail.clear()
       if (position.z < 10) resetFlock(flock, surface.getStandingHeight)
     }
     lastPosition.current.copy(position)
-    if (rider.fallen === 0) trail.record(rider)
+    recordTrail(trail, rider)
     stepFlock(flock, rider, trail, dt, surface.getStandingHeight)
 
     const { body, wing, matrix } = scratch

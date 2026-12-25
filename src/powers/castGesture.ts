@@ -1,3 +1,5 @@
+import type { Object3D } from 'three'
+
 /** Hand position in metres, in a frame that travels with the player. -Z is ahead. */
 export interface GestureSample {
   held: boolean
@@ -27,9 +29,21 @@ export function createGesture(): GestureState {
   return { phase: 'idle', startY: 0, startZ: 0, lastX: 0, lastY: 0, lastZ: 0 }
 }
 
-/** Abandons a cast in progress. The trigger must be released before another. */
-export function cancelGesture(state: GestureState): void {
-  if (state.phase === 'moving') state.phase = 'spent'
+/**
+ * Whether a controller's position is known right now. A connected controller
+ * that is out of sight keeps its last position, and only a parent says so.
+ */
+export function isTracked(controller: Object3D | undefined): boolean {
+  if (!controller) return false
+  for (let node: Object3D | null = controller; node; node = node.parent) {
+    if ((node as { transformReady?: boolean }).transformReady === false) return false
+  }
+  return true
+}
+
+/** Abandons any cast. A trigger still held must be released before another. */
+export function cancelGesture(state: GestureState, held = false): void {
+  if (held || state.phase === 'moving') state.phase = 'spent'
 }
 
 /** Distance swept so far, as a fraction of a full-strength cast. */

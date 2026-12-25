@@ -227,6 +227,8 @@ export class AudioDirector {
       this.fadeMusic(FADE_SECONDS)
     }
     if (!this.context || !this.synth) return
+    // Frames are being drawn, so the player is back, perhaps from a sleeping headset.
+    this.resume()
     const now = this.context.currentTime
     if (now - this.lastWind < 0.1) return
     this.lastWind = now

@@ -4,7 +4,7 @@ import { createGameWorld, type GameWorld } from '../game/gameWorld'
 import { placeRider, stepRider } from '../ride/riderMotion'
 import { createShape, type PowerId } from '../snow/snowShape'
 import { windowCentreFor } from '../snow/snowWindow'
-import { COURSE, gullyCentre } from './courseProfile'
+import { COURSE, courseHeight, gullyCentre } from './courseProfile'
 
 const DT = 1 / 72
 const IDLE = {
@@ -101,6 +101,25 @@ describe('the wall', () => {
       const { furthest } = ride({ from: 110, to: 170, x, boost, speed: 20 })
       expect(furthest, `boost ${boost}`).toBeLessThan(158)
     }
+  })
+
+  it('cannot be climbed by weaving at its foot', () => {
+    const world = createGameWorld()
+    const { rider, surface } = world
+    let furthest = 0
+    for (let pattern = 0; pattern < 120; pattern += 1) {
+      placeRider(rider, surface, -9 + (pattern % 7) * 3, 146)
+      const period = 0.4 + (pattern % 12) * 0.2
+      const swing = 0.35 + (pattern % 10) * 0.07
+      for (let t = 0; t < 14; t += DT) {
+        const turn = Math.sin((t / period) * Math.PI) > 0 ? swing : -swing
+        stepRider(rider, { turn, forward: 1, boost: pattern % 2 === 0 }, surface, DT)
+        // Always coming back to face the wall.
+        rider.heading = THREE.MathUtils.clamp(rider.heading, -1.35, 1.35)
+        furthest = Math.max(furthest, rider.position.z)
+      }
+    }
+    expect(furthest).toBeLessThan(158)
   })
 
   it('is opened by Push, from a run-up or from a standstill at its foot', () => {
@@ -257,5 +276,37 @@ describe('a hole of the rider\'s own making', () => {
     dig(world, x, z, 0)
     escape(world, x, z, Math.PI / 2, 5)
     expect(Math.abs(world.rider.position.x - gullyCentre(world.rider.position.z))).toBeLessThan(16)
+  })
+})
+
+describe('the edges of the world', () => {
+  it('never saves a place to return to inside the chasm', () => {
+    const world = createGameWorld()
+    const { rider, surface } = world
+    let deepest = 0
+    for (let x = -40; x <= 40; x += 2) {
+      for (const z of [310, 318, 324, 330, 336, 341, 343, 345, 347, 349]) {
+        // Resting on whatever is there, as a rider who hit the far face does.
+        placeRider(rider, surface, x, z)
+        rider.checkpoint.set(0, courseHeight(0, 300), 300)
+        stepRider(rider, { turn: 0, forward: 0, boost: false }, surface, DT)
+        const { checkpoint } = rider
+        const rim = Math.min(courseHeight(checkpoint.x, 300), courseHeight(checkpoint.x, 362))
+        if (checkpoint.z !== 300) deepest = Math.max(deepest, rim - checkpoint.y)
+      }
+    }
+    expect(deepest).toBeLessThan(3)
+  })
+
+  it('stops the rider before the snow runs out, uphill and down', () => {
+    const world = createGameWorld()
+    const { rider, surface } = world
+    for (const [z, heading] of [[0, Math.PI], [500, 0]]) {
+      placeRider(rider, surface, 0, z)
+      rider.heading = heading
+      for (let t = 0; t < 20; t += DT) stepRider(rider, { turn: 0, forward: 1, boost: true }, surface, DT)
+      expect(rider.position.z).toBeGreaterThan(COURSE.startZ + 2)
+      expect(rider.position.z).toBeLessThan(COURSE.endZ - 2)
+    }
   })
 })

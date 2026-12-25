@@ -106,7 +106,8 @@ function groundHeight(x: number, z: number): number {
   return height
 }
 
-function chasmDepth(x: number, z: number): number {
+/** Metres the chasm cuts below its rim here; 0 on solid ground. */
+export function chasmDepth(x: number, z: number): number {
   const [near, far] = COURSE.chasm
   if (z < near - 12 || z > far + 12) return 0
   // Ragged away from the riding line, dead straight where the jump is judged.

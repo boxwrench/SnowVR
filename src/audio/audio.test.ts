@@ -132,6 +132,14 @@ describe('AudioDirector', () => {
     expect(effects(context)).toHaveLength(1)
   })
 
+  it('comes back by itself once frames are drawn again after a sleep', async () => {
+    const { context, director } = await start()
+    director.pause()
+    expect(context.state).toBe('suspended')
+    director.update(10, 5, 0)
+    expect(context.state).toBe('running')
+  })
+
   it('stops everything when the game goes away, even mid-download', async () => {
     const { context, director } = await start()
     director.play('land')
