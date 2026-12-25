@@ -50,7 +50,7 @@ Powder Bowl teaches Raise and Pillow Woods teaches Freeze. Reach the village to 
 
 Each level has three stars: bring home all twelve penguins, land its named trick, and find the hidden mixtape. Progress is saved in your browser.
 
-Stars unlock characters: Tiffany the Arctic Fox (2 stars, fastest) and Cody the Snow Hare (4 stars, jumps highest), with more to come.
+Stars unlock characters: Tiffany the Arctic Fox (2 stars, fastest), Cody the Snow Hare (4 stars, jumps highest) and Travis the Polar Bear (6 stars, strongest Push), with more to come.
 
 ---
 

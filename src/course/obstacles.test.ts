@@ -60,6 +60,14 @@ describe('the wall', () => {
     expect(ride({ from: 143, to: 172, casts: [{ at: 143, power: 'push' }] }).arrived).toBe(true)
   })
 
+  it('is opened just as well by the strongest Push', () => {
+    for (const from of [110, 143]) {
+      const world = createGameWorld()
+      world.caster.muscle = 1.4
+      expect(ride({ from, to: 172, casts: [{ at: Math.max(from, 122), power: 'push' }] }, world).arrived).toBe(true)
+    }
+  })
+
   it('is cleared by a ramp', () => {
     expect(ride({ from: 128, to: 172, speed: 3, casts: [{ at: 129, power: 'raise' }] }).arrived).toBe(true)
   })

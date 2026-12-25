@@ -97,6 +97,11 @@ describe('characters', () => {
     expect(newRider(two, two)).toBeNull()
   })
 
+  it('can all be unlocked with the levels there are, once they are made', () => {
+    const stars = 3 * LEVELS.filter(({ course }) => course).length
+    for (const { kind, model, stars: needed } of CHARACTERS) if (model) expect(needed, kind).toBeLessThan(stars)
+  })
+
   it('never let a character be chosen who has no model', () => {
     const levels = LEVELS.map(({ id }) => id)
     const rich = levels.reduce((all, id) => earnStar(earnStar(earnStar(all, id, 'tape'), id, 'trick'), id, 'penguins'), createProgress())

@@ -53,6 +53,25 @@ describe('placing ramps and shockwaves', () => {
     expect(added[0].z + added[0].length).toBeGreaterThan(163)
   })
 
+  it('sends a strong character\'s Push further and wider, from the same spot', () => {
+    const { rider, caster, added } = setup(20, 8)
+    caster.fire('push', 1, rider, aimAt(rider, 5))
+    caster.muscle = 1.4
+    caster.fire('push', 1, rider, aimAt(rider, 5))
+    const [usual, strong] = added
+    expect(strong.length).toBeCloseTo(usual.length * 1.4)
+    expect(strong.width).toBeCloseTo(usual.width * 1.4)
+    expect(strong.z).toBeCloseTo(usual.z)
+  })
+
+  it('leaves a strong character\'s ramps as they are', () => {
+    const { rider, caster, added } = setup(20, 8)
+    caster.fire('raise', 1, rider, aimAt(rider, 5))
+    caster.muscle = 1.4
+    caster.fire('raise', 1, rider, aimAt(rider, 5))
+    expect(added[1]).toEqual(added[0])
+  })
+
   it.each([118, 128, 134])('tops the wall with the ramp when cast from z = %i', (z) => {
     const { rider, caster, added } = setup(z)
     caster.fire('raise', 1, rider, aimAt(rider, 5))

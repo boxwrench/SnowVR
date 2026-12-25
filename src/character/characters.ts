@@ -18,6 +18,8 @@ export interface Character {
   readonly spring?: number
   /** How fast they ride; 1 is as usual. */
   readonly pace?: number
+  /** How far and wide their Push goes; 1 is as usual. */
+  readonly muscle?: number
 }
 
 export const CHARACTERS: readonly Character[] = [
@@ -34,12 +36,12 @@ export const CHARACTERS: readonly Character[] = [
     model: 'hare.glb', height: 1.8, board: ['#16181d', '#8fd400', '#16181d', '#ff7a1a'], spring: 1.2,
   },
   {
-    id: 'seal', name: 'Chad', kind: 'Seal', style: 'Surfer dude', perk: 'Best on ice', stars: 6,
-    model: null, height: 1.6, board: ['#12324a', '#ff7a4d', '#ffd23f', '#3fd6d0'],
+    id: 'bear', name: 'Travis', kind: 'Polar Bear', style: 'Grunge rocker', perk: 'Strongest Push', stars: 6,
+    model: 'bear.glb', height: 1.8, board: ['#2a1a16', '#a5232b', '#16181d', '#e0a526'], muscle: 1.4,
   },
   {
-    id: 'bear', name: 'Travis', kind: 'Polar Bear', style: 'Grunge rocker', perk: 'Strongest Push', stars: 8,
-    model: null, height: 1.6, board: ['#2a1a16', '#a5232b', '#16181d', '#e0a526'],
+    id: 'seal', name: 'Chad', kind: 'Seal', style: 'Surfer dude', perk: 'Best on ice', stars: 8,
+    model: null, height: 1.6, board: ['#12324a', '#ff7a4d', '#ffd23f', '#3fd6d0'],
   },
   {
     id: 'owl', name: 'Kevin', kind: 'Snowy Owl', style: 'Computer whiz', perk: 'Points to the tape', stars: 10,

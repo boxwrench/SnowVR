@@ -159,7 +159,7 @@ async function patchColor(page, png, [u, v]) {
 }
 
 /** Scenarios that do not start straight on the big mountain. */
-const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', finish: '&level=bowl' }
+const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', finish: '&level=bowl' }
 for (const z of [40, 100, 160, 300, 380]) QUERIES[`bowl${z}`] = '&level=bowl'
 for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woods'
 
@@ -171,15 +171,16 @@ const playing = (page, id) => page.waitForFunction((id) => {
 
 const earned = (page) => page.addInitScript(() => {
   if (!localStorage.getItem('snowvr-progress')) {
-    localStorage.setItem('snowvr-progress', '{"finished":["bowl"],"stars":{"bowl":["trick","tape"],"mountain":["trick","tape"]}}')
+    localStorage.setItem('snowvr-progress', '{"finished":["bowl"],"stars":{"bowl":["penguins","trick","tape"],"mountain":["penguins","trick","tape"]}}')
   }
 })
 
 /** Before the page loads. */
 const SETUPS = {
-  /** Enough stars for the first two characters. */
+  /** Enough stars for everybody who has been made. */
   fox: earned,
   hare: earned,
+  bear: earned,
   /** An emulated Quest 3 in place of the browser's own VR support, which has no headset. */
   async vr(page) {
     await page.addInitScript(() => {
@@ -295,6 +296,31 @@ const SCENARIOS = {
   },
   fox: (page) => rideAs(page, 'fox', 'Tiffany'),
   hare: (page) => rideAs(page, 'hare', 'Cody'),
+  /** His Push takes the whole ramp away; anybody else's leaves its sides standing. */
+  async bear(page) {
+    await rideAs(page, 'bear', 'Travis')
+    const url = page.url()
+    const sides = async () => {
+      await page.goto(`${url}&level=mountain`)
+      await playing(page, 'mountain')
+      await page.waitForLoadState('networkidle')
+      await page.keyboard.press('1')
+      await page.keyboard.press('e')
+      await play(page, 0.6)
+      await page.keyboard.press('2')
+      await page.keyboard.press('e')
+      await play(page, 0.6)
+      return (await snowAhead(page)).highest
+    }
+    const strong = await sides()
+    await page.screenshot({ path: `${SHOT_DIR}/bearPush.png` })
+    await page.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem('snowvr-progress'))
+      localStorage.setItem('snowvr-progress', JSON.stringify({ ...saved, rider: 'penguin' }))
+    })
+    const usual = await sides()
+    assert(strong < 0.5 && usual > 1, `Push should clear more for the bear: ${strong} m left, not ${usual}`)
+  },
   async controls(page) {
     await page.getByRole('button', { name: 'Controls' }).click()
     await play(page, 0.2)

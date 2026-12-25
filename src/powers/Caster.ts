@@ -26,6 +26,8 @@ export class Caster {
   /** Casts and painted pieces so far, and the power last used. */
   public casts = 0
   public lastPower: PowerId = 'raise'
+  /** How strong the character's Push is; 1 is as usual. */
+  public muscle = 1
 
   private live: SnowShape | null = null
   private painting = false
@@ -83,6 +85,10 @@ export class Caster {
     const cos = Math.cos(rider.heading)
     const { x, z } = rider.position
     const shape = createShape(power, x, z, rider.heading, strength, out)
+    if (power === 'push') {
+      shape.length *= this.muscle
+      shape.width *= this.muscle
+    }
     const nearest = 4 + 0.5 * Math.hypot(rider.velocity.x, rider.velocity.z)
     const aimed = (aim.x - x) * sin + (aim.z - z) * cos
     // A shockwave starts at the rider, so it always hits what is right in front.
