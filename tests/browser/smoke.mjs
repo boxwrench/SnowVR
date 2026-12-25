@@ -260,6 +260,24 @@ const SCENARIOS = {
     const { position, grounded } = await page.evaluate(() => window.__snowvr.rider())
     console.log(`  over the bridge: z ${position[2].toFixed(1)}, grounded ${grounded}`)
   },
+  /** Passing an obstacle brings its three penguins along. */
+  async rescue(page) {
+    await page.evaluate(() => window.__snowvr.teleport(0, 119))
+    await play(page, 0.3)
+    assert(await page.evaluate(() => window.__snowvr.followers()) === 0, 'nobody is rescued yet')
+    await page.keyboard.down('w')
+    await page.waitForFunction(() => window.__snowvr.rider().position[2] > 134, null, { timeout: 35000 })
+    await play(page, 0.6)
+    const followers = await page.evaluate(() => window.__snowvr.followers())
+    assert(followers === 3, `three penguins should follow, not ${followers}`)
+  },
+  /** The whole dozen arrives, and the village turns out to meet them. */
+  async village(page) {
+    await page.evaluate(() => window.__snowvr.teleport(0, 414))
+    await hold(page, 'w', 1.8)
+    const followers = await page.evaluate(() => window.__snowvr.followers())
+    assert(followers === 12, `a dozen penguins should follow, not ${followers}`)
+  },
   /** Letting go of the window abandons the cast; a key tap makes a real one. */
   async cast(page) {
     await hold(page, 'e', 0.3)
@@ -346,7 +364,7 @@ for (const [name, [key, worked]] of USE_GPU ? Object.entries(PLAYED) : []) {
 
 /** Fixed viewpoints along the run, to be opened and looked at. */
 // They are for the eye, so the slow software renderer skips them.
-for (const z of !USE_GPU ? [] : [20, 100, 145, 172, 235, 310, 345, 420]) {
+for (const z of !USE_GPU ? [] : [20, 86, 100, 137, 172, 235, 309, 345, 420]) {
   SCENARIOS[`view${z}`] = async (page) => {
     await page.evaluate((to) => window.__snowvr.teleport(window.__snowvr.lineAt(to), to), z)
     await play(page, 0.6)

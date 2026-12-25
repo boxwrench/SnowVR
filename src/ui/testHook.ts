@@ -16,6 +16,8 @@ export interface SnowTestHook {
   /** Puts the rider at rest somewhere on the run. */
   teleport(x: number, z: number): void
   rider(): { position: number[]; speed: number; heading: number; grounded: boolean }
+  /** Penguins rescued so far this run. */
+  followers(): number
   /** The riding line's x at a distance down the run. */
   lineAt(z: number): number
 }

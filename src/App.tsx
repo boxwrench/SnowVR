@@ -12,6 +12,7 @@ import { FarTerrain } from './environment/FarTerrain'
 import { SnowSpray, type SprayMotion } from './environment/SnowSpray'
 import { SnowAudioController } from './environment/SnowAudioController'
 import { createGameWorld } from './game/gameWorld'
+import { Penguins } from './penguins/Penguins'
 import { DesktopHand } from './powers/desktopHand'
 import { PowerCaster } from './powers/PowerCaster'
 import { POWERS, type Power } from './powers/powers'
@@ -227,7 +228,6 @@ export function App() {
           />
           <Atmosphere riderPositionRef={riderPositionRef} />
           <Scenery />
-          <Animals world={world} />
           <DistantMountains riderPositionRef={riderPositionRef} />
           <FarTerrain deformationField={world.snow} />
           <FallingSnowParticles count={1200} />
@@ -263,6 +263,8 @@ export function App() {
             riderPositionRef={riderPositionRef}
           />
 
+          <Animals world={world} />
+          <Penguins world={world} />
           <PowerCaster world={world} power={power} hand={hand} />
           <SnowChunks world={world} />
           <IceRibbonMesh ribbon={world.ribbon} />
