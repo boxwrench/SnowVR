@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { createGameWorld, type GameWorld } from '../game/gameWorld'
 import { placeRider, stepRider } from '../ride/riderMotion'
-import type { PowerId } from '../snow/snowShape'
+import { createShape, type PowerId } from '../snow/snowShape'
 import { windowCentreFor } from '../snow/snowWindow'
 import { COURSE, gullyCentre } from './courseProfile'
 
@@ -192,5 +192,70 @@ describe('the whole run', () => {
     })
     expect(outcome).toMatchObject({ arrived: true, falls: 0 })
     expect(outcome.seconds).toBeLessThan(60)
+  })
+})
+
+describe('a hole of the rider\'s own making', () => {
+  /** Carves side by side until the bottom is wide, with steep banks all round. */
+  const dig = (world: GameWorld, x: number, z: number, heading: number) => {
+    const { snow, shapes } = world
+    snow.scrollTo(windowCentreFor(z, snow.centreZ))
+    for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const direction = heading + turn
+      shapes.add(createShape('carve', x + Math.sin(direction) * 2, z + Math.cos(direction) * 2, direction + Math.PI / 2, 1))
+      for (let t = 0; t < 0.7; t += DT) {
+        shapes.step(DT)
+        snow.update(DT, IDLE, 0.15, shapes.active)
+      }
+    }
+  }
+  const escape = (world: GameWorld, x: number, z: number, heading: number, seconds: number) => {
+    const { rider, surface } = world
+    placeRider(rider, surface, x, z)
+    rider.heading = heading
+    for (let t = 0; t < seconds; t += DT) stepRider(rider, { turn: 0, forward: 1, boost: false }, surface, DT)
+    return Math.hypot(rider.position.x - x, rider.position.z - z)
+  }
+
+  it.each([[0, 40], [gullyCentre(210), 210], [gullyCentre(285), 285]])('can always be ridden out of (x %d, z %d)', (x, z) => {
+    for (let turn = 0; turn < 8; turn += 1) {
+      // Across or down the run: straight uphill may be too steep by itself.
+      const heading = -Math.PI / 2 + (turn / 7) * Math.PI
+      const world = createGameWorld()
+      dig(world, x, z, 0.4 * turn)
+      expect(escape(world, x, z, heading, 5), `heading ${heading.toFixed(2)}`).toBeGreaterThan(5)
+    }
+  })
+
+  // Found by playing: jerky steering and an aim that lags behind the turn.
+  it.each([[0.0172, 18, 0.5], [0.0122, 18, 0.5], [0.0172, 15, 0.4], [0.02, 12, 0.2], [0.0135, 9, 0.7]])(
+    'never holds a clumsy player in the gully (frame %d s, aim %d m, lag %d s)', (dt, reach, lag) => {
+      const world = createGameWorld()
+      const { rider, surface, snow, shapes, caster, aim } = world
+      const { position } = rider
+      placeRider(rider, surface, gullyCentre(176), 176)
+      let view = 0
+      for (let t = 0; t < 22 && position.z < 296; t += dt) {
+        const ahead = 8 + rider.velocity.length() * 0.35
+        const off = Math.atan2(gullyCentre(position.z + ahead) - position.x, ahead) - rider.heading
+        view += (rider.heading - view) * (1 - Math.exp(-dt / lag))
+        aim.set(position.x + Math.sin(view) * reach, 0, position.z + Math.cos(view) * reach)
+        if (position.z >= 178 && position.z < 284) caster.paint('carve', rider, aim)
+        else caster.release()
+        shapes.step(dt)
+        snow.scrollTo(windowCentreFor(position.z, snow.centreZ))
+        snow.update(dt, IDLE, 0.15, shapes.active)
+        stepRider(rider, { turn: Math.abs(off) > 0.06 ? Math.sign(off) : 0, forward: 1, boost: true }, surface, dt)
+      }
+      expect(position.z).toBeGreaterThanOrEqual(296)
+    })
+
+  it('does not make the rock beside it climbable', () => {
+    const z = 210
+    const x = gullyCentre(z) + 8
+    const world = createGameWorld()
+    dig(world, x, z, 0)
+    escape(world, x, z, Math.PI / 2, 5)
+    expect(Math.abs(world.rider.position.x - gullyCentre(world.rider.position.z))).toBeLessThan(16)
   })
 })

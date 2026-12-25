@@ -11,6 +11,8 @@ import {
 /** Whatever the board can ride. `y` lets a bridge and the ground below it coexist. */
 export interface Ground {
   getHeight(x: number, z: number, y: number): number
+  /** The mountain as it was before anyone moved the snow. Absent where nothing moves. */
+  getUntouchedHeight?(x: number, z: number): number
   getNormal(x: number, z: number, target: THREE.Vector3, y: number): THREE.Vector3
   getIce(x: number, z: number, y: number): number
   getWetness(x: number, z: number): number
@@ -55,6 +57,9 @@ const WALL_PROBE = 0.6
 const WALL_ANGLE = (46 * Math.PI) / 180
 const WALL_SLOPE = Math.tan(WALL_ANGLE)
 const WALL_NORMAL_Y = Math.cos(WALL_ANGLE)
+/** At this pace a rider may climb out of what they dug, over banks up to this high. */
+const CLIMB_SPEED = 3
+const CLIMB_BANK = 1.7
 /** The board leaves the snow only if it would clear it by this much this soon. */
 const LAUNCH_LOOKAHEAD = 0.12
 const LAUNCH_CLEARANCE = 0.2
@@ -107,6 +112,20 @@ function isWallAhead(state: RiderState, ground: Ground, dx: number, dz: number):
   return wallNormal.y < WALL_NORMAL_Y && dx * wallNormal.x + dz * wallNormal.z < -0.02
 }
 
+/**
+ * Whether the wall ahead exists only because the player dug or piled snow.
+ * Without this, a bend carved carelessly could hold them for good.
+ */
+function isOwnDigging(state: RiderState, ground: Ground, dx: number, dz: number): boolean {
+  if (!ground.getUntouchedHeight) return false
+  const { x, y, z } = state.position
+  const px = x + dx * WALL_PROBE
+  const pz = z + dz * WALL_PROBE
+  const here = ground.getUntouchedHeight(x, z)
+  const there = ground.getUntouchedHeight(px, pz)
+  return there - here < WALL_PROBE * WALL_SLOPE && ground.getHeight(px, pz, y) < there + CLIMB_BANK
+}
+
 /** Turns velocity along any wall in the way, or stops it in a corner. */
 function deflect(state: RiderState, ground: Ground): void {
   const { velocity, position } = state
@@ -116,6 +135,13 @@ function deflect(state: RiderState, ground: Ground): void {
     const dx = velocity.x / speed
     const dz = velocity.z / speed
     if (!isWallAhead(state, ground, dx, dz)) return
+    if (speed <= CLIMB_SPEED * 1.1 && isOwnDigging(state, ground, dx, dz)) {
+      // Step by step up the bank, never fast enough to use it as a ramp.
+      const pace = Math.min(1, CLIMB_SPEED / speed)
+      velocity.x *= pace
+      velocity.z *= pace
+      return
+    }
     ground.getNormal(position.x + dx * WALL_PROBE, position.z + dz * WALL_PROBE, wallNormal, position.y)
     wallNormal.y = 0
     if (wallNormal.length() < 0.3) wallNormal.set(-dx, 0, -dz)

@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import { sampleCourse } from '../course/courseMap'
+import { getCourseHeight, sampleCourse } from '../course/courseMap'
 import type { RideableDeformationField } from '../snow/RideableDeformationField'
 import type { IceRibbon } from './IceRibbon'
 import type { Ground } from './riderMotion'
@@ -20,6 +20,10 @@ export class RideSurface implements Ground {
   /** The snow with trees and rocks standing on it. */
   public readonly getStandingHeight = (x: number, z: number): number =>
     this.snow.getHeight(x, z) + sampleCourse(2, x, z)
+
+  public getUntouchedHeight(x: number, z: number): number {
+    return getCourseHeight(x, z) + sampleCourse(2, x, z)
+  }
 
   private onRibbon(x: number, z: number, y: number): boolean {
     const ice = this.ribbon.heightAt(x, z, y)
