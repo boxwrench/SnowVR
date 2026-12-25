@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
+import { courseHeight } from '../course/courseProfile'
 import { createRider, stepRider, type Ground, type RiderInput, type RiderState } from './riderMotion'
 
 const COAST: RiderInput = { turn: 0, forward: 0, boost: false }
@@ -256,6 +257,22 @@ describe('mishaps', () => {
     expect(state.position.z).toBeLessThan(315)
     expect(state.position.y).toBeCloseTo(0, 1)
     expect(state.velocity.length()).toBe(0)
+  })
+
+  it('goes back for another try after a jump that hits the far wall', () => {
+    const course = ground(courseHeight)
+    for (const below of [1, 2, 3, 4, 5]) {
+      const state = rider(310, 0, course)
+      state.checkpoint.copy(state.position)
+      state.position.set(0, courseHeight(0, 345) - below, 338)
+      state.velocity.set(0, -4, 17)
+      state.grounded = false
+      let returned = false
+      run(state, RIDE, course, 3, (s) => {
+        returned ||= s.event === 'respawn'
+      })
+      expect(returned || state.position.z > 343, `${below} m short, left at z ${state.position.z}`).toBe(true)
+    }
   })
 
   it('is lifted, not fired, by ground rising underneath', () => {

@@ -310,6 +310,12 @@ function stepAirborne(state: RiderState, input: RiderInput, ground: Ground, h: n
   state.event = 'land'
 }
 
+/** Held on a face too steep to climb, as after a jump that comes up just short. */
+function isClinging({ position, velocity, grounded }: RiderState, ground: Ground): boolean {
+  if (!grounded || Math.hypot(velocity.x, velocity.z) > CLIMB_SPEED) return false
+  return ground.getNormal(position.x, position.z, normal, position.y).y < WALL_NORMAL_Y
+}
+
 /** Advances the rider in place. Results do not depend on the frame rate. */
 export function stepRider(state: RiderState, input: RiderInput, ground: Ground, dt: number): void {
   state.event = 'none'
@@ -335,7 +341,7 @@ export function stepRider(state: RiderState, input: RiderInput, ground: Ground, 
   const { x, y, z } = state.position
   // Asked of the chasm itself, because its edges wander away from the riding line.
   const overChasm = chasmDepth(x, z) > 0
-  if (overChasm && y < state.checkpoint.y - FALL_DEPTH) {
+  if (overChasm && (y < state.checkpoint.y - FALL_DEPTH || isClinging(state, ground))) {
     state.velocity.set(0, 0, 0)
     state.fallen = FALL_SECONDS
     state.event = 'fall'
