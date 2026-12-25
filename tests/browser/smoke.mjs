@@ -234,6 +234,26 @@ const SCENARIOS = {
     assert(tallest > 0.5, 'the shape vanished when the window moved')
     assert(moved < 0.02, 'the shape changed when the window moved')
   },
+  /** The wall must hold in the real game, not only in the physics tests. */
+  async wall(page) {
+    await page.evaluate(() => window.__snowvr.teleport(0, 134))
+    await page.keyboard.down(' ')
+    await hold(page, 'w', 3)
+    const { position, speed } = await page.evaluate(() => window.__snowvr.rider())
+    console.log(`  at the wall: z ${position[2].toFixed(1)}, speed ${speed.toFixed(1)}`)
+    assert(position[2] > 144 && position[2] < 152, `the wall should stop the rider, z = ${position[2]}`)
+  },
+  /** Riding into the chasm: airborne, then back at the near edge. */
+  async chasm(page) {
+    await page.evaluate(() => window.__snowvr.teleport(0, 306))
+    await page.keyboard.down('w')
+    await page.waitForFunction(() => !window.__snowvr.rider().grounded, null, { timeout: 30000 })
+    await page.keyboard.up('w')
+    await play(page, 3.2)
+    const { position, grounded } = await page.evaluate(() => window.__snowvr.rider())
+    console.log(`  after the chasm: z ${position[2].toFixed(1)}, grounded ${grounded}`)
+    assert(grounded && position[2] > 300 && position[2] < 320, 'the rider should be back at the near edge')
+  },
   async cast(page) {
     await hold(page, 'e', 1)
     assert(await casting(page) === 'true', `holding E should cast, data-casting=${await casting(page)}`)

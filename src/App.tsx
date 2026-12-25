@@ -66,6 +66,9 @@ export function App() {
     heading: 0,
     velocityX: 0,
     velocityZ: 0,
+    grounded: true,
+    powder: 0,
+    burst: 0,
     loops: 0,
   })
   const riderPositionRef = useRef(new THREE.Vector3())

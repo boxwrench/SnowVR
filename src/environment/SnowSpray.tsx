@@ -13,6 +13,11 @@ export interface SprayMotion {
   /** World velocity. In a skidding turn this lags behind the heading. */
   velocityX: number
   velocityZ: number
+  grounded: boolean
+  /** Depth of loose powder under the board, 0 to 1. */
+  powder: number
+  /** Particles still owed to an impact, thrown all at once. */
+  burst: number
   /** Rises each time the rider is moved, so old spray can be dropped. */
   loops: number
 }
@@ -116,7 +121,18 @@ export function SnowSpray({ riderPositionRef, motionRef, deformationField }: Sno
       pool.clear()
     }
 
-    owed.current += getSprayRate(motion.speed, motion.bank) * dt
+    if (motion.burst > 0) {
+      scratch.origin.set(rider.x, rider.y + 0.1, rider.z)
+      scratch.velocity.set(motion.velocityX * 0.35, 3.2, motion.velocityZ * 0.35)
+      pool.emit(Math.floor(motion.burst), scratch.origin, scratch.velocity, 3)
+      motion.burst = 0
+    }
+
+    // Deep powder billows even at a crawl.
+    if (motion.grounded) {
+      owed.current += (getSprayRate(motion.speed, motion.bank)
+        + motion.powder * Math.min(1, motion.speed) * 160) * dt
+    }
     const count = Math.floor(owed.current)
     owed.current -= count
     if (count > 0) {

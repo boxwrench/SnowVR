@@ -1,0 +1,270 @@
+import * as THREE from 'three'
+import { COURSE } from '../course/courseProfile'
+import {
+  applySlopeGravity,
+  getIceBoostFactor,
+  getSurfaceFriction,
+  getSurfaceMaxSpeed,
+  TERRAIN_GRAVITY,
+} from '../xr/surfacePhysics'
+
+/** Whatever the board can ride. `y` lets a bridge and the ground below it coexist. */
+export interface Ground {
+  getHeight(x: number, z: number, y: number): number
+  getNormal(x: number, z: number, target: THREE.Vector3): THREE.Vector3
+  getIce(x: number, z: number): number
+  getWetness(x: number, z: number): number
+  getPowder(x: number, z: number): number
+}
+
+export interface RiderInput {
+  turn: number
+  forward: number
+  boost: boolean
+  /** Extra friction, used to coast to rest at the end of the run. */
+  brake?: number
+}
+
+export interface RiderState {
+  /** Where the board touches, or would touch, the snow. */
+  position: THREE.Vector3
+  velocity: THREE.Vector3
+  heading: number
+  bank: number
+  grounded: boolean
+  /** Seconds since take-off; keeps its value after landing. */
+  airTime: number
+  /** Safe place to return to after a fall. */
+  checkpoint: THREE.Vector3
+  /** What happened during the latest step. */
+  event: 'none' | 'launch' | 'land' | 'fall' | 'respawn'
+  /** 1 for a landing that followed the slope, 0 for one that slapped flat. */
+  landingQuality: number
+  /** Seconds left before a fallen rider reappears; 0 when riding. */
+  fallen: number
+}
+
+const SUBSTEP = 1 / 120
+const MAX_FRAME = 0.05
+const TURN_RATE = 3
+const AIR_TURN = 0.35
+const FULL_BANK = 0.4
+const SIDE_LIMIT = 56
+/** Metres looked ahead for faces too steep to climb, and the tangent that counts. */
+const WALL_PROBE = 0.6
+const WALL_ANGLE = (46 * Math.PI) / 180
+const WALL_SLOPE = Math.tan(WALL_ANGLE)
+const WALL_NORMAL_Y = Math.cos(WALL_ANGLE)
+/** The board leaves the snow only if it would clear it by this much this soon. */
+const LAUNCH_LOOKAHEAD = 0.12
+const LAUNCH_CLEARANCE = 0.12
+const MAX_LIFT = 9
+const POWDER_SPEED = 2.5
+const FALL_DEPTH = 6
+const FALL_SECONDS = 0.9
+/** Hitting ground this far above the board is hitting a wall, not landing. */
+const LEDGE = 0.7
+
+const normal = new THREE.Vector3()
+const direction = new THREE.Vector3()
+const wallNormal = new THREE.Vector3()
+
+export function createRider(): RiderState {
+  return {
+    position: new THREE.Vector3(),
+    velocity: new THREE.Vector3(),
+    heading: 0,
+    bank: 0,
+    grounded: true,
+    airTime: 0,
+    checkpoint: new THREE.Vector3(),
+    event: 'none',
+    landingQuality: 1,
+    fallen: 0,
+  }
+}
+
+/** Puts the rider at rest on the ground, facing downhill. */
+export function placeRider(state: RiderState, ground: Ground, x: number, z: number): void {
+  state.position.set(x, 0, z)
+  state.position.y = ground.getHeight(x, z, Infinity)
+  state.velocity.set(0, 0, 0)
+  state.heading = 0
+  state.bank = 0
+  state.grounded = true
+  state.airTime = 0
+  state.fallen = 0
+  state.checkpoint.copy(state.position)
+}
+
+function isWallAhead(state: RiderState, ground: Ground, dx: number, dz: number): boolean {
+  const { x, y, z } = state.position
+  const rise = ground.getHeight(x + dx * WALL_PROBE, z + dz * WALL_PROBE, y) - y
+  if (rise > WALL_PROBE * WALL_SLOPE) return true
+  if (rise < 0.1) return false
+  // Traversing must not become a way up a face too steep to climb head on.
+  ground.getNormal(x + dx * WALL_PROBE, z + dz * WALL_PROBE, wallNormal)
+  return wallNormal.y < WALL_NORMAL_Y && dx * wallNormal.x + dz * wallNormal.z < -0.02
+}
+
+/** Turns velocity along any wall in the way, or stops it in a corner. */
+function deflect(state: RiderState, ground: Ground): void {
+  const { velocity, position } = state
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const speed = Math.hypot(velocity.x, velocity.z)
+    if (speed < 1e-4) return
+    const dx = velocity.x / speed
+    const dz = velocity.z / speed
+    if (!isWallAhead(state, ground, dx, dz)) return
+    ground.getNormal(position.x + dx * WALL_PROBE, position.z + dz * WALL_PROBE, wallNormal)
+    wallNormal.y = 0
+    if (wallNormal.length() < 0.3) wallNormal.set(-dx, 0, -dz)
+    wallNormal.normalize()
+    const into = velocity.x * wallNormal.x + velocity.z * wallNormal.z
+    if (into >= 0 || attempt === 1) {
+      velocity.x = 0
+      velocity.z = 0
+      return
+    }
+    velocity.x -= wallNormal.x * into
+    velocity.z -= wallNormal.z * into
+  }
+}
+
+function drive(state: RiderState, input: RiderInput, ground: Ground, h: number): void {
+  const { position, velocity } = state
+  ground.getNormal(position.x, position.z, normal)
+  const iceAmount = ground.getIce(position.x, position.z)
+  const ice = getIceBoostFactor(iceAmount)
+  const powder = ground.getPowder(position.x, position.z)
+    * (1 - THREE.MathUtils.smoothstep(iceAmount, 0.15, 0.5))
+  const friction = getSurfaceFriction(ice, ground.getWetness(position.x, position.z))
+    + powder * 8 + (input.brake ?? 0)
+  const topSpeed = THREE.MathUtils.lerp(getSurfaceMaxSpeed(input.boost, ice), POWDER_SPEED, powder)
+
+  state.heading += input.turn * TURN_RATE * h
+  velocity.y = 0
+  const before = velocity.length()
+  direction.set(Math.sin(state.heading), 0, Math.cos(state.heading))
+  velocity.addScaledVector(direction, input.forward * (input.boost ? 40 : 25) * h)
+  if (ice > 0) {
+    // Ice pulls along the way the board already slides, not the way it points.
+    if (before > 0.3) direction.copy(velocity).normalize()
+    velocity.addScaledVector(direction, 18 * ice * h)
+  }
+  velocity.multiplyScalar(Math.exp(-friction * h))
+  applySlopeGravity(velocity, normal, h)
+  velocity.y = 0
+  // Leaving a fast surface bleeds speed off rather than cutting it.
+  const limit = Math.max(topSpeed, before * Math.exp(-(3 + powder * 5) * h))
+  if (velocity.length() > limit) velocity.setLength(limit)
+}
+
+function stepGrounded(state: RiderState, input: RiderInput, ground: Ground, h: number): void {
+  const { position, velocity } = state
+  drive(state, input, ground, h)
+  deflect(state, ground)
+
+  const speed = Math.hypot(velocity.x, velocity.z)
+  let lift = 0
+  if (speed > 0.01) {
+    // Measured behind the board, so the drop beyond a lip cannot flatten it.
+    const back = 0.5 / speed
+    const behind = ground.getHeight(
+      position.x - velocity.x * back,
+      position.z - velocity.z * back,
+      position.y,
+    )
+    lift = THREE.MathUtils.clamp(((position.y - behind) / 0.5) * speed, -30, MAX_LIFT)
+  }
+
+  const x = THREE.MathUtils.clamp(position.x + velocity.x * h, -SIDE_LIMIT, SIDE_LIMIT)
+  const z = position.z + velocity.z * h
+  const under = ground.getHeight(x, z, position.y)
+  const flightY = position.y + lift * h - 0.5 * TERRAIN_GRAVITY * h * h
+  if (under < flightY) {
+    const t = LAUNCH_LOOKAHEAD
+    const aheadY = position.y + lift * t - 0.5 * TERRAIN_GRAVITY * t * t
+    const ahead = ground.getHeight(position.x + velocity.x * t, position.z + velocity.z * t, aheadY)
+    if (aheadY - ahead > LAUNCH_CLEARANCE) {
+      state.grounded = false
+      state.airTime = 0
+      state.event = 'launch'
+      velocity.y = lift
+      return
+    }
+  }
+  position.set(x, under, z)
+  velocity.y = lift
+}
+
+function stepAirborne(state: RiderState, input: RiderInput, ground: Ground, h: number): void {
+  const { position, velocity } = state
+  state.airTime += h
+  const turn = input.turn * TURN_RATE * AIR_TURN * h
+  state.heading += turn
+  const cos = Math.cos(turn)
+  const sin = Math.sin(turn)
+  velocity.set(velocity.x * cos + velocity.z * sin, velocity.y, velocity.z * cos - velocity.x * sin)
+
+  const x = THREE.MathUtils.clamp(position.x + velocity.x * h, -SIDE_LIMIT, SIDE_LIMIT)
+  const z = position.z + velocity.z * h
+  const y = position.y + velocity.y * h - 0.5 * TERRAIN_GRAVITY * h * h
+  velocity.y -= TERRAIN_GRAVITY * h
+  // Asked from the height before the step, so a fast fall cannot skip a bridge.
+  const under = ground.getHeight(x, z, position.y)
+
+  if (under - Math.min(y, position.y) > LEDGE && under > position.y) {
+    // A wall in mid-air: keep falling, but no further forward.
+    deflect(state, ground)
+    if (isWallAhead(state, ground, 0, 1)) velocity.z = Math.min(0, velocity.z)
+    position.y = Math.max(y, ground.getHeight(position.x, position.z, position.y))
+    return
+  }
+  position.set(x, Math.max(y, under), z)
+  if (y > under) return
+
+  ground.getNormal(x, z, normal)
+  const speed = velocity.length()
+  const into = Math.max(0, -velocity.dot(normal))
+  state.landingQuality = speed < 0.01
+    ? 1
+    : 1 - THREE.MathUtils.clamp((into / speed - 0.12) / 0.5, 0, 1)
+  velocity.addScaledVector(normal, into)
+  velocity.multiplyScalar(THREE.MathUtils.lerp(0.82, 1, Math.min(1, state.landingQuality / 0.8)))
+  state.grounded = true
+  state.event = 'land'
+}
+
+/** Advances the rider in place. Results do not depend on the frame rate. */
+export function stepRider(state: RiderState, input: RiderInput, ground: Ground, dt: number): void {
+  state.event = 'none'
+  const frame = THREE.MathUtils.clamp(dt, 0, MAX_FRAME)
+  if (frame === 0) return
+
+  if (state.fallen > 0) {
+    state.fallen = Math.max(0, state.fallen - frame)
+    if (state.fallen === 0) {
+      placeRider(state, ground, state.checkpoint.x, state.checkpoint.z)
+      state.event = 'respawn'
+    }
+    return
+  }
+
+  state.bank += (-input.turn * FULL_BANK - state.bank) * (1 - Math.exp(-12 * frame))
+  const steps = Math.ceil(frame / SUBSTEP)
+  for (let step = 0; step < steps; step += 1) {
+    if (state.grounded) stepGrounded(state, input, ground, frame / steps)
+    else stepAirborne(state, input, ground, frame / steps)
+  }
+
+  const [near, far] = COURSE.chasm
+  const { position } = state
+  if (position.z > near && position.z < far && position.y < state.checkpoint.y - FALL_DEPTH) {
+    state.velocity.set(0, 0, 0)
+    state.fallen = FALL_SECONDS
+    state.event = 'fall'
+  } else if (state.grounded && (position.z < near - 6 || position.z > far)) {
+    state.checkpoint.copy(position)
+  }
+}

@@ -11,6 +11,7 @@ export interface SnowTestHook {
   settle(seconds: number): void
   /** Puts the rider at rest somewhere on the run. */
   teleport(x: number, z: number): void
+  rider(): { position: number[]; speed: number; grounded: boolean }
 }
 
 declare global {
