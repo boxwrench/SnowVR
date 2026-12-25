@@ -1,3 +1,4 @@
+import { CHARACTERS } from '../character/characters'
 import { describe, expect, it } from 'vitest'
 import { COURSE } from '../course/courseProfile'
 import { ride } from '../course/testRide'
@@ -38,6 +39,20 @@ describe('jumping', () => {
       expect(seconds).toBeGreaterThan(0.7)
       expect(seconds).toBeLessThan(1.4)
     }
+  })
+
+  it('goes higher for those who jump well', () => {
+    const top = (spring: number) => {
+      const { rider, surface } = onSnow(10)
+      let highest = -Infinity
+      const start = rider.position.y
+      for (let t = 0; t < 1.5; t += DT) {
+        stepRider(rider, { ...RIDE, spring, jump: t === 0 }, surface, DT)
+        highest = Math.max(highest, rider.position.y - start)
+      }
+      return highest
+    }
+    expect(top(1.2)).toBeGreaterThan(top(1) * 1.25)
   })
 
   it('happens once, not again in the air', () => {
@@ -106,21 +121,24 @@ describe('jumping', () => {
   })
 })
 
-describe('a jump is not a power', () => {
+/** However high each character jumps. */
+const springs = [...new Set(CHARACTERS.map(({ spring }) => spring ?? 1))]
+
+describe.each(springs)('a jump is not a power (spring %f)', (spring) => {
   const [near, far] = COURSE.chasms[0]
 
   const everyStep = (from: number, to: number) => Array.from({ length: (to - from) * 4 }, (_, i) => from + i / 4)
 
   it.each([6, 14, 22, 28, 34, 42])('cannot clear the big chasm at %i m/s, jumping all the way', (speed) => {
     for (let from = near - 24; from < near - 1; from += 1) {
-      const outcome = ride({ from, to: far + 6, speed, boost: true, love: 1, jumps: everyStep(from, far) })
+      const outcome = ride({ from, to: far + 6, speed, boost: true, love: 1, spring, jumps: everyStep(from, far) })
       expect(outcome.falls, `from ${from}`).toBe(1)
     }
   })
 
   it.each([-10, -4, 0, 4, 10])('cannot get over the wall, jumping all the way (x = %i)', (x) => {
     for (const love of [0, 1]) {
-      const { furthest } = ride({ from: 110, to: 170, x, speed: 25, boost: true, love, jumps: everyStep(110, 170) })
+      const { furthest } = ride({ from: 110, to: 170, x, speed: 25, boost: true, love, spring, jumps: everyStep(110, 170) })
       expect(furthest, `love ${love}`).toBeLessThan(158)
     }
   })

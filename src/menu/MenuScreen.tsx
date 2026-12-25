@@ -89,13 +89,20 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
 
       {page === 'characters' && (
         <div className="menu-grid">
-          {characterCards(progress).map(({ character, locked }) => (
-            <article key={character.id} className={`menu-card ${character.id === 'penguin' ? '' : 'shadow'}`}>
-              <img src={picture(`${character.id}.webp`)} alt="" />
+          {characterCards(progress).map(({ character, locked, riding }) => (
+            <button
+              key={character.id}
+              type="button"
+              className={`menu-card ${locked ? 'shadow' : ''}`}
+              disabled={locked !== null}
+              aria-pressed={riding}
+              onClick={() => onAct({ type: 'ride', character: character.id })}
+            >
+              <img src={picture(`${character.id}${locked ? '' : '-lit'}.webp`)} alt="" />
               <b>{character.name}</b>
-              <em>{locked ?? 'Riding now'}</em>
+              <em>{locked ?? (riding ? 'Riding now' : 'Choose')}</em>
               <span>{character.style}. {character.perk}</span>
-            </article>
+            </button>
           ))}
         </div>
       )}

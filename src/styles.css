@@ -307,7 +307,8 @@ html, body, #root {
 button.menu-card { cursor: pointer; }
 button.menu-card:hover { border-color: #ffe45c; }
 button.menu-card:disabled { cursor: default; border-color: #4a35a8; }
-button.menu-card:disabled img { opacity: 0.35; }
+button.menu-card:disabled:not(.shadow) img { opacity: 0.35; }
+button.menu-card[aria-pressed='true'] { border-color: #ff2fa8; }
 
 .menu-card img {
   grid-column: 1 / -1;

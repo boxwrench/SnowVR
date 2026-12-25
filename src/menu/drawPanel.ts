@@ -99,20 +99,21 @@ function drawButton(pen: Pen, button: PanelButton, pointed: boolean, pictures: P
   if (button.stars) {
     STARS.forEach((star, i) => drawStar(pen, x + width - 108 + i * 40, y + height - foot + 28, 15, button.stars!.includes(star)))
   }
-  if (locked) {
-    if (!button.shadow) {
+  const notice = locked ?? button.badge
+  if (notice) {
+    if (locked && !button.shadow) {
       pen.fillStyle = 'rgba(26, 11, 69, 0.72)'
       pen.fillRect(x, y, width, height - foot)
     }
     pen.textAlign = 'center'
     pen.font = `600 30px ${WORDS}`
-    const wide = pen.measureText(locked).width + 40
+    const wide = pen.measureText(notice).width + 40
     pen.fillStyle = NIGHT
     pen.beginPath()
     pen.roundRect(x + width / 2 - wide / 2, y + 14, wide, 48, 24)
     pen.fill()
     pen.fillStyle = SUN
-    pen.fillText(locked, x + width / 2, y + 39)
+    pen.fillText(notice, x + width / 2, y + 39)
   }
   pen.restore()
   if (pointed) {

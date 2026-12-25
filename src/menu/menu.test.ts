@@ -23,7 +23,9 @@ describe('the menu', () => {
   it('says how far off each character is, and never promises one that is not made', () => {
     const [penguin, hare, fox] = characterCards(done)
     expect(penguin.locked).toBeNull()
-    expect(hare.locked).toBe('Coming soon')
+    expect(hare.locked).toBeNull()
+    expect(hare.riding).toBe(false)
+    expect(penguin.riding).toBe(true)
     expect(fox.locked).toBe('4 stars')
   })
 })
@@ -55,6 +57,13 @@ describe('the panel in the headset', () => {
     for (const state of states) {
       expect(layoutPanel(state).filter(({ action }) => action !== null).length, state.page).toBeGreaterThan(0)
     }
+  })
+
+  it('changes character from a card, but not to a locked one', () => {
+    const actions = (progress: typeof fresh) =>
+      layoutPanel({ ...createMenu(), page: 'characters', progress }).filter(({ look }) => look === 'card').map(({ action }) => action)
+    expect(actions(fresh)).toEqual([{ type: 'ride', character: 'penguin' }, null, null, null, null, null])
+    expect(actions(done)[1]).toEqual({ type: 'ride', character: 'hare' })
   })
 
   it('starts a level from its card, but not a locked one', () => {

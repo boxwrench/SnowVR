@@ -13,7 +13,7 @@ const WIDTH = 3.4
 const AWAY = 2.9
 /** Above the floor of the player's room. */
 const EYE = 1.45
-const FILES = ['hero.jpg', ...LEVELS.map(({ id }) => `${id}.jpg`), ...CHARACTERS.map(({ id }) => `${id}.webp`)]
+const FILES = ['hero.jpg', ...LEVELS.map(({ id }) => `${id}.jpg`), ...CHARACTERS.flatMap(({ id, model, stars }) => [stars > 0 && `${id}.webp`, model && `${id}-lit.webp`]).filter((file) => typeof file === 'string')]
 
 /** Pictures arrive one by one; each arrival asks for the panel to be drawn again. */
 function usePictures(wanted: boolean) {

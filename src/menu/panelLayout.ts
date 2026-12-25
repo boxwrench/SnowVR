@@ -20,6 +20,8 @@ export interface PanelButton {
   readonly picture?: string
   readonly shadow?: boolean
   readonly locked?: string | null
+  /** A happier label in the same place. */
+  readonly badge?: string | null
   readonly stars?: readonly StarId[]
 }
 
@@ -70,9 +72,10 @@ export function layoutPanel(state: MenuState): PanelButton[] {
   }
   if (page === 'characters') {
     return [
-      ...grid(characterCards(progress).map(({ character, locked }) => ({
-        label: character.name, detail: `${character.style}. ${character.perk}`, picture: `${character.id}.webp`,
-        shadow: character.id !== 'penguin', locked, action: null,
+      ...grid(characterCards(progress).map(({ character, locked, riding }) => ({
+        label: character.name, detail: `${character.style}. ${character.perk}`, picture: `${character.id}${locked ? '' : '-lit'}.webp`,
+        shadow: locked !== null, locked, badge: riding ? 'Riding now' : null,
+        action: locked === null ? { type: 'ride' as const, character: character.id } : null,
       }))),
       ...bottomRow([...resume, to('Back', 'title')]),
     ]

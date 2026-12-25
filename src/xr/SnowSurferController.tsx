@@ -7,10 +7,8 @@ import type { Run } from '../levels/run'
 import { POWERS, type Power } from '../powers/powers'
 import type { SprayMotion } from '../environment/SnowSpray'
 import type { BrushState } from '../snow/SnowTerrain'
-import {
-  SkiPenguinCharacter,
-  type CharacterMotion,
-} from '../character/SkiPenguinCharacter'
+import type { Character } from '../character/characters'
+import { RiderCharacter, type CharacterMotion } from '../character/RiderCharacter'
 import {
   CARVE_MAX_BERM,
   CARVE_MAX_DEPRESSION,
@@ -60,6 +58,7 @@ interface SnowSurferControllerProps {
   /** False while a menu is open: the hands are busy. */
   readonly playing: boolean
   readonly learned: readonly boolean[]
+  readonly character: Character
   readonly onRunOver?: () => void
   readonly onMenu?: () => void
 }
@@ -82,6 +81,7 @@ export function SnowSurferController({
   run,
   playing,
   learned,
+  character,
   onRunOver,
   onMenu,
 }: SnowSurferControllerProps) {
@@ -275,6 +275,7 @@ export function SnowSurferController({
     input.boost = boostInput
     input.brake = finished || !playing ? 3 : 0
     input.jump = jump
+    input.spring = character.spring
     stepLove(love, flock.following, dt)
     input.love = love.level
     ribbon.step(dt)
@@ -521,10 +522,10 @@ export function SnowSurferController({
 
         <group ref={trickGroupRef} position={[0, TRICK_PIVOT, 0]}>
           <group ref={boardGroupRef} position={[0, -TRICK_PIVOT, 0]}>
-          {/* 1980's Ski Penguin 3D Player Character */}
-          <SkiPenguinCharacter
+          <RiderCharacter
             spellColor={power.color}
             motionRef={characterMotionRef}
+            character={character}
           />
           <CastAura world={world} />
         </group>

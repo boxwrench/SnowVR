@@ -159,7 +159,7 @@ async function patchColor(page, png, [u, v]) {
 }
 
 /** Scenarios that do not start straight on the big mountain. */
-const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', finish: '&level=bowl' }
+const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', hare: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', finish: '&level=bowl' }
 for (const z of [40, 100, 160, 300, 380]) QUERIES[`bowl${z}`] = '&level=bowl'
 for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woods'
 
@@ -171,6 +171,10 @@ const playing = (page, id) => page.waitForFunction((id) => {
 
 /** Before the page loads. */
 const SETUPS = {
+  /** Enough stars for the first character. */
+  async hare(page) {
+    await page.addInitScript(() => localStorage.setItem('snowvr-progress', '{"finished":["bowl"],"stars":{"bowl":["trick","tape"]}}'))
+  },
   /** An emulated Quest 3 in place of the browser's own VR support, which has no headset. */
   async vr(page) {
     await page.addInitScript(() => {
@@ -261,6 +265,29 @@ const SCENARIOS = {
     await page.getByRole('button', { name: 'Characters' }).click()
     assert(await page.locator('.menu-card.shadow').count() === 5, 'five characters are still in the shadows')
     await play(page, 0.2)
+  },
+  /** Unlocked with two stars, chosen from the page, remembered, and ridden. */
+  async hare(page) {
+    await page.getByRole('button', { name: 'Characters' }).click()
+    await page.getByRole('button', { name: 'Snow Hare' }).click()
+    await page.waitForSelector('.menu-card[aria-pressed=true]:has-text("Snow Hare")')
+    await play(page, 0.2)
+    await page.screenshot({ path: `${SHOT_DIR}/hareCard.png` })
+    const saved = await page.evaluate(() => localStorage.getItem('snowvr-progress'))
+    assert(JSON.parse(saved).rider === 'hare', `the choice should be saved: ${saved}`)
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Play' }).click()
+    await playing(page, 'woods')
+    await page.waitForLoadState('networkidle')
+    await play(page, 0.5)
+    await page.screenshot({ path: `${SHOT_DIR}/hareStart.png` })
+    await hold(page, 'w', 1)
+    await page.keyboard.down('d')
+    await play(page, 0.5)
+    await page.keyboard.up('d')
+    await page.keyboard.press('j')
+    await play(page, 0.3)
   },
   async controls(page) {
     await page.getByRole('button', { name: 'Controls' }).click()

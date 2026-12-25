@@ -1,6 +1,6 @@
 import { CHARACTERS, type Character } from '../character/characters'
 import { type Level, type LevelId, LEVELS, levelOf } from '../levels/levels'
-import { createProgress, isOpen, isUnlocked, type Progress } from '../levels/progress'
+import { createProgress, isOpen, isUnlocked, type Progress, riderOf } from '../levels/progress'
 import type { StarId } from '../quests/stars'
 import type { PowerId } from '../snow/snowShape'
 
@@ -30,6 +30,7 @@ export interface MenuState {
 export type MenuAction =
   | { readonly type: 'page'; readonly page: Page }
   | { readonly type: 'play'; readonly level: LevelId }
+  | { readonly type: 'ride'; readonly character: string }
   | { readonly type: 'resume' }
 
 export function createMenu(progress: Progress = createProgress()): MenuState {
@@ -62,12 +63,14 @@ export function levelCards(progress: Progress): LevelCard[] {
 export interface CharacterCard {
   readonly character: Character
   readonly locked: string | null
+  readonly riding: boolean
 }
 
 export function characterCards(progress: Progress): CharacterCard[] {
   return CHARACTERS.map((character) => ({
     character,
-    locked: !isUnlocked(progress, character) ? `${character.stars} stars` : character.ready ? null : 'Coming soon',
+    locked: !isUnlocked(progress, character) ? `${character.stars} stars` : character.model ? null : 'Coming soon',
+    riding: character === riderOf(progress),
   }))
 }
 

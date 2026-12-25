@@ -30,6 +30,8 @@ export interface RiderInput {
   love?: number
   /** True for the one step in which the player asks to jump. */
   jump?: boolean
+  /** How well this character jumps; 1 is as usual. */
+  spring?: number
 }
 
 export interface RiderState {
@@ -280,7 +282,7 @@ function stepGrounded(state: RiderState, input: RiderInput, ground: Ground, h: n
     state.airTime = 0
     state.event = 'launch'
     const pace = Math.max(0.01, Math.hypot(velocity.x, velocity.z))
-    const jump = Math.min(JUMP_LIFT, (TERRAIN_GRAVITY * JUMP_LENGTH) / (2 * pace))
+    const jump = Math.min(JUMP_LIFT * (input.spring ?? 1), (TERRAIN_GRAVITY * JUMP_LENGTH) / (2 * pace))
     velocity.y = Math.min(MAX_JUMP, Math.max(0, lift) * (1 + (input.love ?? 0) * LOVE_LIFT) + jump)
     return
   }

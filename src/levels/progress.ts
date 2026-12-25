@@ -1,4 +1,4 @@
-import type { Character } from '../character/characters'
+import { type Character, CHARACTERS } from '../character/characters'
 import { POWERS } from '../powers/powers'
 import { STARS, type StarId } from '../quests/stars'
 import type { PowerId } from '../snow/snowShape'
@@ -8,6 +8,8 @@ import { type Level, type LevelId, LEVELS } from './levels'
 export interface Progress {
   readonly finished: readonly LevelId[]
   readonly stars: Readonly<Partial<Record<LevelId, readonly StarId[]>>>
+  /** Id of the character last chosen. */
+  readonly rider?: string
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
@@ -28,13 +30,13 @@ export function loadProgress(store: Store): Progress {
     const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
     const finished = list(saved.finished)
     const stars = isObject(saved.stars) ? saved.stars : {}
-    const progress: { finished: LevelId[]; stars: Partial<Record<LevelId, StarId[]>> } = { finished: [], stars: {} }
+    const progress: { finished: LevelId[]; stars: Partial<Record<LevelId, StarId[]>>; rider?: string } = { finished: [], stars: {} }
     for (const { id } of LEVELS) {
       if (finished.includes(id)) progress.finished.push(id)
       const earned = STARS.filter((star) => list(stars[id]).includes(star))
       if (earned.length > 0) progress.stars[id] = earned
     }
-    return progress
+    return typeof saved.rider === 'string' ? chooseRider(progress, saved.rider) : progress
   } catch {
     return createProgress()
   }
@@ -82,4 +84,15 @@ export function learnedPowers(progress: Progress, level: LevelId): PowerId[] {
 
 export function isUnlocked(progress: Progress, { stars }: Character): boolean {
   return starCount(progress) >= stars
+}
+
+/** Changes who is riding, if they are unlocked and have a model. */
+export function chooseRider(progress: Progress, id: string): Progress {
+  const chosen = CHARACTERS.find((one) => one.id === id)
+  if (!chosen || !chosen.model || !isUnlocked(progress, chosen) || riderOf(progress) === chosen) return progress
+  return { ...progress, rider: id }
+}
+
+export function riderOf({ rider }: Progress): Character {
+  return CHARACTERS.find(({ id }) => id === rider) ?? CHARACTERS[0]
 }

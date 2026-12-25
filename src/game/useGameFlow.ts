@@ -4,7 +4,7 @@ import { COURSE } from '../course/courseProfile'
 import { COURSES, type CourseId } from '../course/courses'
 import { bakeGently } from '../levels/bakeGently'
 import { type LevelId, levelOf } from '../levels/levels'
-import { earnStar, finishLevel, learnedPowers, loadProgress, nextLevel, type Progress, saveProgress } from '../levels/progress'
+import { chooseRider, earnStar, finishLevel, learnedPowers, loadProgress, nextLevel, type Progress, riderOf, saveProgress } from '../levels/progress'
 import type { Run } from '../levels/run'
 import { createMenu, type MenuAction, type MenuState } from '../menu/menu'
 import { type Power, POWERS } from '../powers/powers'
@@ -84,8 +84,11 @@ export function useGameFlow(onTeach: (power: Power) => void) {
     if (startingRef.current) return
     if (action.type === 'play') void startLevel(action.level)
     else if (action.type === 'resume') setMenu(null)
-    else setMenu((now) => now && { ...now, page: action.page })
-  }, [startLevel])
+    else if (action.type === 'ride') {
+      keep(chooseRider(progressRef.current, action.character))
+      setMenu((now) => now && { ...now, progress: progressRef.current })
+    } else setMenu((now) => now && { ...now, page: action.page })
+  }, [keep, startLevel])
 
   const toggleMenu = useCallback(() => {
     if (startingRef.current) return
@@ -118,5 +121,5 @@ export function useGameFlow(onTeach: (power: Power) => void) {
     stars: () => progressRef.current.stars[run.level] ?? [],
   }), [playing, run.level])
 
-  return { menu, run, course, playing, learned, act, toggleMenu, keepStar, runOver }
+  return { menu, character: riderOf(progress), run, course, playing, learned, act, toggleMenu, keepStar, runOver }
 }

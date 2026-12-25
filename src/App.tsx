@@ -100,7 +100,7 @@ export function App() {
     powerRef.current = first
     showPower(first)
   }, [])
-  const { menu, run, course, playing, learned, act, toggleMenu, keepStar, runOver } = useGameFlow(teach)
+  const { menu, character, run, course, playing, learned, act, toggleMenu, keepStar, runOver } = useGameFlow(teach)
   const learnedRef = useRef(learned)
   learnedRef.current = learned
   const world = useMemo(createGameWorld, [])
@@ -278,6 +278,7 @@ export function App() {
             run={run}
             playing={playing}
             learned={learned}
+            character={character}
             onRunOver={runOver}
             onMenu={toggleMenu}
           />
