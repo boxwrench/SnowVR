@@ -4,15 +4,10 @@ import type { GameWorld } from '../game/gameWorld'
 import { installTestHook } from '../ui/testHook'
 import { xrStore } from '../xr/store'
 import { AudioDirector } from './AudioDirector'
+import { loadSound } from './loadSound'
 import { createListener, listen } from './listen'
 
 const MUSIC_SETTING = 'snowvr-music'
-
-async function loadFile(file: string): Promise<ArrayBuffer> {
-  const response = await fetch(`${import.meta.env.BASE_URL}audio/${file}.mp3`)
-  if (!response.ok) throw new Error(`${file}: ${response.status}`)
-  return response.arrayBuffer()
-}
 
 /** Storage can be switched off; the setting then lasts until the page closes. */
 function readMusicSetting(): boolean {
@@ -42,7 +37,7 @@ export function GameAudio({ world, speed, carving }: {
   const play = useRef<AudioDirector['play']>((name, volume) => directorRef.current?.play(name, volume))
 
   useEffect(() => {
-    const director = new AudioDirector(() => new AudioContext(), loadFile)
+    const director = new AudioDirector(() => new AudioContext(), loadSound)
     directorRef.current = director
     let musicOn = readMusicSetting()
     director.setMusic(musicOn)
