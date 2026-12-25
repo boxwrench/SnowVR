@@ -3,15 +3,8 @@ import {
   DEEP_ICE_COLOR,
   ROCK_COLOR,
 } from '../environment/atmosphereConfig'
+import { deformationHeightChunk } from './deformationHeightChunk'
 import { createSnowLightingUniforms, snowLightingChunk } from './snowLightingChunk'
-
-/** Metres of displacement for a deformation texel. Mirrors RideableDeformationField. */
-const deformationHeightChunk = `
-float sampleDeformationHeight(vec4 deform) {
-  // Wet displaced mass forms taller Hydro Stream halfpipe walls.
-  return -deform.r * 1.2 + deform.g * (1.8 + deform.a * 1.4);
-}
-`
 
 const snowVertexShader = `
 #include <common>
@@ -65,6 +58,8 @@ const snowFragmentShader = `
 #include <fog_pars_fragment>
 ${snowLightingChunk}
 uniform sampler2D uDeformationMap;
+uniform sampler2D uShadowMap;
+uniform vec3 uRiderPosition;
 uniform float uDisplacementScale;
 uniform float uTerrainWorldSize;
 uniform vec3 uDeepIceColor;
@@ -116,6 +111,25 @@ float sparkleLayer(vec2 p, float level, vec3 H) {
   vec2 offset = fract(p) - 0.5 - (random.zx - 0.5) * 0.4;
   float disc = smoothstep(0.32, 0.1, length(offset));
   return disc * smoothstep(0.9955, 0.9995, dot(facet, H));
+}
+
+/** Long shadow of the standing rider, treated as a rounded post. */
+float riderShadow(vec3 position) {
+  vec2 sunward = normalize(uSunDirection.xz);
+  vec2 fromRider = position.xz - uRiderPosition.xz;
+  float behind = -dot(fromRider, sunward);
+  // Height at which this point's sun ray passes the rider.
+  float rayHeight = position.y - uRiderPosition.y
+    + behind * uSunDirection.y / length(uSunDirection.xz);
+  float across = abs(dot(fromRider, vec2(-sunward.y, sunward.x)));
+  float softness = 0.03 + max(0.0, behind) * 0.035;
+  // Board and feet, then body, then a narrower head.
+  float halfWidth = mix(0.36, 0.24, smoothstep(0.9, 1.3, rayHeight));
+  float covered = (1.0 - smoothstep(halfWidth - softness, halfWidth + softness, across))
+    * smoothstep(-0.15, 0.05, rayHeight)
+    * (1.0 - smoothstep(1.6 - softness, 1.72 + softness, rayHeight))
+    * smoothstep(-0.3, 0.1, behind);
+  return 1.0 - covered;
 }
 
 float D_GGX(float NdotH, float roughness) {
@@ -178,7 +192,10 @@ void main() {
   float rim = pow(1.0 - max(0.0, dot(shapeNormal, V)), 4.0);
   float thinness = clamp(convex + deform.g * 0.35 + rim * 0.45, 0.0, 1.0);
   float cavity = 1.0 - clamp(deform.r * 0.45, 0.0, 0.4);
-  float shadow = 1.0;
+  // The far ground carries no cast shadows, so fade ours out toward the seam.
+  vec2 toEdge = min(vUv, 1.0 - vUv);
+  float shadow = mix(1.0, texture2D(uShadowMap, vUv).r, smoothstep(0.0, 0.05, min(toEdge.x, toEdge.y)));
+  shadow *= riderShadow(vWorldPosition);
 
   vec3 albedo = vec3(0.93, 0.95, 0.98);
   albedo = mix(albedo, mix(uDeepIceColor, vec3(0.62, 0.86, 0.97), 0.62), ice * 0.8);
@@ -235,6 +252,8 @@ export function createSnowMaterial(
       createSnowLightingUniforms(),
       {
         uDeformationMap: { value: null },
+        uShadowMap: { value: null },
+        uRiderPosition: { value: new THREE.Vector3(0, -1000, 0) },
         uTerrainHeightMap: { value: null },
         uTerrainGradientMap: { value: null },
         uDisplacementScale: { value: 1.0 },

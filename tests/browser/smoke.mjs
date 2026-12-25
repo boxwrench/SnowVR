@@ -59,7 +59,7 @@ const IMAGE_CHECKS = {
     const { p5, p95 } = await snowLuminance(page, png)
     console.log(`  ride snow luminance: p5 ${p5}, p95 ${p95}`)
     assert(p95 <= 245, `sunlit snow is blown out: p95 luminance ${p95}`)
-    assert(p95 - p5 >= 20, `snow is too flat to read: spread ${p95 - p5}`)
+    assert(p95 - p5 >= 50, `snow is too flat to read: spread ${p95 - p5}`)
   },
 }
 
@@ -82,6 +82,16 @@ const SCENARIOS = {
   async ride(page) {
     await page.waitForTimeout(1000)
     await hold(page, ['w'], 2000)
+  },
+  async mountain(page) {
+    await page.waitForTimeout(1000)
+    await page.keyboard.press('4')
+    await page.mouse.move(420, 300)
+    await hold(page, ['w'], 700)
+    await page.keyboard.up('w')
+    await hold(page, ['e'], 700)
+    await page.keyboard.up('e')
+    await page.waitForTimeout(1500)
   },
   async cast(page) {
     await page.keyboard.down('e')

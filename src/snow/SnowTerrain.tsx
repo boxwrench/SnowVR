@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { SnowDeformationBuffer } from './SnowDeformationBuffer'
 import { createSnowMaterial } from './SnowMaterial'
+import { SnowShadowPass } from './SnowShadowPass'
 import {
   TERRAIN_GRADIENT_DATA,
   TERRAIN_GRID_SIZE,
@@ -48,6 +49,7 @@ interface SnowTerrainProps {
   readonly glintScale: number
   readonly glintIntensity: number
   readonly deformationField: RideableDeformationField
+  readonly riderPositionRef: React.RefObject<THREE.Vector3>
 }
 
 export function SnowTerrain({
@@ -56,6 +58,7 @@ export function SnowTerrain({
   glintScale,
   glintIntensity,
   deformationField,
+  riderPositionRef,
 }: SnowTerrainProps) {
   const { gl } = useThree()
   const meshRef = useRef<THREE.Mesh>(null)
@@ -108,14 +111,19 @@ export function SnowTerrain({
     [terrainGradientMap, terrainHeightMap],
   )
 
+  const shadowPass = useMemo(() => new SnowShadowPass(terrainHeightMap), [terrainHeightMap])
+  const shadowFrame = useRef(0)
+  const shadowStale = useRef(true)
+
   useEffect(() => {
     return () => {
+      shadowPass.dispose()
       deformationBuffer.dispose()
       terrainHeightMap.dispose()
       terrainGradientMap.dispose()
       snowMaterial.dispose()
     }
-  }, [deformationBuffer, snowMaterial, terrainGradientMap, terrainHeightMap])
+  }, [deformationBuffer, shadowPass, snowMaterial, terrainGradientMap, terrainHeightMap])
 
   useFrame((_, delta) => {
     const brush = brushRef.current ?? IDLE_BRUSH
@@ -137,8 +145,21 @@ export function SnowTerrain({
       deformationField.update(delta, brush, windDecay)
     }
 
+    // Shadows follow the snow at half rate while it moves. `shadowStale` keeps
+    // one more render owed, so the settled shape always gets a final shadow.
+    shadowFrame.current += 1
+    if (activityStep.shouldSimulate) shadowStale.current = true
+    if (shadowStale.current && (!activityStep.shouldSimulate || shadowFrame.current % 2 === 0)) {
+      shadowPass.render(gl, deformationBuffer.texture)
+      shadowStale.current = false
+    }
+
     // Pass latest deformation texture to snow material
     snowMaterial.uniforms.uDeformationMap.value = deformationBuffer.texture
+    snowMaterial.uniforms.uShadowMap.value = shadowPass.texture
+    if (riderPositionRef.current) {
+      snowMaterial.uniforms.uRiderPosition.value.copy(riderPositionRef.current)
+    }
     snowMaterial.uniforms.uGlintScale.value = glintScale
     snowMaterial.uniforms.uGlintIntensity.value = glintIntensity
   })

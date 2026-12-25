@@ -17,9 +17,9 @@ uniform vec3 uShadeColor;
 
 vec3 shadeSnow(vec3 albedo, vec3 N, vec3 L, vec3 V, float shadow, float cavity, float thinness) {
   // Light entering snow leaves a little beyond the terminator, so it wraps.
-  float diffuse = max(0.0, (dot(N, L) + 0.06) / 1.06);
-  vec3 sun = uSunColor * diffuse * shadow * 1.55;
-  vec3 sky = uShadeColor * mix(0.25, 0.5, N.y * 0.5 + 0.5);
+  float diffuse = max(0.0, (dot(N, L) + 0.02) / 1.02);
+  vec3 sun = uSunColor * diffuse * shadow * 1.85;
+  vec3 sky = uShadeColor * mix(0.2, 0.42, N.y * 0.5 + 0.5);
   // Sun shining through thin edges toward the viewer.
   float through = pow(max(0.0, dot(-V, L)), 3.0) * thinness * shadow;
   return albedo * (sun + sky) * cavity + uSunColor * through * 0.7;

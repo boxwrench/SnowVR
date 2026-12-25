@@ -24,7 +24,7 @@ export const SUN_COLOR = '#ffdbab'
 export const HORIZON_COLOR = '#b4cbe6'
 export const ZENITH_COLOR = '#235394'
 /** Skylight filling every shadow. Shaded snow is blue, never grey. */
-export const SHADE_COLOR = '#6c98e0'
+export const SHADE_COLOR = '#7a9fdc'
 export const DEEP_ICE_COLOR = '#024773'
 export const ROCK_COLOR = '#2d3138'
 
