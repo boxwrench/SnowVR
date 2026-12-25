@@ -54,10 +54,23 @@ describe('sliding snow', () => {
   it('stays stable when frames are long and the requested rate is too high', () => {
     for (let step = 0; step < 100; step += 1) {
       slideStep(field, CELL, 5)
-      for (const value of field.berm) {
-        expect(value).toBeGreaterThanOrEqual(0)
-        expect(value).toBeLessThanOrEqual(1)
-      }
+      // One assertion per step, not per cell: 845,000 expect calls time out.
+      expect(field.berm.every((value) => value >= 0 && value <= 1)).toBe(true)
     }
+  })
+
+  it('gives the same result when limited to the rows that hold snow', () => {
+    const limited = blockField()
+    for (let step = 0; step < 6; step += 1) {
+      slideStep(field, CELL, MAX_SLIDE_RATE)
+      slideStep(limited, CELL, MAX_SLIDE_RATE, 28 - step, 36 + step)
+    }
+    expect(limited.berm).toEqual(field.berm)
+  })
+
+  it('leaves rows outside the given range alone', () => {
+    const before = field.berm.slice()
+    slideStep(field, CELL, MAX_SLIDE_RATE, 2, 5)
+    expect(field.berm).toEqual(before)
   })
 })

@@ -45,6 +45,9 @@ export class RideableDeformationField {
   public readonly wetness: Float32Array
   public readonly scratch: Float32Array
   private decayAccumulator = 0
+  /** Rows holding raised snow as of the last decay tick; empty when first > last. */
+  private firstRaisedRow = 0
+  private lastRaisedRow = -1
 
   public constructor(public readonly resolution = DEFAULT_RESOLUTION) {
     const length = resolution * resolution
@@ -72,8 +75,16 @@ export class RideableDeformationField {
     const dt = Math.max(0, Math.min(deltaTime, 0.05))
     this.decayAccumulator += dt
     if (this.decayAccumulator >= DECAY_INTERVAL) {
-      const hasRaisedSnow = this.applyDecay(this.decayAccumulator, windDecay)
-      if (hasRaisedSnow) slideStep(this, TERRAIN_SIZE / (this.resolution - 1), MAX_SLIDE_RATE)
+      this.applyDecay(this.decayAccumulator, windDecay)
+      if (this.firstRaisedRow <= this.lastRaisedRow) {
+        slideStep(
+          this,
+          TERRAIN_SIZE / (this.resolution - 1),
+          MAX_SLIDE_RATE,
+          this.firstRaisedRow,
+          this.lastRaisedRow,
+        )
+      }
       this.decayAccumulator = 0
     }
 
@@ -165,9 +176,9 @@ export class RideableDeformationField {
     }
   }
 
-  /** Returns whether any raised snow is left to slide. */
-  private applyDecay(deltaTime: number, windDecay: number): boolean {
-    let hasRaisedSnow = false
+  private applyDecay(deltaTime: number, windDecay: number): void {
+    this.firstRaisedRow = this.resolution
+    this.lastRaisedRow = -1
     const windDepressionDecay = Math.max(0, windDecay) * 0.04 * deltaTime
     const windBermDecay = Math.max(0, windDecay) * 0.02 * deltaTime
 
@@ -182,9 +193,13 @@ export class RideableDeformationField {
         this.berm[index] - windBermDecay,
       )
       this.wetness[index] = Math.max(0, this.wetness[index] - deltaTime * 0.08)
-      if (this.berm[index] > 0) hasRaisedSnow = true
+      if (this.berm[index] > 0) {
+        // Cells are visited in row order, so the first hit is the first row.
+        const row = Math.floor(index / this.resolution)
+        if (this.lastRaisedRow < 0) this.firstRaisedRow = row
+        this.lastRaisedRow = row
+      }
     }
-    return hasRaisedSnow
   }
 
   private sampleChannel(channel: Float32Array, x: number, z: number): number {

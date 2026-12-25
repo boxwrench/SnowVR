@@ -23,12 +23,23 @@ export interface SlideField {
  * is computed once from the previous state and applied to both cells, so no
  * snow appears or vanishes. Ice and wet snow hold their shape.
  * The GPU simulation applies the same rule; keep the two in step.
+ *
+ * `firstRow` and `lastRow` bound the rows holding raised snow; snow may also
+ * spill one row past either end.
  */
-export function slideStep(field: SlideField, cellSize: number, rate: number): void {
+export function slideStep(
+  field: SlideField,
+  cellSize: number,
+  rate: number,
+  firstRow = 0,
+  lastRow = field.resolution - 1,
+): void {
   const { depression, berm, ice, wetness, scratch, resolution } = field
   const step = Math.min(rate, MAX_SLIDE_RATE)
   const holdable = LOOSE_SNOW_SLOPE * cellSize
-  scratch.fill(0)
+  const top = Math.max(0, firstRow - 1)
+  const bottom = Math.min(resolution - 1, lastRow + 1)
+  scratch.fill(0, top * resolution, (bottom + 1) * resolution)
 
   const heightAt = (i: number) => -depression[i] * DEPRESSION_METRES
     + berm[i] * (METRES_PER_BERM_UNIT + wetness[i] * WET_BERM_BONUS_METRES)
@@ -46,12 +57,12 @@ export function slideStep(field: SlideField, cellSize: number, rate: number): vo
     scratch[to] += flow
   }
 
-  for (let row = 0; row < resolution; row += 1) {
+  for (let row = top; row <= bottom; row += 1) {
     for (let column = 0; column < resolution; column += 1) {
       const i = row * resolution + column
       if (column + 1 < resolution) exchange(i, i + 1)
-      if (row + 1 < resolution) exchange(i, i + resolution)
+      if (row < bottom) exchange(i, i + resolution)
     }
   }
-  for (let i = 0; i < berm.length; i += 1) berm[i] += scratch[i]
+  for (let i = top * resolution; i < (bottom + 1) * resolution; i += 1) berm[i] += scratch[i]
 }
