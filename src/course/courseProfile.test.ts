@@ -33,7 +33,7 @@ function countTurns(minimumSwing: number): number {
   let turns = 0
   let extreme = 0
   let direction = 0
-  for (let z = COURSE.gully[0]; z <= COURSE.gully[1]; z += CELL) {
+  for (let z = COURSE.gullies[0][0]; z <= COURSE.gullies[0][1]; z += CELL) {
     const x = gullyCentre(z)
     if (direction === 0 && Math.abs(x) > 1) direction = Math.sign(x)
     if ((x - extreme) * direction > 0) extreme = x
@@ -93,7 +93,7 @@ describe('course profile', () => {
   })
 
   it('has no accidental blockers on the riding line', () => {
-    expect(steepestRiseOnLine([COURSE.wall, COURSE.chasm])).toBeLessThan(degrees(25))
+    expect(steepestRiseOnLine([COURSE.walls[0], COURSE.chasms[0]])).toBeLessThan(degrees(25))
   })
 
   it('fills only the meadow with deep powder, right across', () => {

@@ -53,7 +53,7 @@ describe('callouts', () => {
     flock.following = 1
     expect(step()).toBe('BFFs 4EVER!')
     for (const [z, callout] of [
-      [COURSE.wall[1] + 3, 'BOOYAH!'], [COURSE.chasm[1] + 4, 'COWABUNGA!'], [420, 'AWESOME!'],
+      [COURSE.walls[0][1] + 3, 'BOOYAH!'], [COURSE.chasms[0][1] + 4, 'COWABUNGA!'], [420, 'AWESOME!'],
     ] as const) {
       step(3)
       rider.position.z = z
@@ -78,6 +78,16 @@ describe('callouts', () => {
     expect(callouts.forTrick).toBe(false)
   })
 
+  it('announce a star over anything else', () => {
+    const { rider, flock, callouts, tricks } = game()
+    const say = (star: 'tape' | 'penguins') => {
+      stepCallouts(callouts, rider, flock, tricks, DT, star)
+      return callouts.showing
+    }
+    expect(say('tape')).toBe('MIXTAPE!')
+    expect(say('penguins')).toBe('ALL STARS!')
+  })
+
   it('do not pile up, and go away', () => {
     const { rider, flock, callouts, step } = game()
     flock.following = 1
@@ -91,13 +101,13 @@ describe('callouts', () => {
 
   it('come round again on the next run, but not for being carried to the top', () => {
     const { rider, callouts, step } = game()
-    rider.position.z = COURSE.wall[1] + 3
+    rider.position.z = COURSE.walls[0][1] + 3
     step(3)
     const { count } = callouts
     rider.position.z = 0
     step(3)
     expect(callouts.count).toBe(count)
-    rider.position.z = COURSE.wall[1] + 3
+    rider.position.z = COURSE.walls[0][1] + 3
     expect(step()).toBe('BOOYAH!')
   })
 })

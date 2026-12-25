@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { canyonHalfWidth, gullyCentre } from '../course/courseProfile'
+import { canyonHalfWidth, chasmDepth, gullyCentre } from '../course/courseProfile'
 
 export type AnimalKind = 'reindeer' | 'hare' | 'goat' | 'seal' | 'eagle'
 export const ANIMAL_KINDS: readonly AnimalKind[] = ['reindeer', 'hare', 'goat', 'seal', 'eagle']
@@ -37,9 +37,12 @@ const HOMES: readonly (readonly [AnimalKind, number, number])[] = [
 ]
 
 export function createAnimals(heightAt: HeightAt): Animal[] {
-  return HOMES.map(([kind, homeX, z], i) => {
+  return HOMES.map(([kind, homeX, homeZ], i) => {
     // Goats are given only a side: they stand up on the canyon blocks.
-    const x = kind === 'goat' ? gullyCentre(z) + homeX * (canyonHalfWidth(z) + 6) : homeX
+    const sideways = (z: number) => (kind === 'goat' ? gullyCentre(z) + homeX * (canyonHalfWidth(z) + 6) : homeX)
+    let z = homeZ
+    while (chasmDepth(sideways(z), z) > 0 || chasmDepth(sideways(z), z - 3) > 0) z += 4
+    const x = sideways(z)
     const position = new THREE.Vector3(x, kind === 'eagle' ? 0 : heightAt(x, z), z)
     if (kind === 'eagle') position.set(EAGLE_RADIUS, heightAt(0, 30) + EAGLE_HEIGHT, 30)
     return {

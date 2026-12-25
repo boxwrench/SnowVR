@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { ARCH_SPAN, FLAG_GAP, type SceneryKind } from './sceneryLayout'
 import { LowPoly, roughen } from './lowPoly'
 
-export const SCENERY_KINDS: readonly SceneryKind[] = ['pine', 'rock', 'arch', 'igloo', 'flag']
+export const SCENERY_KINDS: readonly SceneryKind[] = ['pine', 'rock', 'arch', 'igloo', 'flag', 'lantern']
 
 const BUNTING = ['#ff7a3d', '#ffc83d', '#f0468a', '#8f5bd6', '#4fbf6b']
 
@@ -90,7 +90,18 @@ function flag(): THREE.BufferGeometry {
   return model.build()
 }
 
-const BUILDERS: Record<SceneryKind, () => THREE.BufferGeometry> = { pine, rock, arch, igloo, flag }
+/** A warm light on a crooked post, leaning toward the run. */
+function lantern(): THREE.BufferGeometry {
+  const model = new LowPoly()
+  model.add(new THREE.CylinderGeometry(0.09, 0.13, 3.6, 6), { color: '#5a3a28' }, [0, 1.4, 0], [0, 0, 0.04])
+  model.add(new THREE.BoxGeometry(0.95, 0.1, 0.1), { color: '#5a3a28', snow: 1 }, [-0.4, 3.05, 0], [0, 0, 0.1])
+  model.add(new THREE.CylinderGeometry(0.2, 0.17, 0.44, 6), { color: '#ffb23e', glow: 1 }, [-0.78, 2.6, 0])
+  model.add(new THREE.ConeGeometry(0.31, 0.24, 6), { color: '#3a2a5e', snow: 1 }, [-0.78, 2.93, 0])
+  model.add(new THREE.CylinderGeometry(0.2, 0.2, 0.07, 6), { color: '#3a2a5e' }, [-0.78, 2.35, 0])
+  return model.build()
+}
+
+const BUILDERS: Record<SceneryKind, () => THREE.BufferGeometry> = { pine, rock, arch, igloo, flag, lantern }
 
 export function createSceneryGeometry(kind: SceneryKind): THREE.BufferGeometry {
   return BUILDERS[kind]()

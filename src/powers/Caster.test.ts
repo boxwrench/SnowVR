@@ -57,16 +57,16 @@ describe('placing ramps and shockwaves', () => {
     const { rider, caster, added } = setup(z)
     caster.fire('raise', 1, rider, aimAt(rider, 5))
     const lip = added[0].z + added[0].length
-    expect(lip).toBeGreaterThan(COURSE.wall[0] + 0.5)
-    expect(lip).toBeLessThan(COURSE.wall[0] + 5)
+    expect(lip).toBeGreaterThan(COURSE.walls[0][0] + 0.5)
+    expect(lip).toBeLessThan(COURSE.walls[0][0] + 5)
   })
 
   it.each([285, 300, 306])('ends the ramp at the edge of the chasm when cast from z = %i', (z) => {
     const { rider, caster, added } = setup(z)
     caster.fire('raise', 1, rider, aimAt(rider, 5))
     const lip = added[0].z + added[0].length
-    expect(lip).toBeGreaterThan(COURSE.chasm[0] - 3)
-    expect(lip).toBeLessThanOrEqual(COURSE.chasm[0])
+    expect(lip).toBeGreaterThan(COURSE.chasms[0][0] - 3)
+    expect(lip).toBeLessThanOrEqual(COURSE.chasms[0][0])
   })
 })
 
@@ -151,7 +151,7 @@ describe('bridging', () => {
       caster.paint('freeze', rider, aimAt(rider, 12))
     }
     const edge = surface.getHeight(0, 318, Infinity)
-    for (let z = COURSE.chasm[0] + 0.5; z < COURSE.chasm[1]; z += 0.5) {
+    for (let z = COURSE.chasms[0][0] + 0.5; z < COURSE.chasms[0][1]; z += 0.5) {
       const top = ribbon.heightAt(0, z, edge)
       expect(top, `z = ${z}`).not.toBeNull()
       expect(Math.abs(top! - edge)).toBeLessThan(0.6)

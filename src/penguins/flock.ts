@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { chasmDepth, COURSE, gullyCentre } from '../course/courseProfile'
 import type { RiderState } from '../ride/riderMotion'
+import { FULL_FLOCK } from './love'
 import { createTrailPoint, type FollowTrail, type TrailPoint } from './followTrail'
 
 export type Mood = 'waiting' | 'joining' | 'sliding' | 'cheering'
@@ -9,13 +10,15 @@ export interface Bird {
   readonly position: THREE.Vector3
   heading: number
   mood: Mood
-  /** z past which this one joins even if the rider never came near; Infinity for villagers. */
-  readonly joinsAt: number
-  readonly homeX: number
-  readonly homeZ: number
-  readonly homeHeading: number
+  /** Lives in the village, and never joins the line. */
+  readonly villager: boolean
+  /** z past which this one joins even if the rider never came near; Infinity for a lost one. */
+  joinsAt: number
+  homeX: number
+  homeZ: number
+  homeHeading: number
   /** Metres sunk into the snow while waiting. */
-  readonly stuck: number
+  stuck: number
   /** Place in the line, or -1. */
   slot: number
   /** 0 in the narrow line behind the rider, 1 fanned out alongside. */
@@ -63,33 +66,22 @@ const JOIN_SECONDS = 0.6
 const NEARBY = 24
 const CHEER_SECONDS = 1.8
 const VILLAGE = 405
+const VILLAGERS = 20
 /** Metres below the edge at which a rider over the chasm is clearly falling. */
 const LOST = 0.8
 const NOTICE = 45
 
-const [, POWDER_END] = COURSE.powder
-const [, WALL_END] = COURSE.wall
-const [, GULLY_END] = COURSE.gully
-const [CHASM_EDGE, CHASM_END] = COURSE.chasm
-
-/** x (from the riding line), z, heading, metres stuck, and where the rescue happens. */
-const STRANDED: readonly (readonly [number, number, number, number, number])[] = [
-  [3.6, 92, 2.6, 0.42, POWDER_END], [-4.2, 104, 2.9, 0.12, POWDER_END], [4.6, 113, 0.3, 0.12, POWDER_END],
-  [-5, 144.5, 0.1, 0, WALL_END], [-6.8, 143.4, 0.3, 0, WALL_END], [5.6, 144, -0.2, 0, WALL_END],
-  [-5.4, 184, 0.4, 0, GULLY_END], [5, 236, -0.4, 0, GULLY_END], [-5, 281, 0.5, 0, GULLY_END],
-  [-4.6, CHASM_EDGE - 3, 0, 0, CHASM_END], [-6, CHASM_EDGE - 3.6, 0.2, 0, CHASM_END], [5, CHASM_EDGE - 3, -0.1, 0, CHASM_END],
-]
-
-function createBird(x: number, z: number, heading: number, stuck: number, joinsAt: number, i: number): Bird {
+function createBird(villager: boolean): Bird {
   return {
     position: new THREE.Vector3(),
-    heading,
+    heading: 0,
     mood: 'waiting',
-    joinsAt,
-    homeX: x,
-    homeZ: z,
-    homeHeading: heading,
-    stuck,
+    villager,
+    joinsAt: Infinity,
+    homeX: 0,
+    homeZ: 0,
+    homeHeading: 0,
+    stuck: 0,
     slot: -1,
     spread: 1,
     joined: 0,
@@ -98,27 +90,41 @@ function createBird(x: number, z: number, heading: number, stuck: number, joinsA
     lie: 0,
     pitch: 0,
     hop: 0,
-    clock: i * 1.37,
+    clock: 0,
   }
 }
 
 export function createFlock(heightAt: HeightAt): Flock {
-  const birds = STRANDED.map(([x, z, heading, stuck, joinsAt], i) =>
-    createBird(gullyCentre(z) + x, z, heading, stuck, joinsAt, i))
-  // Villagers line both sides of the last stretch.
-  for (let i = 0; i < 20; i += 1) {
-    const side = i % 2 === 0 ? -1 : 1
-    const row = Math.floor(i / 2)
-    birds.push(createBird(side * (8 + (row % 3) * 0.9), 422 + row * 4.3, -side * 1.6, 0, Infinity, i + 12))
-  }
+  const birds = Array.from({ length: FULL_FLOCK + VILLAGERS }, (_, i) => createBird(i >= FULL_FLOCK))
   const flock = { birds, following: 0, cheers: 0 }
   resetFlock(flock, heightAt)
   return flock
 }
 
+/** Finds each bird its place on the course being ridden. */
+function settleIn(bird: Bird, i: number): void {
+  if (!bird.villager) {
+    const { x, z, heading, stuck, joinsAt } = COURSE.birds[i]
+    bird.homeX = gullyCentre(z) + x
+    bird.homeZ = z
+    bird.homeHeading = heading
+    bird.stuck = stuck
+    bird.joinsAt = joinsAt === 'lost' ? Infinity : joinsAt
+    return
+  }
+  // Villagers line both sides of the last stretch.
+  const place = i - FULL_FLOCK
+  const side = place % 2 === 0 ? -1 : 1
+  const row = Math.floor(place / 2)
+  bird.homeX = side * (8 + (row % 3) * 0.9)
+  bird.homeZ = 422 + row * 4.3
+  bird.homeHeading = -side * 1.6
+}
+
 export function resetFlock(flock: Flock, heightAt: HeightAt): void {
   flock.following = 0
   flock.birds.forEach((bird, i) => {
+    settleIn(bird, i)
     bird.position.set(bird.homeX, heightAt(bird.homeX, bird.homeZ) - bird.stuck, bird.homeZ)
     bird.heading = bird.homeHeading
     bird.mood = 'waiting'
@@ -158,7 +164,7 @@ function wait(bird: Bird, rider: RiderState, dt: number, heightAt: HeightAt): vo
   const dx = rider.position.x - bird.position.x
   const dz = rider.position.z - bird.position.z
   const near = Math.hypot(dx, dz) < NOTICE
-  if (bird.joinsAt === Infinity) bird.mood = rider.position.z > VILLAGE ? 'cheering' : 'waiting'
+  if (bird.villager) bird.mood = rider.position.z > VILLAGE ? 'cheering' : 'waiting'
   // Stare at what blocks the way, glancing round when help arrives.
   const looking = near && (bird.mood === 'cheering' || Math.sin(bird.clock * 0.9) > -0.2)
   turnToward(bird, looking ? Math.atan2(dx, dz) : bird.homeHeading, 1 - Math.exp(-4 * dt))
@@ -230,7 +236,7 @@ export function stepFlock(
       applauded = true
     }
 
-    const near = bird.joinsAt !== Infinity
+    const near = !bird.villager
       && Math.hypot(rider.position.x - bird.homeX, rider.position.z - bird.homeZ) < COME_ALONG
     if (bird.mood === 'waiting' && (near || rider.position.z > bird.joinsAt) && rider.fallen === 0) {
       bird.mood = 'joining'

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { chasmDepth, COURSE } from '../course/courseProfile'
+import { chasmDepth } from '../course/courseProfile'
+import { MOUNTAIN } from '../course/courses'
 import {
   applySlopeGravity,
   getIceBoostFactor,
@@ -63,9 +64,9 @@ const LEVEL_ENOUGH = 0.97
 const AIR_TURN = 0.35
 const FULL_BANK = 0.4
 const SIDE_LIMIT = 56
-/** The snow ends a little beyond these. */
-const TOP_LIMIT = COURSE.startZ + 8
-const BOTTOM_LIMIT = COURSE.endZ - 8
+/** The snow ends a little beyond these, on every course. */
+const TOP_LIMIT = MOUNTAIN.startZ + 8
+const BOTTOM_LIMIT = MOUNTAIN.endZ - 8
 /** Snow displaced by less than this counts as untouched. */
 const MOVED = 0.15
 /** Room to turn round in between a checkpoint and the brink. */

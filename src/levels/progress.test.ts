@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import { CHARACTERS } from '../character/characters'
+import { LEVELS } from './levels'
+import {
+  createProgress, earnStar, finishLevel, isOpen, isUnlocked, learnedPowers, loadProgress, nextLevel, saveProgress, starCount,
+} from './progress'
+
+const storage = (start?: string) => {
+  let value = start ?? null
+  return { getItem: () => value, setItem: (_: string, next: string) => { value = next } }
+}
+const level = (id: string) => LEVELS.find((one) => one.id === id)!
+
+describe('progress', () => {
+  it('starts with the first level and the free ride', () => {
+    const open = LEVELS.filter((one) => isOpen(createProgress(), one)).map(({ id }) => id)
+    expect(open).toEqual(['bowl', 'mountain'])
+  })
+
+  it('opens the next level when one is finished, but never one that is not built', () => {
+    const progress = finishLevel(createProgress(), 'bowl')
+    expect(isOpen(progress, level('woods'))).toBe(true)
+    expect(nextLevel(progress, 'bowl')?.id).toBe('woods')
+    const further = finishLevel(progress, 'woods')
+    expect(isOpen(further, level('canyon'))).toBe(false)
+    expect(nextLevel(further, 'woods')).toBeNull()
+    expect(nextLevel(further, 'mountain')).toBeNull()
+  })
+
+  it('teaches a power with each level, and keeps it', () => {
+    const fresh = createProgress()
+    expect(learnedPowers(fresh, 'bowl')).toEqual(['raise'])
+    expect(learnedPowers(fresh, 'mountain')).toEqual(['raise', 'push', 'carve', 'freeze'])
+    const further = finishLevel(fresh, 'bowl')
+    expect(learnedPowers(further, 'woods')).toEqual(['raise', 'freeze'])
+    expect(learnedPowers(further, 'bowl')).toEqual(['raise', 'freeze'])
+  })
+
+  it('counts each star once, and leaves the old progress alone', () => {
+    const fresh = createProgress()
+    const once = earnStar(fresh, 'bowl', 'tape')
+    expect(starCount(once)).toBe(1)
+    expect(starCount(fresh)).toBe(0)
+    expect(earnStar(once, 'bowl', 'tape')).toBe(once)
+    expect(finishLevel(finishLevel(once, 'bowl'), 'bowl').finished).toEqual(['bowl'])
+  })
+
+  it('is there again next time', () => {
+    const box = storage()
+    const progress = earnStar(finishLevel(createProgress(), 'bowl'), 'bowl', 'trick')
+    saveProgress(progress, box)
+    expect(loadProgress(box)).toEqual(progress)
+  })
+
+  it.each([
+    'not json', 'null', '[]', '{"finished":7}', '{"finished":["nowhere"],"stars":{"bowl":"x"}}',
+  ])('starts over rather than break on %s', (saved) => {
+    expect(loadProgress(storage(saved))).toEqual(createProgress())
+  })
+
+  it('works where nothing can be stored', () => {
+    const broken = { getItem: () => { throw new Error('no') }, setItem: () => { throw new Error('no') } }
+    expect(loadProgress(broken)).toEqual(createProgress())
+    expect(() => saveProgress(createProgress(), broken)).not.toThrow()
+  })
+})
+
+describe('characters', () => {
+  it('start with the penguin, and the rest cost more and more stars', () => {
+    expect(isUnlocked(createProgress(), CHARACTERS[0])).toBe(true)
+    const costs = CHARACTERS.map(({ stars }) => stars)
+    expect(costs).toEqual([...costs].sort((a, b) => a - b))
+    expect(costs.at(-1)).toBeLessThanOrEqual(LEVELS.length * 3)
+    expect(isUnlocked(createProgress(), CHARACTERS[1])).toBe(false)
+  })
+})

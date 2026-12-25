@@ -58,7 +58,7 @@ describe('penguins', () => {
     const flock = createFlock(courseHeight)
     const trail = new FollowTrail()
     let from = 0
-    for (const [i, end] of [COURSE.powder[1], COURSE.wall[1], COURSE.gully[1], COURSE.chasm[1]].entries()) {
+    for (const [i, end] of [COURSE.powders[0][1], COURSE.walls[0][1], COURSE.gullies[0][1], COURSE.chasms[0][1]].entries()) {
       travel(from, end + 1, flock, trail)
       expect(followers(flock), `after ${end}`).toHaveLength((i + 1) * 3)
       from = end + 1

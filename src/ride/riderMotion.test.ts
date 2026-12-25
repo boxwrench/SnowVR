@@ -293,7 +293,7 @@ describe('mishaps', () => {
   })
 
   it('goes back for another try after a jump that hits the far wall', () => {
-    const course = ground(courseHeight)
+    const course = ground((x, z) => courseHeight(x, z))
     for (const below of [1, 2, 3, 4, 5]) {
       const state = rider(310, 0, course)
       state.checkpoint.copy(state.position)

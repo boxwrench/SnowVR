@@ -35,8 +35,8 @@ export const MUSIC = {
 export const MAX_VOICES = 12
 const FADE_SECONDS = 3
 const LOOP_BLEND_SECONDS = 3
-/** Past the chasm the village can be heard. */
-const [, VILLAGE_MUSIC] = COURSE.chasm
+/** Past the last chasm the village can be heard. */
+const villageMusicFrom = () => Math.max(342, ...COURSE.chasms.map(([, far]) => far))
 const FASTEST = 28
 
 /**
@@ -224,7 +224,7 @@ export class AudioDirector {
 
   /** Call every frame with the distance down the run, speed, and how hard the board cuts. */
   public update(z: number, speed: number, carving: number): void {
-    if (z > VILLAGE_MUSIC !== this.inVillage) {
+    if (z > villageMusicFrom() !== this.inVillage) {
       this.inVillage = !this.inVillage
       this.fadeMusic(FADE_SECONDS)
     }
