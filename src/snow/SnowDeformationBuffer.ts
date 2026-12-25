@@ -1,9 +1,14 @@
 import * as THREE from 'three'
 import { withPreservedRenderTarget } from '../rendering/renderTargetState'
 import type { RideableDeformationBrush } from './RideableDeformationField'
+import {
+  createDecaySchedule,
+  RAISED_SNOW_DECAY_PER_SECOND,
+  stepDecaySchedule,
+} from './decaySchedule'
 import { deformationHeightChunk } from './deformationHeightChunk'
 import { getReferenceFrameScale } from './simulationTiming'
-import { LOOSE_SNOW_SLOPE, MAX_SLIDE_RATE, METRES_PER_BERM_UNIT } from './slide'
+import { LOOSE_SNOW_SLOPE, MAX_SLIDE_RATE, MIN_SLIDE_FLOW, METRES_PER_BERM_UNIT } from './slide'
 import { TERRAIN_SIZE } from './terrainMath'
 
 // High-fidelity FBO ping-pong compute shader: 4-channel surface state (R=depth, G=berm/height, B=ice, A=wetness)
@@ -18,9 +23,9 @@ uniform float uBrushWetness; // Water slush factor
 uniform float uMaxDepression; // Stamping never pushes past these caps...
 uniform float uMaxBerm;       // ...but never lowers taller existing snow
 uniform float uWindDecay;  // Refill decay speed
-uniform float uDeltaTime;
+uniform float uSurfaceSeconds; // Decay time owed this frame; usually zero
+uniform float uRaisedSeconds;
 uniform float uFrameScale; // Stamp amount relative to one 72 Hz reference frame
-uniform vec2 uWindVector;  // Prevailing wind direction for anisotropic infill
 
 varying vec2 vUv;
 
@@ -28,8 +33,9 @@ ${deformationHeightChunk}
 // Raised snow moving from one texel to a neighbour. Mirrors slideStep in slide.ts.
 float slideFlow(vec4 from, vec4 to, float holdable, float rate) {
   float excess = sampleDeformationHeight(from) - sampleDeformationHeight(to) - holdable;
-  return min(from.g * 0.25, rate * max(0.0, excess) / ${METRES_PER_BERM_UNIT.toFixed(2)})
+  float flow = min(from.g * 0.25, rate * max(0.0, excess) / ${METRES_PER_BERM_UNIT.toFixed(2)})
     * (1.0 - from.b) * (1.0 - from.a);
+  return flow < ${MIN_SLIDE_FLOW.toFixed(5)} ? 0.0 : flow;
 }
 
 // Mirrors applyCapped in brushCaps.ts.
@@ -41,14 +47,11 @@ void main() {
   vec2 texel = 1.0 / uResolution;
   vec4 current = texture2D(uCurrentState, vUv);
   
-  // 4-neighbor sample for slump diffusion (up, down, left, right)
+  // 4-neighbor sample for sliding snow (up, down, left, right)
   vec4 top    = texture2D(uCurrentState, vUv + vec2(0.0, texel.y));
   vec4 bottom = texture2D(uCurrentState, vUv - vec2(0.0, texel.y));
   vec4 left   = texture2D(uCurrentState, vUv - vec2(texel.x, 0.0));
   vec4 right  = texture2D(uCurrentState, vUv + vec2(texel.x, 0.0));
-  
-  // Upwind neighbor for wind-driven infill
-  vec4 upwind = texture2D(uCurrentState, vUv - uWindVector * texel * 2.0);
   
   // Calculate distance in world space matching PlaneGeometry(120, 120) [-PI/2, 0, 0]
   vec2 worldXZ = vec2((vUv.x - 0.5) * 120.0, (0.5 - vUv.y) * 120.0);
@@ -89,20 +92,12 @@ void main() {
     + slideFlow(left, current, holdable, slideRate) - slideFlow(current, left, holdable, slideRate)
     + slideFlow(right, current, holdable, slideRate) - slideFlow(current, right, holdable, slideRate);
   berm = clamp(berm, 0.0, 1.0);
-  float neighborBermAvg = (top.g + bottom.g + left.g + right.g) * 0.25;
-  
-  // Berm-into-depression slump (berms collapse back into nearby trenches)
-  float bermToTrench = max(0.0, neighborBermAvg - current.r) * 1.2 * uDeltaTime;
-  depression = max(0.0, depression - bermToTrench);
-  
-  // Wind-driven infill from upwind snow drift + exponential decay
-  float windInfill = (upwind.r * 0.15 + uWindDecay * 0.04) * uDeltaTime;
-  depression = max(0.0, depression - windInfill);
-  berm = max(0.0, berm - windInfill * 0.5);
-  
-  // Evaporation & drying of wet slush
-  wetness = max(0.0, wetness - uDeltaTime * 0.08);
-  
+
+  // Wind refill and drying, saved up into steps a half float can hold.
+  depression = max(0.0, depression - (depression * 0.15 + uWindDecay * 0.04) * uSurfaceSeconds);
+  berm = max(0.0, berm - uWindDecay * ${RAISED_SNOW_DECAY_PER_SECOND.toFixed(3)} * uRaisedSeconds);
+  wetness = max(0.0, wetness - uSurfaceSeconds * 0.08);
+
   gl_FragColor = vec4(depression, berm, ice, wetness);
 }
 `
@@ -119,6 +114,7 @@ export class SnowDeformationBuffer {
   private targetA: THREE.WebGLRenderTarget
   private targetB: THREE.WebGLRenderTarget
   private isA: boolean = true
+  private readonly decay = createDecaySchedule()
   private simScene: THREE.Scene
   private simCamera: THREE.OrthographicCamera
   private simMaterial: THREE.ShaderMaterial
@@ -154,8 +150,8 @@ export class SnowDeformationBuffer {
         uMaxDepression: { value: 1 },
         uMaxBerm: { value: 1 },
         uWindDecay: { value: 0.15 },
-        uWindVector: { value: new THREE.Vector2(1.0, 0.3).normalize() },
-        uDeltaTime: { value: 0.016 },
+        uSurfaceSeconds: { value: 0 },
+        uRaisedSeconds: { value: 0 },
         uFrameScale: { value: 1.0 },
       },
     })
@@ -186,7 +182,9 @@ export class SnowDeformationBuffer {
     this.simMaterial.uniforms.uMaxDepression.value = brush.maxDepression
     this.simMaterial.uniforms.uMaxBerm.value = brush.maxBerm
     this.simMaterial.uniforms.uWindDecay.value = windDecay
-    this.simMaterial.uniforms.uDeltaTime.value = Math.min(deltaTime, 0.05)
+    stepDecaySchedule(this.decay, Math.min(deltaTime, 0.05))
+    this.simMaterial.uniforms.uSurfaceSeconds.value = this.decay.surfaceSeconds
+    this.simMaterial.uniforms.uRaisedSeconds.value = this.decay.raisedSeconds
     this.simMaterial.uniforms.uFrameScale.value = getReferenceFrameScale(deltaTime)
 
     withPreservedRenderTarget(renderer, () => {

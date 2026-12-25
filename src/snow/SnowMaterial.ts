@@ -173,7 +173,7 @@ void main() {
   float rippleFade = (1.0 - smoothstep(22.0, 45.0, viewDistance))
     * (1.0 - smoothstep(0.7, 2.0, fwidth(phase)));
   float ripple = cos(phase) + 0.35 * cos(phase * 2.0 + 0.8);
-  slope += WIND * ripple * 0.085 * ripplePatch * rippleFade * loose * (1.0 - disturbed);
+  slope += WIND * ripple * 0.06 * ripplePatch * rippleFade * loose * (1.0 - disturbed);
 
   // ─── GRAIN: clumped powder close to the viewer ───
   float grainFade = (1.0 - smoothstep(4.0, 12.0, viewDistance)) * loose;

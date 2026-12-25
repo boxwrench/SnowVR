@@ -1,11 +1,15 @@
 import * as THREE from 'three'
 import { applyCapped } from './brushCaps'
+import {
+  createDecaySchedule,
+  RAISED_SNOW_DECAY_PER_SECOND,
+  stepDecaySchedule,
+} from './decaySchedule'
 import { getReferenceFrameScale } from './simulationTiming'
 import { MAX_SLIDE_RATE, slideStep } from './slide'
 import { getTerrainHeight, TERRAIN_SIZE } from './terrainMath'
 
 const DEFAULT_RESOLUTION = 257
-const DECAY_INTERVAL = 0.1
 const DEPRESSION_HEIGHT_SCALE = 1.2
 const BERM_HEIGHT_SCALE = 1.8
 const WET_BERM_HEIGHT_BONUS = 1.4
@@ -44,7 +48,7 @@ export class RideableDeformationField {
   public readonly ice: Float32Array
   public readonly wetness: Float32Array
   public readonly scratch: Float32Array
-  private decayAccumulator = 0
+  private decay = createDecaySchedule()
   /** Rows holding raised snow as of the last decay tick; empty when first > last. */
   private firstRaisedRow = 0
   private lastRaisedRow = -1
@@ -64,7 +68,7 @@ export class RideableDeformationField {
     this.berm.fill(0)
     this.ice.fill(0)
     this.wetness.fill(0)
-    this.decayAccumulator = 0
+    this.decay = createDecaySchedule()
   }
 
   public update(
@@ -73,9 +77,10 @@ export class RideableDeformationField {
     windDecay: number,
   ): void {
     const dt = Math.max(0, Math.min(deltaTime, 0.05))
-    this.decayAccumulator += dt
-    if (this.decayAccumulator >= DECAY_INTERVAL) {
-      this.applyDecay(this.decayAccumulator, windDecay)
+    stepDecaySchedule(this.decay, dt)
+    // Raised snow falls due on the same frames or fewer, so one test covers both.
+    if (this.decay.surfaceSeconds > 0 || this.decay.raisedSeconds > 0) {
+      this.applyDecay(windDecay)
       if (this.firstRaisedRow <= this.lastRaisedRow) {
         slideStep(
           this,
@@ -85,7 +90,6 @@ export class RideableDeformationField {
           this.lastRaisedRow,
         )
       }
-      this.decayAccumulator = 0
     }
 
     if (!brush.affectsRide || brush.pos.z <= 0 || dt === 0) return
@@ -176,23 +180,24 @@ export class RideableDeformationField {
     }
   }
 
-  private applyDecay(deltaTime: number, windDecay: number): void {
+  private applyDecay(windDecay: number): void {
+    const { surfaceSeconds, raisedSeconds } = this.decay
     this.firstRaisedRow = this.resolution
     this.lastRaisedRow = -1
-    const windDepressionDecay = Math.max(0, windDecay) * 0.04 * deltaTime
-    const windBermDecay = Math.max(0, windDecay) * 0.02 * deltaTime
+    const windDepressionDecay = Math.max(0, windDecay) * 0.04 * surfaceSeconds
+    const windBermDecay = Math.max(0, windDecay) * RAISED_SNOW_DECAY_PER_SECOND * raisedSeconds
 
     for (let index = 0; index < this.depression.length; index += 1) {
       this.depression[index] = Math.max(
         0,
-        this.depression[index] - (this.depression[index] * 0.15 * deltaTime)
+        this.depression[index] - (this.depression[index] * 0.15 * surfaceSeconds)
           - windDepressionDecay,
       )
       this.berm[index] = Math.max(
         0,
         this.berm[index] - windBermDecay,
       )
-      this.wetness[index] = Math.max(0, this.wetness[index] - deltaTime * 0.08)
+      this.wetness[index] = Math.max(0, this.wetness[index] - surfaceSeconds * 0.08)
       if (this.berm[index] > 0) {
         // Cells are visited in row order, so the first hit is the first row.
         const row = Math.floor(index / this.resolution)

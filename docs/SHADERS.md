@@ -65,6 +65,12 @@ flow   = min(berm * 0.25, rate * max(0, excess) / 1.8) * (1 - ice) * (1 - wetnes
 Both cells read the previous state, so snow is neither created nor lost. `rate`
 never exceeds 0.2, above which four neighbours could overshoot.
 
+The state is 16-bit float, so a change smaller than about 0.0005 is rounded
+away, and GPUs that round down lose a whole step instead. `decaySchedule.ts`
+therefore saves up wind refill and drying and applies them in larger steps, and
+flows below `MIN_SLIDE_FLOW` are skipped. Never apply a slow per-frame change
+directly to this texture.
+
 ## Normals
 
 The vertex shader passes the precomputed base slope. The fragment shader adds

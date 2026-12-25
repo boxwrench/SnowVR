@@ -2,6 +2,8 @@
 export const LOOSE_SNOW_SLOPE = Math.tan((38 * Math.PI) / 180)
 /** Above this, exchange between four neighbours could overshoot and ring. */
 export const MAX_SLIDE_RATE = 0.2
+/** Trickles below this are lost to rounding in the 16-bit snow texture. */
+export const MIN_SLIDE_FLOW = 0.0008
 /** Metres of height in one unit of dry raised snow. */
 export const METRES_PER_BERM_UNIT = 1.8
 
@@ -53,6 +55,7 @@ export function slideStep(
     const to = drop > 0 ? b : a
     const loose = (1 - ice[from]) * (1 - wetness[from])
     const flow = Math.min(berm[from] * 0.25, (step * excess) / METRES_PER_BERM_UNIT) * loose
+    if (flow < MIN_SLIDE_FLOW) return
     scratch[from] -= flow
     scratch[to] += flow
   }

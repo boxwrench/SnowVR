@@ -16,7 +16,7 @@ import { preview } from 'vite'
 const USE_GPU = process.env.SNOWVR_GPU === '1'
 const SHOT_DIR = `.review-tmp/stage1/${USE_GPU ? 'gpu' : 'software'}`
 // Software rendering is CPU-bound, so small CI machines run fewer pages at once.
-const PARALLEL_PAGES = USE_GPU ? 6 : Math.max(1, Math.floor(availableParallelism() / 3))
+const PARALLEL_PAGES = USE_GPU ? 8 : Math.max(1, Math.floor(availableParallelism() / 3))
 // A smaller frame keeps software rendering quick; the checks are proportional.
 const VIEWPORT = USE_GPU ? { width: 960, height: 540 } : { width: 640, height: 360 }
 const GPU_ARGS = USE_GPU
@@ -50,20 +50,27 @@ async function snowLuminance(page, png) {
       for (let x = 0; x < width; x += 2) {
         if (x > width * 0.35 && x < width * 0.65) continue
         const i = (y * width + x) * 4
-        values.push(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2])
+        values.push({
+          light: 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2],
+          warmth: data[i] - data[i + 2],
+        })
       }
     }
-    values.sort((a, b) => a - b)
-    const at = (fraction) => Math.round(values[Math.floor((values.length - 1) * fraction)])
-    return { p5: at(0.05), p95: at(0.95) }
+    values.sort((a, b) => a.light - b.light)
+    const at = (fraction) => values[Math.floor((values.length - 1) * fraction)]
+    const sunlit = values.slice(Math.floor(values.length * 0.8))
+    const warmth = sunlit.reduce((sum, value) => sum + value.warmth, 0) / sunlit.length
+    return { p5: Math.round(at(0.05).light), p95: Math.round(at(0.95).light), warmth: Math.round(warmth) }
   }, png.toString('base64'))
 }
 
 /** Checks run against the finished screenshot, after the overlays are hidden. */
 const IMAGE_CHECKS = {
   async ride(page, png) {
-    const { p5, p95 } = await snowLuminance(page, png)
-    console.log(`  ride snow luminance: p5 ${p5}, p95 ${p95}`)
+    const { p5, p95, warmth } = await snowLuminance(page, png)
+    console.log(`  ride snow luminance: p5 ${p5}, p95 ${p95}, warmth ${warmth}`)
+    assert(p95 >= 225, `sunlit snow is too dull to read as white: p95 ${p95}`)
+    assert(warmth <= 7, `sunlit snow is beige, not white: red exceeds blue by ${warmth}`)
     assert(p95 <= 245, `sunlit snow is blown out: p95 luminance ${p95}`)
     assert(p95 - p5 >= 50, `snow is too flat to read: spread ${p95 - p5}`)
   },
@@ -78,6 +85,34 @@ async function play(page, seconds) {
 async function hold(page, key, seconds) {
   await page.keyboard.down(key)
   await play(page, seconds)
+}
+
+/** Software rendering simulates slowly; drift per step is the same either way. */
+const SETTLE_SECONDS = USE_GPU ? 30 : 5
+
+/** Compares drawn and ridden snow along two lines through a freshly cast shape. */
+async function assertShapesAgree(page, spellKey) {
+  await page.keyboard.press(spellKey)
+  await page.mouse.move(VIEWPORT.width * 0.44, VIEWPORT.height * 0.55)
+  await hold(page, 'e', 0.8)
+  const target = await page.evaluate(() => window.__snowvr.brushPosition())
+  await page.keyboard.up('e')
+  const gaps = await page.evaluate(([[x, z], seconds]) => {
+    window.__snowvr.settle(seconds)
+    const samples = []
+    for (let offset = -5; offset <= 5; offset += 0.5) {
+      samples.push(window.__snowvr.sampleSnow(x + offset, z), window.__snowvr.sampleSnow(x, z + offset))
+    }
+    const difference = samples.map(({ gpu, cpu }) => Math.abs(gpu - cpu))
+    return {
+      worst: Math.max(...difference),
+      mean: difference.reduce((sum, value) => sum + value, 0) / difference.length,
+      tallest: Math.max(...samples.map(({ cpu }) => cpu)),
+    }
+  }, [target, SETTLE_SECONDS])
+  console.log(`  spell ${spellKey} after ${SETTLE_SECONDS} s: worst gap ${gaps.worst.toFixed(2)} m, mean ${gaps.mean.toFixed(2)} m, tallest ${gaps.tallest.toFixed(2)} m`)
+  assert(gaps.tallest > 0.3, 'expected a raised shape to compare')
+  assert(gaps.worst < 0.35 && gaps.mean < 0.1, 'seen and ridden snow disagree')
 }
 
 const SCENARIOS = {
@@ -105,6 +140,13 @@ const SCENARIOS = {
     console.log(`  mountain height: seen ${gpu.toFixed(2)} m, ridden ${cpu.toFixed(2)} m`)
     assert(gpu > 0.5 && cpu > 0.5, 'the raised mountain should stand taller than 0.5 m')
     assert(Math.abs(gpu - cpu) < 0.25, 'seen and ridden snow disagree')
+  },
+  /** Shapes must still agree long after the cast, not only at first. */
+  async mountainLater(page) {
+    await assertShapesAgree(page, '4')
+  },
+  async channelLater(page) {
+    await assertShapesAgree(page, '1')
   },
   /** The Quest browser drops the WebGL context when the headset sleeps. */
   async recover(page) {

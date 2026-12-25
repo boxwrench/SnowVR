@@ -8,6 +8,7 @@ import {
   NEAR_PEAK_RADIUS,
   SUN_POSITION,
   getSunDirection,
+  toneMapped,
 } from './atmosphereConfig'
 
 describe('shared atmosphere framing', () => {
@@ -39,5 +40,14 @@ describe('shared atmosphere framing', () => {
   it('writes into the supplied target rather than allocating', () => {
     const target = new THREE.Vector3()
     expect(getSunDirection(target)).toBe(target)
+  })
+
+  it('maps fog the way the renderer maps the sky behind it', () => {
+    // Reference: ACES as implemented by three.js takes mid grey 0.18 at
+    // exposure 1 to about 0.21, and never exceeds 1.
+    const grey = toneMapped(new THREE.Color(0.18, 0.18, 0.18), 1)
+    expect(grey.r).toBeCloseTo(0.21, 1)
+    expect(grey.g).toBeCloseTo(grey.r, 2)
+    expect(toneMapped(new THREE.Color(50, 50, 50), 1).g).toBeLessThanOrEqual(1)
   })
 })

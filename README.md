@@ -50,7 +50,7 @@
   - **R (Depression):** Trench depth & impact craters
   - **G (Displaced Mass):** Raised side-berms and Vortex Mountains
   - **B (Ice):** Hard ice compression
-  - **A (Wetness):** Slush saturation with wind drying & slump relaxation
+  - **A (Wetness):** Slush saturation with wind drying
 - **Rideable Dynamic Terrain:** A compact CPU collision mirror follows spell-authored GPU deformation. Trenches and holes lower the rider, mountains raise and tilt the board, terrain slopes apply gravity, ice accelerates, and wet slush adds drag.
 - **3rd-Person VR Chase Rig:** Trailing horizon-stable camera tracking (`<XROrigin>`) following rider position and heading smoothly while preserving free 360° VR head-look.
 - **Adaptive GPGPU Particles:** GPU-driven ping-pong particle system (`GPGPUParticleSystem.ts`) budgeted to 4,096 active particles with automatic idle pause during normal riding.

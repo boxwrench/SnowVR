@@ -1,7 +1,7 @@
 /**
  * Seconds to keep simulating after the last brush stamp.
  *
- * Slump diffusion, wind infill, and drying continue to visibly change the
+ * Sliding, wind refill, and drying continue to visibly change the
  * surface for several seconds after a trench is cut. Freezing the field
  * immediately would stop a fresh trench mid-relaxation in view of the rider.
  */

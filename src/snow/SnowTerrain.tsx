@@ -131,7 +131,13 @@ export function SnowTerrain({
       gpu: deformationBuffer.readHeight(gl, x, z),
       cpu: deformationField.getHeightOffset(x, z),
     }),
-  }), [brushRef, deformationBuffer, deformationField, gl])
+    settle: (seconds) => {
+      for (let step = 0; step < seconds * 72; step += 1) {
+        deformationBuffer.update(gl, 1 / 72, IDLE_BRUSH, windDecay)
+        deformationField.update(1 / 72, IDLE_BRUSH, windDecay)
+      }
+    },
+  }), [brushRef, deformationBuffer, deformationField, gl, windDecay])
 
   useEffect(() => {
     return () => {
