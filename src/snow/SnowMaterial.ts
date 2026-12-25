@@ -5,6 +5,14 @@ import {
 } from '../environment/atmosphereConfig'
 import { createSnowLightingUniforms, snowLightingChunk } from './snowLightingChunk'
 
+/** Metres of displacement for a deformation texel. Mirrors RideableDeformationField. */
+const deformationHeightChunk = `
+float sampleDeformationHeight(vec4 deform) {
+  // Wet displaced mass forms taller Hydro Stream halfpipe walls.
+  return -deform.r * 1.2 + deform.g * (1.8 + deform.a * 1.4);
+}
+`
+
 const snowVertexShader = `
 #include <common>
 #include <fog_pars_vertex>
@@ -18,80 +26,35 @@ uniform float uTerrainWorldSize;
 
 varying vec2 vUv;
 varying vec3 vWorldPosition;
-varying vec3 vWorldNormal;
-varying vec4 vDeformation;
-varying float vSlope;
-varying vec4 vClipPos;
+varying vec2 vBaseSlope;
 
 vec2 terrainTexelUv(vec2 planeUv) {
   return (clamp(planeUv, 0.0, 1.0) * (uTerrainGridSize - 1.0) + 0.5)
     / uTerrainGridSize;
 }
 
-float sampleTerrainHeight(vec2 planeUv) {
-  return texture2D(uTerrainHeightMap, terrainTexelUv(planeUv)).r;
-}
-
-float sampleDeformationHeight(vec4 deform) {
-  // Wet displaced mass forms taller Hydro Stream halfpipe walls.
-  return -deform.r * 1.2 + deform.g * (1.8 + deform.a * 1.4);
-}
+${deformationHeightChunk}
 
 void main() {
   vUv = uv;
-  
-  // Sample deformation state buffer: R = depression, G = raised berm/spire, B = ice, A = wetness
+
+  // R = depression, G = raised snow, B = ice, A = wetness
   vec4 deform = texture2D(uDeformationMap, uv);
-  vDeformation = deform;
-  
-  float naturalHeight = sampleTerrainHeight(uv);
-  // Allow positive berm height to build side berms and vortex mountains.
-  float deformHeight = sampleDeformationHeight(deform) * uDisplacementScale;
-  
+  float naturalHeight = texture2D(uTerrainHeightMap, terrainTexelUv(uv)).r;
+
   // Displace local Z (which maps to World Y when plane is rotated [-PI/2, 0, 0])
   vec3 displacedPosition = position;
-  displacedPosition.z += naturalHeight + deformHeight;
-  
+  displacedPosition.z += naturalHeight + sampleDeformationHeight(deform) * uDisplacementScale;
   vWorldPosition = (modelMatrix * vec4(displacedPosition, 1.0)).xyz;
-  
-  // Plane UV V runs opposite world Z after rotation.
-  float uvStep = 1.0 / (uTerrainGridSize - 1.0);
+
+  // Precomputed central differences of the base terrain, as a true slope.
+  // Deformation slope is added per pixel in the fragment shader.
   float worldStep = uTerrainWorldSize / (uTerrainGridSize - 1.0);
-  vec2 uvNegX = uv - vec2(uvStep, 0.0);
-  vec2 uvPosX = uv + vec2(uvStep, 0.0);
-  vec2 uvNegZ = uv + vec2(0.0, uvStep);
-  vec2 uvPosZ = uv - vec2(0.0, uvStep);
+  vBaseSlope = texture2D(uTerrainGradientMap, terrainTexelUv(uv)).rg / (2.0 * worldStep);
 
-  // Base height differences arrive precomputed; only the deformation half of
-  // the central difference is sampled per frame. Differences add linearly, so
-  // this is identical to sampling all four base neighbours.
-  vec2 baseGradient = texture2D(uTerrainGradientMap, terrainTexelUv(uv)).rg;
-
-  vec4 deformL = texture2D(uDeformationMap, clamp(uvNegX, 0.0, 1.0));
-  vec4 deformR = texture2D(uDeformationMap, clamp(uvPosX, 0.0, 1.0));
-  vec4 deformD = texture2D(uDeformationMap, clamp(uvNegZ, 0.0, 1.0));
-  vec4 deformU = texture2D(uDeformationMap, clamp(uvPosZ, 0.0, 1.0));
-
-  float deformGradX = (sampleDeformationHeight(deformL) - sampleDeformationHeight(deformR))
-    * uDisplacementScale;
-  float deformGradZ = (sampleDeformationHeight(deformD) - sampleDeformationHeight(deformU))
-    * uDisplacementScale;
-
-  vec3 normalCalc = normalize(vec3(
-    baseGradient.x + deformGradX,
-    2.0 * worldStep,
-    baseGradient.y + deformGradZ
-  ));
-  vWorldNormal = normalCalc;
-  
-  // Slope calculation for triplanar rock shading on steep faces
-  vSlope = 1.0 - max(0.0, dot(vWorldNormal, vec3(0.0, 1.0, 0.0)));
-  
   // fog_vertex reads this exact name; without it the program never links.
   vec4 mvPosition = modelViewMatrix * vec4(displacedPosition, 1.0);
-  vec4 clipPos = projectionMatrix * mvPosition;
-  vClipPos = clipPos;
-  gl_Position = clipPos;
+  gl_Position = projectionMatrix * mvPosition;
 
   #include <fog_vertex>
 }
@@ -100,41 +63,61 @@ void main() {
 const snowFragmentShader = `
 #include <common>
 #include <fog_pars_fragment>
-
 ${snowLightingChunk}
+uniform sampler2D uDeformationMap;
+uniform float uDisplacementScale;
+uniform float uTerrainWorldSize;
 uniform vec3 uDeepIceColor;
 uniform vec3 uRockColor;
 uniform float uGlintScale;
 uniform float uGlintIntensity;
 
-// Screen-centre LOD uniforms. These are NOT eye-tracked foveation: uLodCenter
-// is static, and native fixed foveated rendering is configured separately via
-// gl.xr.setFoveation in src/xr/store.ts.
-uniform vec2 uLodCenter;   // NDC screen focus point (0.5, 0.5 = center)
-uniform float uLodRadius;  // Radius of full-quality center region (0.0–1.0)
-
 varying vec2 vUv;
 varying vec3 vWorldPosition;
-varying vec3 vWorldNormal;
-varying vec4 vDeformation;
-varying float vSlope;
-varying vec4 vClipPos;
+varying vec2 vBaseSlope;
 
-// ─── CENTRE-ENHANCED: Multi-octave 3D glint hash (sharper, richer sparkles) ───
-float glintHash3D(vec3 p) {
-  p = fract(p * vec3(443.897, 441.423, 437.195));
-  p += dot(p, p.yzx + 19.19);
-  return fract((p.x + p.y) * p.z);
+${deformationHeightChunk}
+
+const float DEFORMATION_TEXEL = 1.0 / 1024.0;
+// Matches uWindVector in the deformation simulation.
+const vec2 WIND = vec2(0.9578, 0.2873);
+
+// Every pattern below is a function of world position only. Anything tied to
+// the screen would slide over the snow as the head turns, and would differ
+// between the two eyes.
+float hash21(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
 }
 
-float glintHash3D_HQ(vec3 p) {
-  // Two-octave glint: primary sparkle + fine micro-facet sub-sparkle
-  float primary = glintHash3D(p);
-  float fine = glintHash3D(p * 3.17 + vec3(7.31, 2.89, 5.43));
-  return max(primary, fine * 0.7);
+vec3 hash33(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yxx) * p.zyx);
 }
 
-// GGX Specular Distribution (Trowbridge-Reitz)
+float valueNoise(vec2 p) {
+  vec2 cell = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(cell), hash21(cell + vec2(1.0, 0.0)), f.x),
+    mix(hash21(cell + vec2(0.0, 1.0)), hash21(cell + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+
+/** One octave of sparkle: a random crystal facet per cell of a world grid. */
+float sparkleLayer(vec2 p, float level, vec3 H) {
+  vec2 cell = floor(p);
+  vec3 random = hash33(vec3(cell, level));
+  vec3 facet = normalize(vec3(random.x - 0.5, 0.62, random.y - 0.5));
+  vec2 offset = fract(p) - 0.5 - (random.zx - 0.5) * 0.4;
+  float disc = smoothstep(0.32, 0.1, length(offset));
+  return disc * smoothstep(0.9955, 0.9995, dot(facet, H));
+}
+
 float D_GGX(float NdotH, float roughness) {
   float a = roughness * roughness;
   float a2 = a * a;
@@ -142,99 +125,95 @@ float D_GGX(float NdotH, float roughness) {
   return a2 / (3.14159265 * d * d);
 }
 
-// ─── CENTRE-ENHANCED: Fresnel-Schlick for physically correct rim highlights ───
-float F_Schlick(float cosTheta, float F0) {
-  return F0 + (1.0 - F0) * pow(1.0 - cosTheta, 5.0);
-}
-
 void main() {
-  // ─── SCREEN-CENTRE LOD: Compute quality level from screen-space distance to focus ───
-  vec2 screenUV = vClipPos.xy / vClipPos.w * 0.5 + 0.5;
-  float lodDist = length(screenUV - uLodCenter);
-  // 0.0 = dead center (maximum quality), 1.0 = far periphery (cheap path)
-  float periphery = smoothstep(uLodRadius, uLodRadius + 0.25, lodDist);
+  vec3 toViewer = cameraPosition - vWorldPosition;
+  float viewDistance = length(toViewer);
+  vec3 V = toViewer / viewDistance;
+  vec3 L = uSunDirection;
+  vec2 ground = vWorldPosition.xz;
 
-  vec3 N = normalize(vWorldNormal);
-  vec3 L = normalize(uSunDirection);
-  vec3 V = normalize(cameraPosition - vWorldPosition);
+  // ─── SHAPE: deformation slope per pixel, not per 0.47 m mesh cell ───
+  vec4 deform = texture2D(uDeformationMap, vUv);
+  vec2 du = vec2(DEFORMATION_TEXEL, 0.0);
+  float center = sampleDeformationHeight(deform);
+  // Plane UV V runs opposite world Z.
+  float west = sampleDeformationHeight(texture2D(uDeformationMap, vUv - du.xy));
+  float east = sampleDeformationHeight(texture2D(uDeformationMap, vUv + du.xy));
+  float north = sampleDeformationHeight(texture2D(uDeformationMap, vUv + du.yx));
+  float south = sampleDeformationHeight(texture2D(uDeformationMap, vUv - du.yx));
+  float texelSize = uTerrainWorldSize * DEFORMATION_TEXEL;
+  vec2 slope = vBaseSlope
+    + vec2(west - east, north - south) * uDisplacementScale / (2.0 * texelSize);
+  vec3 shapeNormal = normalize(vec3(slope.x, 1.0, slope.y));
+
+  float ice = deform.b;
+  float wetness = deform.a;
+  float loose = (1.0 - ice) * (1.0 - wetness);
+  float disturbed = clamp((abs(center) - 0.02) * 12.0, 0.0, 1.0);
+
+  // ─── WIND RIPPLES: crests across the wind, bent so they never run straight ───
+  float drift = valueNoise(ground * 0.35);
+  float phase = 6.2831853 / 0.35
+    * (dot(ground, WIND) + (drift - 0.5) * 1.6 + valueNoise(ground * 1.3) * 0.22);
+  float ripplePatch = smoothstep(0.3, 0.75, valueNoise(ground * 0.12 + 7.0));
+  float rippleFade = (1.0 - smoothstep(22.0, 45.0, viewDistance))
+    * (1.0 - smoothstep(0.7, 2.0, fwidth(phase)));
+  float ripple = cos(phase) + 0.35 * cos(phase * 2.0 + 0.8);
+  slope += WIND * ripple * 0.085 * ripplePatch * rippleFade * loose * (1.0 - disturbed);
+
+  // ─── GRAIN: clumped powder close to the viewer ───
+  float grainFade = (1.0 - smoothstep(4.0, 12.0, viewDistance)) * loose;
+  if (grainFade > 0.0) {
+    vec2 grain = ground * 26.0;
+    float g = valueNoise(grain) + 0.5 * valueNoise(grain * 2.3);
+    float gx = valueNoise(grain + vec2(0.5, 0.0)) + 0.5 * valueNoise(grain * 2.3 + vec2(1.15, 0.0));
+    float gz = valueNoise(grain + vec2(0.0, 0.5)) + 0.5 * valueNoise(grain * 2.3 + vec2(0.0, 1.15));
+    slope += vec2(g - gx, g - gz) * (0.2 + 0.35 * disturbed) * grainFade;
+  }
+  vec3 surfaceNormal = normalize(vec3(slope.x, 1.0, slope.y));
+
+  // ─── LIGHT ───
+  // Thin, freshly broken edges let the sun through.
+  float convex = clamp((4.0 * center - west - east - north - south) * 5.0, 0.0, 1.0);
+  float rim = pow(1.0 - max(0.0, dot(shapeNormal, V)), 4.0);
+  float thinness = clamp(convex + deform.g * 0.35 + rim * 0.45, 0.0, 1.0);
+  float cavity = 1.0 - clamp(deform.r * 0.45, 0.0, 0.4);
+  float shadow = 1.0;
+
+  vec3 albedo = vec3(0.93, 0.95, 0.98);
+  albedo = mix(albedo, mix(uDeepIceColor, vec3(0.62, 0.86, 0.97), 0.62), ice * 0.8);
+  albedo = mix(albedo, uDeepIceColor * 0.9, wetness * 0.45);
+  // Rock shows only where the mountain itself is steep, never on snow a power raised.
+  float baseSteepness = 1.0 - 1.0 / sqrt(1.0 + dot(vBaseSlope, vBaseSlope));
+  albedo = mix(albedo, uRockColor * (0.8 + 0.4 * drift), smoothstep(0.35, 0.6, baseSteepness));
+
+  vec3 color = shadeSnow(albedo, surfaceNormal, L, V, shadow, cavity, thinness);
+
+  // ─── GLOSS: ice and wet snow mirror the sun and the sky ───
   vec3 H = normalize(L + V);
+  float gloss = max(ice, wetness * 0.8);
+  vec3 glossNormal = normalize(mix(surfaceNormal, shapeNormal, gloss));
+  float fresnel = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(glossNormal, V)), 5.0);
+  color = mix(color, uShadeColor * 0.75, gloss * fresnel * 0.7);
+  float highlight = D_GGX(max(0.0, dot(glossNormal, H)), mix(0.6, 0.16, gloss));
+  color += uSunColor * min(4.0, highlight * mix(0.02, 0.12, gloss)) * shadow * max(0.0, dot(shapeNormal, L));
 
-  float NdotV = max(0.0, dot(N, V));
-  float NdotL = max(0.0, dot(N, L));
-  float NdotH = max(0.0, dot(N, H));
-
-  // ─── MICRO-NORMAL PERTURBATION ───
-  // Centre: Multi-frequency detail normals for crisp snow grain texture
-  // Peripheral: Skip entirely — use smooth interpolated normal
-  if (periphery < 0.5) {
-    float microFreq = mix(35.0, 20.0, periphery * 2.0); // Higher freq at center
-    float microAmp = mix(0.045, 0.03, periphery * 2.0);  // Stronger at center
-    vec3 microNoise = vec3(
-      sin(vWorldPosition.x * microFreq) * microAmp + sin(vWorldPosition.x * microFreq * 2.7) * microAmp * 0.4,
-      0.0,
-      cos(vWorldPosition.z * microFreq) * microAmp + cos(vWorldPosition.z * microFreq * 2.7) * microAmp * 0.4
+  // ─── SPARKLE: facets that mirror the sun to this exact viewpoint ───
+  float sparkleFade = 1.0 - smoothstep(15.0, 30.0, viewDistance);
+  if (sparkleFade > 0.0) {
+    // Cells double in size with distance so sparkles stay about a pixel wide.
+    float detail = max(0.0, log2(viewDistance * 0.55));
+    float level = floor(detail);
+    vec2 fine = ground * uGlintScale * exp2(-level);
+    float sparkle = mix(
+      sparkleLayer(fine, level, H),
+      sparkleLayer(fine * 0.5, level + 1.0, H),
+      fract(detail)
     );
-    N = normalize(N + microNoise);
-    // Recompute dot products with perturbed normal
-    NdotH = max(0.0, dot(N, H));
-    NdotL = max(0.0, dot(N, L));
-    NdotV = max(0.0, dot(N, V));
+    color += uSunColor * sparkle * uGlintIntensity * 2.0 * sparkleFade * shadow * (1.0 - gloss);
   }
 
-  float wrappedDiffuse = max(0.0, (dot(N, L) + 0.35) / 1.35);
-
-  // ─── SURFACE STATE CHANNELS ───
-  float iceFactor = vDeformation.b;
-  float wetnessFactor = vDeformation.a;
-
-  float depthThickness = clamp(vDeformation.r * 1.8 + vDeformation.g * 1.2, 0.0, 1.0);
-
-  // ─── GRAZING-ANGLE GLINTS (Micro crystal sparkles) ───
-  // Centre: Enhanced dual-octave glint hash with narrow specular lobe
-  // Mid-ring: Standard single-octave glints
-  // Peripheral: Skip completely — invisible in peripheral vision
-  float grazingGlint = 0.0;
-  if (periphery < 0.15) {
-    // CENTRE: Premium dual-octave glints + sharper pow exponent
-    vec3 glintPos = vWorldPosition * uGlintScale;
-    float sparkler = step(0.978, glintHash3D_HQ(floor(glintPos)));
-    grazingGlint = sparkler * pow(NdotH, 64.0) * uGlintIntensity * 1.4 * (1.0 - vSlope);
-  } else if (periphery < 0.45) {
-    // MID-RING: Standard single-octave glints
-    vec3 glintPos = vWorldPosition * uGlintScale;
-    float sparkler = step(0.982, glintHash3D(floor(glintPos)));
-    grazingGlint = sparkler * pow(NdotH, 32.0) * uGlintIntensity * (1.0 - vSlope);
-  }
-
-  // ─── PHYSICAL SPECULAR (GGX + Schlick Rim) ───
-  float roughness = mix(0.72, 0.18, iceFactor); // Ice is smooth & glossy
-  float f0 = mix(0.04, 0.4, iceFactor);          // Ice has higher reflectivity
-  float D = D_GGX(NdotH, roughness);
-  float F = F_Schlick(NdotV, f0);
-  float specTerm = D * F * wrappedDiffuse * 0.65;
-
-  // ─── CAVITY OCCLUSION ───
-  // Carved trenches and melt holes receive less ambient light from the sky dome.
-  float cavityAo = 1.0 - clamp(vDeformation.r * 0.85, 0.0, 0.7);
-
-  // ─── BASE COLOR COMPOSITION ───
-  vec3 freshSnowColor = vec3(0.96, 0.98, 1.0);
-  vec3 iceColor = mix(uDeepIceColor, vec3(0.8, 0.95, 1.0), 0.35);
-
-  vec3 baseColor = mix(freshSnowColor, iceColor, iceFactor * 0.7);
-  baseColor = mix(baseColor, uDeepIceColor * 0.7, wetnessFactor * 0.5);
-  
-  // Triplanar rock blending on steep faces (cliff walls)
-  vec3 rockTex = uRockColor * (0.8 + 0.4 * glintHash3D(floor(vWorldPosition * 4.0)));
-  float rockBlend = smoothstep(0.35, 0.75, vSlope);
-  baseColor = mix(baseColor, rockTex, rockBlend);
-
-  // ─── FINAL LIGHTING & AMBIENT SHADING ───
-  vec3 finalColor = shadeSnow(baseColor, N, L, V, 1.0, cavityAo, depthThickness * 0.5);
-  finalColor += vec3(specTerm);
-  finalColor += uSunColor * grazingGlint;
-
-  gl_FragColor = vec4(finalColor, 1.0);
+  gl_FragColor = vec4(color, 1.0);
 
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -265,9 +244,6 @@ export function createSnowMaterial(
         uRockColor: { value: new THREE.Color(ROCK_COLOR) },
         uGlintScale: { value: 85.0 },
         uGlintIntensity: { value: 2.5 },
-        // Screen-centre LOD
-        uLodCenter: { value: new THREE.Vector2(0.5, 0.5) },
-        uLodRadius: { value: 0.28 },
       },
     ]),
     // Opts the terrain into scene fog. Without this the USE_FOG define is

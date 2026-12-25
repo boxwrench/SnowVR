@@ -73,4 +73,21 @@ describe('snow material output pipeline', () => {
     expect(material.uniforms.uTerrainGridSize.value).toBe(3)
     expect(material.uniforms.uTerrainWorldSize.value).toBe(12)
   })
+
+  it('has no detail tied to the screen centre', () => {
+    const material = buildMaterial()
+    expect(material.uniforms.uLodCenter).toBeUndefined()
+    expect(material.uniforms.uLodRadius).toBeUndefined()
+  })
+
+  it('anchors surface detail to the world so both eyes see the same snow', () => {
+    const { fragmentShader } = buildMaterial()
+    expect(fragmentShader).not.toContain('gl_FragCoord')
+    expect(fragmentShader).not.toContain('vClipPos')
+    expect(fragmentShader).toContain('vWorldPosition')
+  })
+
+  it('shades deformation per pixel rather than per mesh cell', () => {
+    expect(buildMaterial().fragmentShader).toContain('uDeformationMap')
+  })
 })

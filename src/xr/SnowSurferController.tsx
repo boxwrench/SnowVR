@@ -374,7 +374,8 @@ export function SnowSurferController({
         )
         brushRef.current.depth = 0.35 * (0.6 + speed * 0.02)
         brushRef.current.berm = 0.6 * (0.6 + Math.abs(bankRoll.current) * 2.0)
-        brushRef.current.ice = 0.2
+        // Packed, not frozen: any ice here accumulates into a glassy blue trail.
+        brushRef.current.ice = 0
         brushRef.current.wetness = 0.0
         brushRef.current.affectsRide = false
         brushRef.current.maxDepression = CARVE_MAX_DEPRESSION
