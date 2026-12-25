@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getTerrainHeight, TERRAIN_HALF_SIZE } from '../snow/terrainMath'
-import { createFarTerrainGeometry, FAR_TERRAIN_HALF_SIZE } from './farTerrain'
+import { createFarTerrainGeometry, FAR_TERRAIN_HALF_SIZE } from './farTerrainGeometry'
 
 function vertices(): { x: number; y: number; z: number; halfSize: number }[] {
   const array = createFarTerrainGeometry().attributes.position.array

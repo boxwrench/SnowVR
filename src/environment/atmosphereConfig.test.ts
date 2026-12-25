@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { TERRAIN_HALF_SIZE } from '../snow/terrainMath'
-import { FAR_TERRAIN_HALF_SIZE } from './farTerrain'
+import { FAR_TERRAIN_HALF_SIZE } from './farTerrainGeometry'
 import {
   FOG_FAR,
   FOG_NEAR,

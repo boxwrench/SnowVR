@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { createSnowLightingUniforms, snowLightingChunk } from '../snow/snowLightingChunk'
-import { createFarTerrainGeometry } from './farTerrain'
+import { createFarTerrainGeometry } from './farTerrainGeometry'
 
 const vertexShader = `
 #include <common>
