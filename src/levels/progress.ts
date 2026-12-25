@@ -96,3 +96,9 @@ export function chooseRider(progress: Progress, id: string): Progress {
 export function riderOf({ rider }: Progress): Character {
   return CHARACTERS.find(({ id }) => id === rider) ?? CHARACTERS[0]
 }
+
+/** Somebody who can be chosen now and could not before; the last of them, if several. */
+export function newRider(before: Progress, after: Progress): Character | null {
+  const fresh = CHARACTERS.filter((one) => one.model && isUnlocked(after, one) && !isUnlocked(before, one))
+  return fresh[fresh.length - 1] ?? null
+}

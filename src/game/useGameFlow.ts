@@ -4,7 +4,7 @@ import { COURSE } from '../course/courseProfile'
 import { COURSES, type CourseId } from '../course/courses'
 import { bakeGently } from '../levels/bakeGently'
 import { type LevelId, levelOf } from '../levels/levels'
-import { chooseRider, earnStar, finishLevel, learnedPowers, loadProgress, nextLevel, type Progress, riderOf, saveProgress } from '../levels/progress'
+import { chooseRider, earnStar, finishLevel, learnedPowers, loadProgress, newRider, nextLevel, type Progress, riderOf, saveProgress } from '../levels/progress'
 import type { Run } from '../levels/run'
 import { createMenu, type MenuAction, type MenuState } from '../menu/menu'
 import { type Power, POWERS } from '../powers/powers'
@@ -47,6 +47,8 @@ export function useGameFlow(onTeach: (power: Power) => void) {
   const [run, setRun] = useState<Run>({ level: 'mountain', count: 0 })
   const [course, setCourse] = useState<CourseId>('mountain')
   const startingRef = useRef(false)
+  /** What had been earned when this run began. */
+  const beforeRunRef = useRef(progress)
   const playing = menu === null
   const learned = useMemo(() => {
     const known = learnedPowers(progress, run.level)
@@ -70,6 +72,7 @@ export function useGameFlow(onTeach: (power: Power) => void) {
         commitCourse(await bakeGently(COURSES[wanted]))
       }
       setCourse(wanted)
+      beforeRunRef.current = progressRef.current
       setRun(({ count }) => ({ level, count: count + 1 }))
       const taught = levelOf(level).teaches
       const first = POWERS.find(({ id }) => id === taught) ?? POWERS[0]
@@ -109,7 +112,7 @@ export function useGameFlow(onTeach: (power: Power) => void) {
       ...createMenu(after),
       page: 'results',
       level: run.level,
-      news: { power: opened?.teaches ?? null, opened: opened?.id ?? null, earned: after.stars[run.level] ?? [] },
+      news: { power: opened?.teaches ?? null, opened: opened?.id ?? null, earned: after.stars[run.level] ?? [], rider: newRider(beforeRunRef.current, after) },
     })
   }, [keep, run.level])
 

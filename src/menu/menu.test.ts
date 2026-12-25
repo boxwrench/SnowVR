@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CHARACTERS } from '../character/characters'
 import { LEVELS } from '../levels/levels'
 import { createProgress, earnStar, finishLevel } from '../levels/progress'
 import { createMenu, levelCards, characterCards, type MenuState, PAGES, suggestedLevel } from './menu'
@@ -21,19 +22,19 @@ describe('the menu', () => {
   })
 
   it('says how far off each character is, and never promises one that is not made', () => {
-    const [penguin, hare, fox] = characterCards(done)
+    const [penguin, fox, hare] = characterCards(done)
     expect(penguin.locked).toBeNull()
-    expect(hare.locked).toBeNull()
-    expect(hare.riding).toBe(false)
+    expect(fox.locked).toBeNull()
+    expect(fox.riding).toBe(false)
     expect(penguin.riding).toBe(true)
-    expect(fox.locked).toBe('4 stars')
+    expect(hare.locked).toBe('4 stars')
   })
 })
 
 describe('the panel in the headset', () => {
   const states: MenuState[] = PAGES.flatMap((page) => [fresh, done].flatMap((progress) => [false, true].map((canResume) => ({
     ...createMenu(), page, progress, canResume, level: 'bowl' as const,
-    news: page === 'results' ? { power: 'freeze' as const, opened: 'woods' as const, earned: ['tape' as const] } : null,
+    news: page === 'results' ? { power: 'freeze' as const, opened: 'woods' as const, earned: ['tape' as const], rider: CHARACTERS[1] } : null,
   }))))
 
   it('keeps every button inside, apart, and big enough to point at', () => {
@@ -63,7 +64,7 @@ describe('the panel in the headset', () => {
     const actions = (progress: typeof fresh) =>
       layoutPanel({ ...createMenu(), page: 'characters', progress }).filter(({ look }) => look === 'card').map(({ action }) => action)
     expect(actions(fresh)).toEqual([{ type: 'ride', character: 'penguin' }, null, null, null, null, null])
-    expect(actions(done)[1]).toEqual({ type: 'ride', character: 'hare' })
+    expect(actions(done)[1]).toEqual({ type: 'ride', character: 'fox' })
   })
 
   it('starts a level from its card, but not a locked one', () => {

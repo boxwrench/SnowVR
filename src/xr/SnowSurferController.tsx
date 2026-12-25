@@ -276,6 +276,7 @@ export function SnowSurferController({
     input.brake = finished || !playing ? 3 : 0
     input.jump = jump
     input.spring = character.spring
+    input.pace = character.pace
     stepLove(love, flock.following, dt)
     input.love = love.level
     ribbon.step(dt)

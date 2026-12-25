@@ -101,7 +101,7 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
               <img src={picture(`${character.id}${locked ? '' : '-lit'}.webp`)} alt="" />
               <b>{character.name}</b>
               <em>{locked ?? (riding ? 'Riding now' : 'Choose')}</em>
-              <span>{character.style}. {character.perk}</span>
+              <span>{character.kind}, {character.style.toLowerCase()}. {character.perk}</span>
             </button>
           ))}
         </div>
@@ -136,11 +136,15 @@ function Results({ menu: { level, news, progress }, onAct }: Pick<MenuScreenProp
         ))}
       </ul>
       {power && <p className="menu-power" style={{ color: power.color }}>New power: {power.name}!<small>{power.hint}</small></p>}
+      {news?.rider && <p className="menu-power">{news.rider.name} wants to ride!<small>{news.rider.kind}, {news.rider.style.toLowerCase()}</small></p>}
       <div className="menu-row">
         {next && (
           <button type="button" className="menu-btn main" onClick={() => onAct({ type: 'play', level: next.id })}>
             Next level<small>{next.name}</small>
           </button>
+        )}
+        {news?.rider && (
+          <button type="button" className="menu-btn" onClick={() => onAct({ type: 'page', page: 'characters' })}>Meet {news.rider.name}</button>
         )}
         <button type="button" className={`menu-btn ${next ? '' : 'main'}`} onClick={() => onAct({ type: 'play', level })}>Ride again</button>
         <button type="button" className="menu-btn" onClick={() => onAct({ type: 'page', page: 'levels' })}>Levels</button>

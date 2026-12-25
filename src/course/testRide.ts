@@ -29,6 +29,8 @@ interface Plan {
   love?: number
   /** How well the character jumps; 1 is as usual. */
   spring?: number
+  /** How fast the character is; 1 is as usual. */
+  pace?: number
   /** Sized casts, made as the rider passes each z. */
   casts?: { at: number; power: PowerId }[]
   /** Jumps, made as the rider passes each z. */
@@ -75,7 +77,7 @@ export function ride(plan: Plan, world: GameWorld = createGameWorld()): Outcome 
     ribbon.step(DT)
     const jump = jumps.length > 0 && position.z >= jumps[0]
     if (jump) jumps.shift()
-    stepRider(rider, { turn, forward: 1, boost: plan.boost ?? false, love: plan.love, spring: plan.spring, jump }, surface, DT)
+    stepRider(rider, { turn, forward: 1, boost: plan.boost ?? false, love: plan.love, spring: plan.spring, pace: plan.pace, jump }, surface, DT)
     if (!rider.grounded) outcome.airborne += DT
     if (rider.event === 'fall') outcome.falls += 1
     outcome.furthest = Math.max(outcome.furthest, position.z)

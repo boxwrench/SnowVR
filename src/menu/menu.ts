@@ -13,6 +13,8 @@ export interface News {
   readonly opened: LevelId | null
   /** Stars held on this level now. */
   readonly earned: readonly StarId[]
+  /** Somebody new to ride as. */
+  readonly rider: Character | null
 }
 
 export interface MenuState {

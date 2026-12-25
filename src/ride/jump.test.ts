@@ -121,24 +121,26 @@ describe('jumping', () => {
   })
 })
 
-/** However high each character jumps. */
-const springs = [...new Set(CHARACTERS.map(({ spring }) => spring ?? 1))]
-
-describe.each(springs)('a jump is not a power (spring %f)', (spring) => {
+/** However high each character jumps, and however fast they ride. */
+describe.each(CHARACTERS)('a jump is not a power for the $kind', ({ spring, pace }) => {
   const [near, far] = COURSE.chasms[0]
 
   const everyStep = (from: number, to: number) => Array.from({ length: (to - from) * 4 }, (_, i) => from + i / 4)
 
-  it.each([6, 14, 22, 28, 34, 42])('cannot clear the big chasm at %i m/s, jumping all the way', (speed) => {
+  it.each([6, 14, 22, 28, 34, 42, 47])('cannot clear the big chasm at %i m/s, jumping all the way', (speed) => {
     for (let from = near - 24; from < near - 1; from += 1) {
-      const outcome = ride({ from, to: far + 6, speed, boost: true, love: 1, spring, jumps: everyStep(from, far) })
+      const outcome = ride({ from, to: far + 6, speed, boost: true, love: 1, spring, pace, jumps: everyStep(from, far) })
       expect(outcome.falls, `from ${from}`).toBe(1)
     }
   })
 
+  it.each([20, 34, 42, 47])('cannot carry them over the big chasm at %i m/s without jumping either', (speed) => {
+    expect(ride({ from: near - 14, to: far + 6, speed, boost: true, love: 1, pace }).falls).toBe(1)
+  })
+
   it.each([-10, -4, 0, 4, 10])('cannot get over the wall, jumping all the way (x = %i)', (x) => {
     for (const love of [0, 1]) {
-      const { furthest } = ride({ from: 110, to: 170, x, speed: 25, boost: true, love, spring, jumps: everyStep(110, 170) })
+      const { furthest } = ride({ from: 110, to: 170, x, speed: 25, boost: true, love, spring, pace, jumps: everyStep(110, 170) })
       expect(furthest, `love ${love}`).toBeLessThan(158)
     }
   })

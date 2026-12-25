@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CHARACTERS } from '../character/characters'
 import { LEVELS } from './levels'
 import {
-  chooseRider, createProgress, earnStar, finishLevel, isOpen, isUnlocked, learnedPowers, loadProgress, nextLevel, riderOf, saveProgress, starCount,
+  chooseRider, createProgress, earnStar, finishLevel, isOpen, isUnlocked, learnedPowers, loadProgress, newRider, nextLevel, riderOf, saveProgress, starCount,
 } from './progress'
 
 const storage = (start?: string) => {
@@ -77,16 +77,24 @@ describe('characters', () => {
   it('can be chosen once unlocked, and are still chosen next time', () => {
     const fresh = createProgress()
     expect(riderOf(fresh).id).toBe('penguin')
-    expect(chooseRider(fresh, 'hare')).toBe(fresh)
+    expect(chooseRider(fresh, 'fox')).toBe(fresh)
     const two = earnStar(earnStar(fresh, 'bowl', 'tape'), 'bowl', 'trick')
     expect(chooseRider(two, 'nobody')).toBe(two)
-    const chosen = chooseRider(two, 'hare')
-    expect(riderOf(chosen).id).toBe('hare')
+    const chosen = chooseRider(two, 'fox')
+    expect(riderOf(chosen).id).toBe('fox')
     const box = storage()
     saveProgress(chosen, box)
-    expect(riderOf(loadProgress(box)).id).toBe('hare')
+    expect(riderOf(loadProgress(box)).id).toBe('fox')
     // Without the stars, a save does not count.
-    expect(riderOf(loadProgress(storage('{"rider":"hare"}'))).id).toBe('penguin')
+    expect(riderOf(loadProgress(storage('{"rider":"fox"}'))).id).toBe('penguin')
+  })
+
+  it('are announced when a run unlocks them', () => {
+    const one = earnStar(createProgress(), 'bowl', 'tape')
+    const two = earnStar(one, 'bowl', 'trick')
+    expect(newRider(createProgress(), one)).toBeNull()
+    expect(newRider(one, two)?.id).toBe('fox')
+    expect(newRider(two, two)).toBeNull()
   })
 
   it('never let a character be chosen who has no model', () => {

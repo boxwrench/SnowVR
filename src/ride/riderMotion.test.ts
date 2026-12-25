@@ -244,6 +244,17 @@ describe('love', () => {
     run(state, { ...RIDE, boost, love }, surface, 6)
     return state.velocity.length()
   }
+  it('some characters are simply faster', () => {
+    const speed = (pace: number) => {
+      const surface = ground(flat)
+      const state = rider(0, 0, surface)
+      run(state, { ...COAST, forward: 1, pace }, surface, 8)
+      return state.velocity.length()
+    }
+    expect(speed(1.1)).toBeGreaterThan(speed(1) * 1.07)
+    expect(speed(1.1)).toBeLessThan(speed(1) * 1.13)
+  })
+
   const leap = (love: number) => {
     const surface = ground(ramp)
     const state = rider(5, 20, surface)

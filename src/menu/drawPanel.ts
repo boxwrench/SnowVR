@@ -147,6 +147,11 @@ function drawResults(pen: Pen, { news, level }: MenuState): void {
     pen.font = `36px ${WORDS}`
     pen.fillText(power.hint, PANEL_WIDTH / 2, 700)
   }
+  if (news?.rider) {
+    pen.fillStyle = SUN
+    pen.font = `44px ${CALLOUT_FONT}`
+    pen.fillText(`${news.rider.name} wants to ride!`, PANEL_WIDTH / 2, power ? 765 : 640)
+  }
 }
 
 export function drawPanel(

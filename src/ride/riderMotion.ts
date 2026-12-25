@@ -32,6 +32,8 @@ export interface RiderInput {
   jump?: boolean
   /** How well this character jumps; 1 is as usual. */
   spring?: number
+  /** How fast this character rides; 1 is as usual. */
+  pace?: number
 }
 
 export interface RiderState {
@@ -210,7 +212,7 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
     * (1 - THREE.MathUtils.smoothstep(iceAmount, 0.15, 0.5))
   const friction = getSurfaceFriction(ice, ground.getWetness(position.x, position.z)) + powder * POWDER_DRAG
   const brake = input.brake ?? 0
-  const eager = 1 + (input.love ?? 0) * LOVE_SPEED
+  const eager = (input.pace ?? 1) * (1 + (input.love ?? 0) * LOVE_SPEED)
   const topSpeed = eager * THREE.MathUtils.lerp(
     getSurfaceMaxSpeed(input.boost, ice),
     input.boost ? POWDER_BOOST_SPEED : POWDER_SPEED,

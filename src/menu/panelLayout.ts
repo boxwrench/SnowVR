@@ -73,7 +73,7 @@ export function layoutPanel(state: MenuState): PanelButton[] {
   if (page === 'characters') {
     return [
       ...grid(characterCards(progress).map(({ character, locked, riding }) => ({
-        label: character.name, detail: `${character.style}. ${character.perk}`, picture: `${character.id}${locked ? '' : '-lit'}.webp`,
+        label: character.name, detail: `${character.kind}, ${character.style.toLowerCase()}. ${character.perk}`, picture: `${character.id}${locked ? '' : '-lit'}.webp`,
         shadow: locked !== null, locked, badge: riding ? 'Riding now' : null,
         action: locked === null ? { type: 'ride' as const, character: character.id } : null,
       }))),
@@ -84,6 +84,7 @@ export function layoutPanel(state: MenuState): PanelButton[] {
   const next = nextLevel(progress, level)
   return bottomRow([
     ...(next ? [{ label: 'Next level', detail: next.name, look: 'main' as const, action: { type: 'play' as const, level: next.id } }] : []),
+    ...(state.news?.rider ? [{ label: `Meet ${state.news.rider.name}`, detail: state.news.rider.kind, look: 'plain' as const, action: { type: 'page' as const, page: 'characters' as const } }] : []),
     { label: 'Ride again', look: next ? 'plain' : 'main', action: { type: 'play', level } },
     to('Levels', 'levels'),
   ])
