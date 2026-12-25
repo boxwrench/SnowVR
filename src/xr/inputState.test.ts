@@ -36,17 +36,27 @@ describe('desktop input state', () => {
 
 describe('Quest input mapping', () => {
   it('maps left trigger or grip to boost and right trigger to casting', () => {
-    const left = { axes: [0, 0, 0.5, -0.75], buttons: [button(true), button(false)] }
+    const left = { axes: [0, 0, 1, -0.75], buttons: [button(true), button(false)] }
     const right = { axes: [], buttons: [button(true)] }
     expect(sampleQuestInput(left, right)).toMatchObject({
-      turn: -0.5,
-      forward: 0.75,
+      turn: -0.75,
+      forward: 1,
       boost: true,
       casting: true,
     })
 
     right.buttons[0] = button(false)
     expect(sampleQuestInput(left, right).casting).toBe(false)
+  })
+
+  it('steers gently near the middle and keeps full pace while leaning into a turn', () => {
+    const stick = (x: number, y: number) => sampleQuestInput({ axes: [0, 0, x, y], buttons: [] }, undefined)
+    expect(stick(0.1, 0.1)).toMatchObject({ turn: 0, forward: 0 })
+    expect(Math.abs(stick(0.3, 0).turn)).toBeLessThan(0.12)
+    expect(stick(-0.3, 0).turn).toBeGreaterThan(0)
+    expect(stick(0.7, -0.7).forward).toBe(1)
+    expect(stick(0, -0.4).forward).toBeCloseTo(0.5, 1)
+    expect(stick(0, 1).forward).toBe(-1)
   })
 
   it('picks a power at once by flicking the right stick', () => {

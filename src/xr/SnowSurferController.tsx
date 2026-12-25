@@ -30,6 +30,7 @@ import {
   type SurferTelemetry,
 } from './inputState'
 import { uprightPitch } from '../character/riderPose'
+import { CastAura } from '../powers/CastAura'
 import { clearSightHeight, createView, getXrChaseYaw, stepBlink, stepView } from './chaseCamera'
 import { createContactShadowMaterial } from './contactShadowMaterial'
 import { resolveTerrainAim } from './terrainAim'
@@ -469,6 +470,7 @@ export function SnowSurferController({
             spellColor={power.color}
             motionRef={characterMotionRef}
           />
+          <CastAura world={world} />
         </group>
       </group>
     </>

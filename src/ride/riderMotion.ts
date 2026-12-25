@@ -49,12 +49,10 @@ export interface RiderState {
 const SUBSTEP = 1 / 120
 const MAX_FRAME = 0.05
 const TURN_RATE = 3
-/** Friction along the board on snow. Left alone it settles at a gentle cruise downhill. */
-const GLIDE = 0.28
-/** Speeds at which pushing stops helping on level snow, without and with boost. */
-const PUSH_PACE = 13
-const BOOST_PACE = 21
-const SURPLUS_LOSS = 2.2
+/** How much of the usual slowing a board feels when the stick asks for less speed than it has. */
+const ROLL_OUT = 0.35
+/** Faster than this, which takes ice, snow slows the board in full. */
+const SNOW_PACE = 21
 /** Share of a skid that a carved turn gives back as speed. */
 const CARVE_RETURN = 0.7
 /** Slower than this on a gentle slope, a board left alone stays put. */
@@ -82,7 +80,10 @@ const CLIMB_BANK = 1.7
 const LAUNCH_LOOKAHEAD = 0.12
 const LAUNCH_CLEARANCE = 0.2
 const MAX_LIFT = 9
-const POWDER_SPEED = 2.5
+/** Deep powder is slower than packed snow, never a trap. */
+const POWDER_SPEED = 8
+const POWDER_BOOST_SPEED = 10.5
+const POWDER_DRAG = 1.2
 const FALL_DEPTH = 6
 const FALL_SECONDS = 0.9
 /** Hitting ground this far above the board is hitting a wall, not landing. */
@@ -187,11 +188,13 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
   const ice = getIceBoostFactor(iceAmount)
   const powder = ground.getPowder(position.x, position.z)
     * (1 - THREE.MathUtils.smoothstep(iceAmount, 0.15, 0.5))
-  const drag = powder * 8 + (input.brake ?? 0)
-  // A board glides along its length and grips across it.
-  const grip = getSurfaceFriction(ice, ground.getWetness(position.x, position.z)) + drag
-  const glide = Math.min(GLIDE, grip) + drag
-  const topSpeed = THREE.MathUtils.lerp(getSurfaceMaxSpeed(input.boost, ice), POWDER_SPEED, powder)
+  const friction = getSurfaceFriction(ice, ground.getWetness(position.x, position.z)) + powder * POWDER_DRAG
+  const brake = input.brake ?? 0
+  const topSpeed = THREE.MathUtils.lerp(
+    getSurfaceMaxSpeed(input.boost, ice),
+    input.boost ? POWDER_BOOST_SPEED : POWDER_SPEED,
+    powder,
+  )
 
   state.heading += input.turn * TURN_RATE * h
   velocity.y = 0
@@ -203,24 +206,21 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
   }
   direction.set(Math.sin(state.heading), 0, Math.cos(state.heading))
   const along = velocity.dot(direction)
-  let push = input.forward * (input.boost ? 40 : 25)
-  // Pushing helps less the faster the board already goes, and never slows it.
-  if (push > 0) {
-    const pace = input.boost ? BOOST_PACE : PUSH_PACE
-    push *= Math.max(ice, THREE.MathUtils.clamp(1 - along / pace, 0, 1))
+  const push = input.forward * (input.boost ? 40 : 25)
+  let pull = push - (friction + brake) * along
+  if (input.forward >= 0 && along > 0) {
+    // The stick sets the pace, but easing off rolls out instead of stopping dead.
+    pull += Math.max(0, friction * Math.min(along, SNOW_PACE) - push) * (1 - ROLL_OUT)
   }
-
-  // Snow soon takes back speed that only ice could give.
-  const surplus = Math.max(0, Math.abs(along) - BOOST_PACE) * (1 - ice) * SURPLUS_LOSS
 
   sideways.copy(velocity).addScaledVector(direction, -along)
   const skid = sideways.length()
-  sideways.multiplyScalar(Math.exp(-grip * h))
+  sideways.multiplyScalar(Math.exp(-(friction + brake) * h))
   // Carving turns part of the sideways slide into speed along the board.
   const speed = Math.abs(along)
   const carved = before > 0.01 ? (skid - sideways.length()) * (speed / before) * CARVE_RETURN : 0
   velocity.copy(direction)
-    .multiplyScalar((along + Math.sign(along) * (carved - surplus * h)) * Math.exp(-glide * h) + push * h)
+    .multiplyScalar(along + Math.sign(along) * carved + pull * h)
     .add(sideways)
   if (ice > 0) {
     // Ice pulls along the way the board already slides, not the way it points.
@@ -230,7 +230,7 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
   applySlopeGravity(velocity, normal, h)
   velocity.y = 0
   // Leaving a fast surface bleeds speed off rather than cutting it.
-  const limit = Math.max(topSpeed, before * Math.exp(-(3 + powder * 5) * h))
+  const limit = Math.max(topSpeed, before * Math.exp(-3 * h))
   if (velocity.length() > limit) velocity.setLength(limit)
 }
 

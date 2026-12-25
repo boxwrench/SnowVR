@@ -162,20 +162,27 @@ describe('walls', () => {
 describe('gliding', () => {
   const hill = ground((_x, z) => -z * 0.12)
 
-  it('carries on down the mountain after the stick is let go', () => {
+  it('rolls out over a few seconds after the stick is let go', () => {
     const state = rider(0, 12, hill)
     run(state, COAST, hill, 1)
-    expect(state.velocity.length()).toBeGreaterThan(9.5)
-    run(state, COAST, hill, 8)
-    expect(state.velocity.length()).toBeGreaterThan(4)
-    expect(state.velocity.length()).toBeLessThan(8)
+    expect(state.velocity.length()).toBeGreaterThan(6)
+    expect(state.velocity.length()).toBeLessThan(9)
+    run(state, COAST, hill, 4)
+    expect(state.velocity.length()).toBeLessThan(3.5)
+  })
+
+  it('goes half as fast for half the stick', () => {
+    const state = rider(0, 0, hill)
+    run(state, { ...RIDE, forward: 0.5 }, hill, 5)
+    expect(state.velocity.length()).toBeGreaterThan(5)
+    expect(state.velocity.length()).toBeLessThan(8.5)
   })
 
   it('rides at the same pace as ever when pushed', () => {
-    for (const [boost, pace] of [[false, 12], [true, 18.7]] as const) {
+    for (const [boost, pace] of [[false, 13], [true, 20]] as const) {
       const state = rider(0, 0, hill)
       run(state, { ...RIDE, boost }, hill, 6)
-      expect(Math.abs(state.velocity.length() - pace)).toBeLessThan(0.8)
+      expect(Math.abs(state.velocity.length() - pace)).toBeLessThan(1)
     }
   })
 
@@ -199,7 +206,7 @@ describe('gliding', () => {
     run(across, COAST, ground(flat), 1.5)
     expect(across.velocity.length()).toBeLessThan(1.5)
     const braking = rider(0, 12, ground(flat))
-    run(braking, { ...COAST, forward: -0.5 }, ground(flat), 1)
+    run(braking, { ...COAST, forward: -0.5 }, ground(flat), 0.6)
     expect(braking.velocity.length()).toBeLessThan(2.5)
   })
 
@@ -211,13 +218,14 @@ describe('gliding', () => {
 })
 
 describe('surfaces', () => {
-  it('bogs down in deep powder', () => {
+  it('is slower in deep powder, but keeps moving', () => {
     const surface = ground(flat, { powder: 1 })
-    const state = rider(0, 14, surface)
-    run(state, { ...RIDE, boost: true }, surface, 1)
-    expect(state.velocity.length()).toBeLessThan(2.8)
-    run(state, RIDE, surface, 3)
-    expect(state.velocity.length()).toBeGreaterThan(1.5)
+    for (const [boost, least] of [[false, 6.5], [true, 9.5]] as const) {
+      const state = rider(0, 0, surface)
+      run(state, { ...RIDE, boost }, surface, 3)
+      expect(state.velocity.length()).toBeGreaterThan(least)
+      expect(state.velocity.length()).toBeLessThan(11)
+    }
   })
 
   it('glides over powder that has been frozen', () => {

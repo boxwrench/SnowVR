@@ -7,7 +7,8 @@
 - The snow renders again. In 0.2.0 its shader never compiled, because the fog
   code read a variable that was never declared.
 - E and Shift cast spells on desktop, and casting stops when the window loses focus.
-- The board glides on when the stick is let go, instead of stopping within a second.
+- The stick sets the pace, and the board rolls out over a few seconds when it is let go.
+- Deep powder and the gully slow the board without bogging it down.
 - The board lies across the snow instead of digging its nose into every rise.
 - The rider no longer pitches forward when riding across or up a slope.
 - Board trails no longer grow into 1.8 m spikes.
@@ -17,7 +18,8 @@
 ### Added
 
 - Nineties callouts for big jumps, wipeouts, new friends and obstacles beaten.
-- In a headset, the view turns gently behind the rider instead of with the board.
+- In a headset, the view follows the rider's turns smoothly, with a limit on how fast it swings.
+- Flames, frost, sparks or a shockwave around the penguin while a power is used.
 - Low sun, blue shade, new sky, distant ground, and sunlit peaks.
 - Terrain shadows and a long rider shadow.
 - Wind ripples, powder grain, and sparkle fixed to the ground.

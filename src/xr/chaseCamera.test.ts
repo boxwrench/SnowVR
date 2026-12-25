@@ -48,13 +48,18 @@ describe('the turning of the view in a headset', () => {
 
   it('is never fast or sudden, however hard the rider spins', () => {
     const { fastest, sharpest } = follow((t) => 3 * t, 4)
-    expect(fastest).toBeLessThanOrEqual((40 * Math.PI) / 180)
-    expect(sharpest).toBeLessThan(3)
+    expect(fastest).toBeLessThanOrEqual((75 * Math.PI) / 180)
+    expect(sharpest).toBeLessThan(5.5)
   })
 
   it('stays almost still while the rider weaves', () => {
-    const { fastest } = follow((t) => 0.17 * Math.sin(t * 4), 6)
-    expect(fastest).toBeLessThan((4 * Math.PI) / 180)
+    const { fastest } = follow((t) => 0.09 * Math.sin(t * 4), 6)
+    expect(fastest).toBeLessThan((5 * Math.PI) / 180)
+  })
+
+  it('keeps up with an ordinary turn, so left stays left', () => {
+    const { view } = follow((t) => Math.min(t, 1.2), 1.4)
+    expect(Math.abs(view.yaw - 1.2)).toBeLessThan(0.4)
   })
 
   it('still comes round behind a real turn', () => {

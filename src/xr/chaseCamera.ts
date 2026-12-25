@@ -18,17 +18,17 @@ export function createView(): View {
 }
 
 /** Radians per second. Faster turning of the whole view is what makes people queasy. */
-const FASTEST_TURN = 0.6
+const FASTEST_TURN = 1.3
 /** Turning speed for each radian the rider has turned out of the quiet zone. */
-const EAGERNESS = 1.6
+const EAGERNESS = 3
 /** The rider can weave this far to either side without turning the view. */
-const QUIET = 0.17
+const QUIET = 0.09
 /** Within the quiet zone the view drifts round too slowly to notice. */
 const DRIFT = 0.05
 /** How quickly a turn starts and stops. */
-const SMOOTHNESS = 4
+const SMOOTHNESS = 6
 /** Radians per second gained or lost per second, even when the rider spins right round. */
-const SHARPEST = 2.4
+const SHARPEST = 5
 
 /** Turns the view toward the rider's heading: slowly, smoothly, and not for every wiggle. */
 export function stepView(view: View, heading: number, dt: number): void {

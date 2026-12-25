@@ -96,14 +96,30 @@ function sampleThumbstick(gamepad: GamepadState | undefined): { x: number; y: nu
   }
 }
 
+const DEAD_ZONE = 0.15
+/** A full sideways push turns the board at this share of its fastest. */
+const FULL_TURN = 0.75
+
+/** Gentle near the middle, for small corrections, and with no jump where the dead zone ends. */
+function shapeTurn(x: number): number {
+  const reach = Math.max(0, Math.min(1, (Math.abs(x) - DEAD_ZONE) / (1 - DEAD_ZONE)))
+  return x === 0 || reach === 0 ? 0 : -Math.sign(x) * Math.pow(reach, 1.4) * FULL_TURN
+}
+
+/** Full pace comes well before the rim, so leaning the stick into a turn does not slow the board. */
+function shapeForward(y: number): number {
+  const reach = Math.max(0, Math.min(1, (Math.abs(y) - DEAD_ZONE) / (0.65 - DEAD_ZONE)))
+  return reach === 0 ? 0 : -Math.sign(y) * reach
+}
+
 export function sampleQuestInput(
   leftGamepad: GamepadState | undefined,
   rightGamepad: GamepadState | undefined,
 ): QuestInputState {
   const thumbstick = sampleThumbstick(leftGamepad)
   return {
-    turn: Math.abs(thumbstick.x) > 0.15 ? -thumbstick.x : 0,
-    forward: Math.abs(thumbstick.y) > 0.15 ? -thumbstick.y : 0,
+    turn: shapeTurn(thumbstick.x),
+    forward: shapeForward(thumbstick.y),
     boost: Boolean(leftGamepad?.buttons[0]?.pressed || leftGamepad?.buttons[1]?.pressed),
     casting: Boolean(rightGamepad?.buttons[0]?.pressed),
   }

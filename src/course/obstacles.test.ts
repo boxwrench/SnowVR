@@ -83,9 +83,11 @@ export function ride(plan: Plan, world: GameWorld = createGameWorld()): Outcome 
 describe('deep powder', () => {
   const [from, to] = COURSE.powder
 
-  it('swallows a rider who has no answer to it', () => {
-    const { arrived, seconds } = ride({ from: from - 5, to, speed: 14, seconds: 25 })
-    expect(arrived ? seconds : Infinity).toBeGreaterThan(18)
+  it('slows a rider with no power, without trapping them', () => {
+    const { arrived, seconds } = ride({ from: from - 5, to, speed: 12, seconds: 25 })
+    expect(arrived).toBe(true)
+    expect(seconds).toBeGreaterThan(6.5)
+    expect(seconds).toBeLessThan(10)
   })
 
   it('is crossed quickly on ice', () => {
@@ -137,11 +139,12 @@ describe('the gully', () => {
   /** Ordinary cruising speed. */
   const entry = 11
 
-  it('bogs down a rider who ploughs through it', () => {
-    const { arrived, seconds } = ride({ from, to, speed: entry, seconds: 30 })
-    expect(arrived ? seconds : Infinity).toBeGreaterThan(20)
-    const { exitSpeed } = ride({ from, to: 240, speed: entry, seconds: 30 })
-    expect(exitSpeed).toBeLessThan(entry * 0.6)
+  it('can be ridden without a power, only slower', () => {
+    const plain = ride({ from, to, speed: entry, seconds: 30 })
+    const carved = ride({ from, to, speed: entry, paint: { power: 'carve', from, to } })
+    expect(plain.arrived).toBe(true)
+    expect(plain.seconds).toBeLessThan(16)
+    expect(plain.seconds).toBeGreaterThan(carved.seconds * 1.1)
   })
 
   it('is fast along a carved channel', () => {
