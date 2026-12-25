@@ -12,6 +12,8 @@ export interface RibbonPiece {
   y: number
   z: number
   heading: number
+  /** Metres climbed per metre along the heading. */
+  slope: number
   /** Seconds left; zero or less means gone. */
   life: number
 }
@@ -22,17 +24,18 @@ export class IceRibbon {
   private next = 0
 
   public constructor(capacity = 64) {
-    this.pieces = Array.from({ length: capacity }, () => ({ x: 0, y: 0, z: 0, heading: 0, life: 0 }))
+    this.pieces = Array.from({ length: capacity }, () => ({ x: 0, y: 0, z: 0, heading: 0, slope: 0, life: 0 }))
   }
 
   /** Adds a piece centred on a point, replacing the oldest if none are free. */
-  public extend(x: number, y: number, z: number, heading: number): void {
+  public extend(x: number, y: number, z: number, heading: number, slope = 0): void {
     const piece = this.pieces[this.next]
     this.next = (this.next + 1) % this.pieces.length
     piece.x = x
     piece.y = y
     piece.z = z
     piece.heading = heading
+    piece.slope = slope
     piece.life = RIBBON_LIFE
   }
 
@@ -40,15 +43,18 @@ export class IceRibbon {
   public heightAt(x: number, z: number, y: number): number | null {
     let top: number | null = null
     for (const piece of this.pieces) {
-      if (piece.life <= 0 || piece.y > y + STEP_UP || (top !== null && piece.y <= top)) continue
+      if (piece.life <= 0) continue
       const dx = x - piece.x
       const dz = z - piece.z
       if (Math.abs(dx) + Math.abs(dz) > RIBBON_PIECE + RIBBON_WIDTH) continue
       const sin = Math.sin(piece.heading)
       const cos = Math.cos(piece.heading)
-      if (Math.abs(dx * sin + dz * cos) > RIBBON_PIECE / 2 + OVERLAP) continue
+      const along = dx * sin + dz * cos
+      if (Math.abs(along) > RIBBON_PIECE / 2 + OVERLAP) continue
       if (Math.abs(dx * cos - dz * sin) > RIBBON_WIDTH / 2) continue
-      top = piece.y
+      const surface = piece.y + along * piece.slope
+      if (surface > y + STEP_UP || (top !== null && surface <= top)) continue
+      top = surface
     }
     return top
   }

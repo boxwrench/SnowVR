@@ -23,6 +23,7 @@ import {
   markContextRestored,
 } from './rendering/contextLoss'
 import { createIdleBrush, SnowTerrain, type BrushState } from './snow/SnowTerrain'
+import { IceRibbonMesh } from './ride/IceRibbonMesh'
 import { DevOverlay } from './ui/DevOverlay'
 import { PowerBar } from './ui/PowerBar'
 import { isCastingCode, updateCastingKeys, type SurferTelemetry } from './xr/inputState'
@@ -260,6 +261,7 @@ export function App() {
 
           <PowerCaster world={world} power={power} hand={hand} />
           <SnowChunks world={world} />
+          <IceRibbonMesh ribbon={world.ribbon} />
 
           <XRStatusPanel
             power={power}
