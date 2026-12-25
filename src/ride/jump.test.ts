@@ -122,7 +122,10 @@ describe('jumping', () => {
 })
 
 /** However high each character jumps, and however fast they ride. */
-describe.each(CHARACTERS)('a jump is not a power for the $kind', ({ spring, pace }) => {
+/** One character for each way of riding: the others would only repeat the same runs. */
+const RIDERS = [...new Map(CHARACTERS.map((one) => [`${one.spring ?? 1} ${one.pace ?? 1}`, one])).values()]
+
+describe.each(RIDERS)('a jump is not a power for the $kind', ({ spring, pace }) => {
   const [near, far] = COURSE.chasms[0]
 
   const everyStep = (from: number, to: number) => Array.from({ length: (to - from) * 4 }, (_, i) => from + i / 4)
