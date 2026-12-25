@@ -12,7 +12,8 @@
   Stars and levels are remembered on the device.
 - Jump, with A on the right controller or J on a keyboard. B still steps through the powers.
   Thanks to Roberto Montalti (rhighs), whose rules keep it from replacing them.
-- Six characters to collect, five of them still in the shadows.
+- Six characters to collect. The Snow Hare is the first: two stars, a board in matching
+  colours, and the highest jump. Four are still in the shadows.
 - Rescued penguins give back: each one makes the board faster and jumps higher, and
   adds to a trail of light behind it.
 
