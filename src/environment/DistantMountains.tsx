@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { createSnowLightingUniforms, snowLightingChunk } from '../snow/snowLightingChunk'
 import { gradientNoise3D } from '../snow/terrainMath'
-import { FAR_PEAK_RADIUS, HORIZON_COLOR, NEAR_PEAK_RADIUS, ROCK_COLOR } from './atmosphereConfig'
+import { FAR_PEAK_RADIUS, NEAR_PEAK_RADIUS, ROCK_COLOR, SKY_UNIFORMS } from './atmosphereConfig'
 
 interface PeakRing {
   readonly radius: number
@@ -133,7 +133,7 @@ export function DistantMountains({ riderPositionRef }: {
       fragmentShader,
       uniforms: {
         ...createSnowLightingUniforms(),
-        uHazeColor: { value: new THREE.Color(HORIZON_COLOR) },
+        uHazeColor: SKY_UNIFORMS.uHorizonColor,
         uRockColor: { value: new THREE.Color(ROCK_COLOR) },
         uHaze: { value: ring.haze },
       },

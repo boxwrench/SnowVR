@@ -22,6 +22,8 @@ import {
   markContextLost,
   markContextRestored,
 } from './rendering/contextLoss'
+import { Animals } from './scenery/Animals'
+import { Scenery } from './scenery/Scenery'
 import { createIdleBrush, SnowTerrain, type BrushState } from './snow/SnowTerrain'
 import { IceRibbonMesh } from './ride/IceRibbonMesh'
 import { DevOverlay } from './ui/DevOverlay'
@@ -223,7 +225,9 @@ export function App() {
             onLost={handleContextLost}
             onRestored={handleContextRestored}
           />
-          <Atmosphere />
+          <Atmosphere riderPositionRef={riderPositionRef} />
+          <Scenery />
+          <Animals world={world} />
           <DistantMountains riderPositionRef={riderPositionRef} />
           <FarTerrain deformationField={world.snow} />
           <FallingSnowParticles count={1200} />

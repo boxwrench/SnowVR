@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { getSunDirection, HORIZON_COLOR, SUN_COLOR, ZENITH_COLOR } from './atmosphereConfig'
+import { getSunDirection, SKY_UNIFORMS, SUN_COLOR } from './atmosphereConfig'
 
 const vertexShader = `
 varying vec3 vDirection;
@@ -45,8 +45,7 @@ export function SkyDome() {
     uniforms: {
       uSunDirection: { value: getSunDirection(new THREE.Vector3()) },
       uSunColor: { value: new THREE.Color(SUN_COLOR) },
-      uHorizonColor: { value: new THREE.Color(HORIZON_COLOR) },
-      uZenithColor: { value: new THREE.Color(ZENITH_COLOR) },
+      ...SKY_UNIFORMS,
     },
     side: THREE.BackSide,
     depthWrite: false,

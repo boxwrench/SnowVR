@@ -61,12 +61,16 @@ export function coursePowder(_x: number, z: number): number {
   return Math.max(within(COURSE.powder, 4, z), SOFT_GULLY * within(GULLY_BENDS, 8, z))
 }
 
+/** Metres from the riding line to the foot of the canyon rock. */
+export function canyonHalfWidth(z: number): number {
+  return 14 - 5 * ease(162, 182, z)
+}
+
 /** How far into the canyon rock this point is: 0 on the floor, 1 on the plateau. */
 export function canyonWall(x: number, z: number): number {
   const present = ease(138, 146, z) * ease(308, 298, z)
   if (present === 0) return 0
-  const halfWidth = 14 - 5 * ease(162, 182, z)
-  const outside = Math.abs(x - gullyCentre(z)) - halfWidth
+  const outside = Math.abs(x - gullyCentre(z)) - canyonHalfWidth(z)
   // Eased, because a sharp crease at the foot draws as saw teeth on the mesh.
   return present * ease(-0.5, 8, outside)
 }

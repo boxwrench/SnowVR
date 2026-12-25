@@ -12,10 +12,14 @@ export class RideSurface implements Ground {
   ) {}
 
   public getHeight(x: number, z: number, y: number): number {
-    const snow = this.snow.getHeight(x, z)
+    const snow = this.getStandingHeight(x, z)
     const ice = this.ribbon.heightAt(x, z, y)
     return ice !== null && ice > snow ? ice : snow
   }
+
+  /** The snow with trees and rocks standing on it. */
+  public readonly getStandingHeight = (x: number, z: number): number =>
+    this.snow.getHeight(x, z) + sampleCourse(2, x, z)
 
   private onRibbon(x: number, z: number, y: number): boolean {
     const ice = this.ribbon.heightAt(x, z, y)
@@ -23,7 +27,21 @@ export class RideSurface implements Ground {
   }
 
   public getNormal(x: number, z: number, target: THREE.Vector3, y: number): THREE.Vector3 {
-    return this.onRibbon(x, z, y) ? target.set(0, 1, 0) : this.snow.getNormal(x, z, target)
+    if (this.onRibbon(x, z, y)) return target.set(0, 1, 0)
+    this.snow.getNormal(x, z, target)
+    const reach = 0.5
+    const east = sampleCourse(2, x + reach, z)
+    const west = sampleCourse(2, x - reach, z)
+    const south = sampleCourse(2, x, z + reach)
+    const north = sampleCourse(2, x, z - reach)
+    if (east + west + south + north === 0) return target
+    // Something solid is here, so slide around it instead of stopping dead.
+    const height = this.getStandingHeight
+    return target.set(
+      height(x - reach, z) - height(x + reach, z),
+      reach * 2,
+      height(x, z - reach) - height(x, z + reach),
+    ).normalize()
   }
 
   public getIce(x: number, z: number, y: number): number {

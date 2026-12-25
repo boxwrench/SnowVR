@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import {
   DEEP_ICE_COLOR,
-  ROCK_COLOR,
 } from '../environment/atmosphereConfig'
 import { iceChunk, worldNoiseChunk } from './iceChunk'
 import { deformationHeightChunk } from './deformationHeightChunk'
-import { createSnowLightingUniforms, snowLightingChunk } from './snowLightingChunk'
+import { rockChunk } from './rockChunk'
+import { createSnowLightingUniforms, shareAir, snowLightingChunk } from './snowLightingChunk'
 
 const snowVertexShader = `
 #include <common>
@@ -75,7 +75,6 @@ uniform vec3 uRiderPosition;
 uniform float uDisplacementScale;
 uniform float uTerrainWorldSize;
 uniform vec3 uDeepIceColor;
-uniform vec3 uRockColor;
 uniform float uGlintScale;
 uniform float uGlintIntensity;
 
@@ -94,6 +93,7 @@ const vec2 WIND = vec2(0.9578, 0.2873);
 // between the two eyes.
 ${worldNoiseChunk}
 ${iceChunk}
+${rockChunk}
 vec3 hash33(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
   p += dot(p, p.yxz + 33.33);
@@ -195,10 +195,12 @@ void main() {
   albedo = mix(albedo, uDeepIceColor * 0.9, wetness * 0.45);
   // Rock shows only where the mountain itself is steep, never on snow a power raised.
   float baseSteepness = 1.0 - 1.0 / sqrt(1.0 + dot(vBaseSlope, vBaseSlope));
-  albedo = mix(albedo, uRockColor * (0.8 + 0.4 * drift), 
-    smoothstep(0.35, 0.6, baseSteepness) * (1.0 - smoothstep(0.05, 0.4, vDriftPowder.x)));
+  float cliff = smoothstep(0.22, 0.42, baseSteepness) * (1.0 - smoothstep(0.05, 0.4, vDriftPowder.x));
+  if (cliff > 0.0) albedo = mix(albedo, cliffAlbedo(vWorldPosition), cliff);
 
   vec3 color = shadeSnow(albedo, surfaceNormal, L, V, shadow, cavity, thinness);
+
+  color += cliffBounce(albedo) * cliff;
 
   // ─── GLOSS: ice and wet snow mirror the sun and the sky ───
   vec3 H = normalize(L + V);
@@ -255,7 +257,6 @@ export function createSnowMaterial(
         uWindowRow: { value: 0 },
         uTerrainWorldSize: { value: terrainWorldSize },
         uDeepIceColor: { value: new THREE.Color(DEEP_ICE_COLOR) },
-        uRockColor: { value: new THREE.Color(ROCK_COLOR) },
         uGlintScale: { value: 85.0 },
         uGlintIntensity: { value: 2.5 },
       },
@@ -271,5 +272,5 @@ export function createSnowMaterial(
   material.uniforms.uCourseMap.value = courseMap
   material.uniforms.uCourseGradient.value = courseGradient
 
-  return material
+  return shareAir(material)
 }

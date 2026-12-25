@@ -346,9 +346,9 @@ for (const [name, [key, worked]] of USE_GPU ? Object.entries(PLAYED) : []) {
 
 /** Fixed viewpoints along the run, to be opened and looked at. */
 // They are for the eye, so the slow software renderer skips them.
-for (const z of !USE_GPU ? [] : [100, 140, 172, 235, 306, 372, 430]) {
+for (const z of !USE_GPU ? [] : [20, 100, 145, 172, 235, 310, 345, 420]) {
   SCENARIOS[`view${z}`] = async (page) => {
-    await page.evaluate((to) => window.__snowvr.teleport(0, to), z)
+    await page.evaluate((to) => window.__snowvr.teleport(window.__snowvr.lineAt(to), to), z)
     await play(page, 0.6)
   }
 }

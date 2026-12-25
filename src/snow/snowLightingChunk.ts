@@ -26,10 +26,19 @@ vec3 shadeSnow(vec3 albedo, vec3 N, vec3 L, vec3 V, float shadow, float cavity, 
 }
 `
 
+/** Skylight colour. One uniform for every material, so the whole view shifts together. */
+export const SHADE_UNIFORM: THREE.IUniform<THREE.Color> = { value: new THREE.Color(SHADE_COLOR) }
+
+/** Merging uniforms copies them; this puts the shared one back. */
+export function shareAir<T extends THREE.ShaderMaterial>(material: T): T {
+  material.uniforms.uShadeColor = SHADE_UNIFORM
+  return material
+}
+
 export function createSnowLightingUniforms(): Record<string, THREE.IUniform> {
   return {
     uSunDirection: { value: getSunDirection(new THREE.Vector3()) },
     uSunColor: { value: new THREE.Color(SUN_COLOR) },
-    uShadeColor: { value: new THREE.Color(SHADE_COLOR) },
+    uShadeColor: SHADE_UNIFORM,
   }
 }

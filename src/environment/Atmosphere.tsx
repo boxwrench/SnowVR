@@ -1,18 +1,37 @@
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { airAt } from '../scenery/zoneAir'
+import { SHADE_UNIFORM } from '../snow/snowLightingChunk'
 import {
   EXPOSURE,
   FOG_FAR,
   FOG_NEAR,
   HORIZON_COLOR,
+  SKY_UNIFORMS,
   SUN_COLOR,
   SUN_POSITION,
   toneMapped,
 } from './atmosphereConfig'
 import { SkyDome } from './SkyDome'
 
-const FOG_COLOR = toneMapped(new THREE.Color(HORIZON_COLOR), EXPOSURE)
+export function Atmosphere({ riderPositionRef }: {
+  readonly riderPositionRef: React.RefObject<THREE.Vector3>
+}) {
+  const fogRef = useRef<THREE.Fog>(null)
+  const firstFog = useMemo(() => toneMapped(new THREE.Color(HORIZON_COLOR), EXPOSURE), [])
+  const air = useMemo(() => ({
+    horizon: SKY_UNIFORMS.uHorizonColor.value,
+    zenith: SKY_UNIFORMS.uZenithColor.value,
+    shade: SHADE_UNIFORM.value,
+  }), [])
 
-export function Atmosphere() {
+  // Each place has its own air. Everything that fades into the distance shares it.
+  useFrame(() => {
+    airAt(riderPositionRef.current?.z ?? 0, air)
+    if (fogRef.current) toneMapped(air.horizon, EXPOSURE, fogRef.current.color)
+  })
+
   return (
     <>
       <SkyDome />
@@ -22,7 +41,7 @@ export function Atmosphere() {
       <directionalLight position={[...SUN_POSITION]} intensity={3.2} color={SUN_COLOR} />
 
       {/* Shared linear fog. Every fogged material meets the sky's horizon. */}
-      <fog attach="fog" args={[FOG_COLOR, FOG_NEAR, FOG_FAR]} />
+      <fog ref={fogRef} attach="fog" args={[firstFog, FOG_NEAR, FOG_FAR]} />
     </>
   )
 }

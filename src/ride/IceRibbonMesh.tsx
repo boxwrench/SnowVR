@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { iceChunk, worldNoiseChunk } from '../snow/iceChunk'
-import { createSnowLightingUniforms, snowLightingChunk } from '../snow/snowLightingChunk'
+import { createSnowLightingUniforms, shareAir, snowLightingChunk } from '../snow/snowLightingChunk'
 import { type IceRibbon, RIBBON_LIFE, RIBBON_PIECE, RIBBON_WARNING, RIBBON_WIDTH } from './IceRibbon'
 
 const THICKNESS = 0.35
@@ -82,12 +82,12 @@ export function IceRibbonMesh({ ribbon }: { readonly ribbon: IceRibbon }) {
     geometry.translate(0, -THICKNESS / 2, 0)
     const life = new THREE.InstancedBufferAttribute(new Float32Array(ribbon.pieces.length), 1)
     geometry.setAttribute('aLife', life)
-    const material = new THREE.ShaderMaterial({
+    const material = shareAir(new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, createSnowLightingUniforms()]),
       fog: true,
-    })
+    }))
     const mesh = new THREE.InstancedMesh(geometry, material, ribbon.pieces.length)
     mesh.frustumCulled = false
     mesh.count = 0

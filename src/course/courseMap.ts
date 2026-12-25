@@ -1,3 +1,4 @@
+import { SCENERY, solidHeight, solidsOf } from '../scenery/sceneryLayout'
 import { COURSE, courseDrift, courseHeight, coursePowder } from './courseProfile'
 
 /** Metres between grid points, the same spacing as the terrain mesh. */
@@ -22,6 +23,24 @@ export function createCourseMap(): Float32Array<ArrayBuffer> {
       map[at + 1] = courseDrift(x, z)
       map[at + 3] = coursePowder(x, z)
       at += 4
+    }
+  }
+  for (const item of SCENERY) {
+    for (const solid of solidsOf(item)) {
+      // Thinner than a cell: nothing to ride into and too slight to shade.
+      if (solid.radius < COURSE_CELL) continue
+      const firstRow = Math.ceil((COURSE.endZ - solid.z - solid.radius) / COURSE_CELL)
+      const lastRow = Math.floor((COURSE.endZ - solid.z + solid.radius) / COURSE_CELL)
+      const firstColumn = Math.ceil((solid.x - solid.radius + COURSE_WIDTH / 2) / COURSE_CELL)
+      const lastColumn = Math.floor((solid.x + solid.radius + COURSE_WIDTH / 2) / COURSE_CELL)
+      for (let row = Math.max(0, firstRow); row <= Math.min(COURSE_ROWS - 1, lastRow); row += 1) {
+        for (let column = Math.max(0, firstColumn); column <= Math.min(COURSE_COLUMNS - 1, lastColumn); column += 1) {
+          const x = column * COURSE_CELL - COURSE_WIDTH / 2
+          const z = COURSE.endZ - row * COURSE_CELL
+          const cell = (row * COURSE_COLUMNS + column) * 4 + 2
+          map[cell] = Math.max(map[cell], solidHeight(solid, Math.hypot(x - solid.x, z - solid.z)))
+        }
+      }
     }
   }
   return map
