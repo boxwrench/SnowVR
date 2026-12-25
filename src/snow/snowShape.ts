@@ -27,7 +27,14 @@ export interface ShapeSample {
   packed: number
 }
 
-export const GROW_SECONDS = 0.5
+export const GROW_SECONDS = 0.28
+
+/** 0 to 1 over the growing time. Fast at first, so a cast is felt at once. */
+export function growth(age: number): number {
+  const left = 1 - Math.max(0, Math.min(1, age / GROW_SECONDS))
+  return 1 - left * left
+}
+
 /** Metres of fall beyond a ramp's lip, and of soft edge around every shape. */
 const LIP_DROP = 1.2
 const MARGIN = 5
@@ -67,6 +74,16 @@ export function createShape(
   return out
 }
 
+/** Grows a ramp to a strength, no longer than `room` metres. False if it is already that big. */
+export function resizeRamp(shape: SnowShape, strength: number, room: number): boolean {
+  const { length, height } = FULL_SIZE.raise
+  const size = Math.min(1, strength, room / length)
+  if (size * length <= shape.length) return false
+  shape.length = size * length
+  shape.height = size * height
+  return true
+}
+
 /** Radius around the near end that encloses everything a shape touches. */
 export function shapeReach(shape: SnowShape): number {
   return Math.hypot(shape.length + MARGIN, shape.width / 2 + MARGIN)
@@ -93,7 +110,7 @@ export function evaluateShape(
   const cos = Math.cos(shape.heading)
   const u = (x - shape.x) * sin + (z - shape.z) * cos
   const v = Math.abs((x - shape.x) * cos - (z - shape.z) * sin)
-  const grown = ease(0, 1, shape.age / GROW_SECONDS)
+  const grown = growth(shape.age)
   const { length, height } = shape
   const half = shape.width / 2
   out.raise = 0

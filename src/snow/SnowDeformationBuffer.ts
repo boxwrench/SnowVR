@@ -18,7 +18,7 @@ import {
   REFILL_FADE_FROM,
   REFILL_FADE_TO,
 } from './slide'
-import { GROW_SECONDS, MAX_SHAPES, SHAPE_KINDS, snowShapeChunk, type SnowShape } from './snowShape'
+import { growth, MAX_SHAPES, SHAPE_KINDS, snowShapeChunk, type SnowShape } from './snowShape'
 import { windowRow } from './snowWindow'
 import { TERRAIN_SEGMENTS, TERRAIN_SIZE } from './terrainMath'
 
@@ -249,11 +249,10 @@ export class SnowDeformationBuffer {
     this.simMaterial.uniforms.uWindowRow.value = windowRow(this.centreZ)
     this.simMaterial.uniforms.uShapeCount.value = shapes.length
     shapes.forEach((shape, i) => {
-      const grown = Math.min(1, shape.age / GROW_SECONDS)
       this.simMaterial.uniforms.uShapePlace.value[i]
         .set(shape.x, shape.z, Math.sin(shape.heading), Math.cos(shape.heading))
       this.simMaterial.uniforms.uShapeSize.value[i]
-        .set(shape.length, shape.width / 2, shape.height, grown * grown * (3 - 2 * grown))
+        .set(shape.length, shape.width / 2, shape.height, growth(shape.age))
       this.simMaterial.uniforms.uShapeKind.value[i] = SHAPE_KINDS.indexOf(shape.kind)
     })
     this.runPass(renderer, this.simMaterial)

@@ -16,7 +16,8 @@
 | **Left Thumbstick** | Ride and steer |
 | **Left Grip / Trigger** | Speed boost (16 → 28 m/s) |
 | **Right Controller** | Aim |
-| **Hold Right Trigger and sweep** | Cast Raise (sweep up) or Push (sweep forward) |
+| **Right Trigger** | Use your power at once. Sweep up as you pull for a bigger ramp |
+| **Right Stick** | Pick a power: up Raise, right Push, down Carve, left Freeze |
 | **Hold Right Trigger** | Paint with Carve or Freeze |
 | **Right A / B** | Next power |
 
@@ -42,7 +43,7 @@
 | 3 | **Carve** | Cuts a banked channel that presses the snow firm | Hold speed in the gully |
 | 4 | **Freeze** | Lays fast ice, up to 34 m/s, that also spans gaps | Cross deep powder, bridge the chasm |
 
-Most obstacles have more than one answer. Three penguins are stranded at each of the four. Get past it and they ride along behind you to the village.
+Most obstacles have more than one answer. Three penguins are stranded at each of the four. Go near them and they ride along beside you to the village.
 
 ---
 

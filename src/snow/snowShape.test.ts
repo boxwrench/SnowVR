@@ -138,6 +138,31 @@ describe('carve and freeze', () => {
 })
 
 describe('every shape', () => {
+  it('is mostly there a tenth of a second after the cast', () => {
+    const ramp = createShape('raise', 0, 30, 0, 1)
+    expect(cast([ramp], 30, 0.1).getHeightOffset(0, 39.5)).toBeGreaterThan(cast([ramp], 30).getHeightOffset(0, 39.5) * 0.5)
+  })
+
+  it('can swell while it grows and after it has finished', () => {
+    for (const wait of [0.05, 1]) {
+      const field = new RideableDeformationField()
+      const queue = new ShapeQueue()
+      const live = queue.add(createShape('raise', 0, 30, 0, 0.6))
+      const run = (seconds: number) => {
+        for (let t = 0; t < seconds; t += 1 / 72) {
+          queue.step(1 / 72)
+          field.update(1 / 72, IDLE, 0.15, queue.active)
+        }
+      }
+      run(wait)
+      live.height = 6
+      queue.refresh(live)
+      run(1)
+      expect(field.getHeightOffset(0, 35.5), `after ${wait} s`).toBeGreaterThan(4.5)
+      expect(queue.busy).toBe(false)
+    }
+  })
+
   it('follows its heading', () => {
     const sideways = createShape('freeze', 0, 30, Math.PI / 2, 1)
     const sample = { raise: 0, dig: 0, clear: 0, fill: 0, ice: 0, packed: 0 }

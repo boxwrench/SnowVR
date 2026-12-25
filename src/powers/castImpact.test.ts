@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { createShape } from '../snow/snowShape'
+import { createShape, GROW_SECONDS } from '../snow/snowShape'
 import { ChunkPool, throwFrom } from './castImpact'
 
 describe('snow thrown by a cast', () => {
@@ -20,20 +20,20 @@ describe('snow thrown by a cast', () => {
       expect(Math.sign(velocity.x)).toBe(Math.sign(origin.x))
       expect(Math.abs(origin.x)).toBeGreaterThan(2)
       expect(velocity.y).toBeGreaterThan(1)
-    }, { ...createShape('raise', 0, 10, 0, 1), age: 0.25 })
+    }, { ...createShape('raise', 0, 10, 0, 1), age: GROW_SECONDS / 2 })
   })
 
   it('is driven ahead of a shockwave as it sweeps forward', () => {
     let early = 0
     let late = 0
     throwMany(() => { early = Math.max(early, origin.z); expect(velocity.z).toBeGreaterThan(4) },
-      { ...createShape('push', 0, 10, 0, 1), age: 0.1 })
-    throwMany(() => { late = Math.max(late, origin.z) }, { ...createShape('push', 0, 10, 0, 1), age: 0.45 })
+      { ...createShape('push', 0, 10, 0, 1), age: GROW_SECONDS * 0.1 })
+    throwMany(() => { late = Math.max(late, origin.z) }, { ...createShape('push', 0, 10, 0, 1), age: GROW_SECONDS * 0.9 })
     expect(late).toBeGreaterThan(early + 10)
   })
 
   it('turns with the shape', () => {
-    throwMany(() => expect(velocity.x).toBeGreaterThan(4), { ...createShape('push', 0, 0, Math.PI / 2, 1), age: 0.2 })
+    throwMany(() => expect(velocity.x).toBeGreaterThan(4), { ...createShape('push', 0, 0, Math.PI / 2, 1), age: GROW_SECONDS / 2 })
   })
 })
 

@@ -12,7 +12,6 @@ export interface QuestInputState {
   readonly forward: number
   readonly boost: boolean
   readonly casting: boolean
-  readonly cycleSpell: boolean
 }
 
 export interface MovementKeyState {
@@ -107,8 +106,41 @@ export function sampleQuestInput(
     forward: Math.abs(thumbstick.y) > 0.15 ? -thumbstick.y : 0,
     boost: Boolean(leftGamepad?.buttons[0]?.pressed || leftGamepad?.buttons[1]?.pressed),
     casting: Boolean(rightGamepad?.buttons[0]?.pressed),
-    cycleSpell: Boolean(rightGamepad?.buttons[4]?.pressed || rightGamepad?.buttons[5]?.pressed),
   }
+}
+
+export interface PowerChoice {
+  nextHeld: boolean
+  previousHeld: boolean
+}
+
+export function createPowerChoice(): PowerChoice {
+  return { nextHeld: false, previousHeld: false }
+}
+
+const FLICK = 0.6
+
+/**
+ * Which power the right hand asks for, as an index. The stick goes straight to
+ * one (up, right, down, left); A and B step through them.
+ */
+export function choosePower(
+  state: PowerChoice,
+  rightGamepad: GamepadState | undefined,
+  current: number,
+  count: number,
+): number {
+  const next = Boolean(rightGamepad?.buttons[4]?.pressed)
+  const previous = Boolean(rightGamepad?.buttons[5]?.pressed)
+  const step = Number(next && !state.nextHeld) - Number(previous && !state.previousHeld)
+  state.nextHeld = next
+  state.previousHeld = previous
+  const { x, y } = sampleThumbstick(rightGamepad)
+  if (Math.hypot(x, y) > FLICK) {
+    if (Math.abs(y) >= Math.abs(x)) return y < 0 ? 0 : 2
+    return x > 0 ? 1 : 3
+  }
+  return (current + step + count) % count
 }
 
 export function shouldEmitTelemetry(

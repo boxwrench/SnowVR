@@ -14,8 +14,18 @@ export class ShapeQueue {
     return this.active.length > 0 || this.waiting.length > 0
   }
 
-  public add(shape: SnowShape): void {
-    this.waiting.push({ ...shape, age: 0 })
+  /** Returns the queued copy, which may be enlarged while it is live. */
+  public add(shape: SnowShape): SnowShape {
+    const live = { ...shape, age: 0 }
+    this.waiting.push(live)
+    return live
+  }
+
+  /** Has an enlarged shape applied again, even one that had finished growing. */
+  public refresh(live: SnowShape): void {
+    // Just short of full size, so the next step applies it before letting it go.
+    live.age = Math.min(live.age, GROW_SECONDS * 0.999)
+    if (!this.active.includes(live) && !this.waiting.includes(live)) this.waiting.push(live)
   }
 
   /** Call once per frame, before applying `active` to the snow. */

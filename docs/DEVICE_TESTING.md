@@ -53,10 +53,13 @@ Verify these interactions with both controllers awake:
 
 - Left thumbstick steers and drives forward/backward.
 - Left trigger, left grip, or Space boosts.
-- Holding the right trigger and sweeping up casts Raise; sweeping forward casts
-  Push. A bigger sweep makes a bigger shape. Riding alone never casts.
+- Pulling the right trigger casts Raise or Push at once. Sweeping up while it is
+  held makes the ramp bigger. Riding alone never casts.
 - Holding the right trigger paints with Carve and Freeze.
-- A or B advances to the next power.
+- Flicking the right stick picks a power: up Raise, right Push, down Carve, left
+  Freeze. A steps to the next one and B to the one before.
+- The view turns gently behind the rider, stays still while weaving, and fades
+  briefly when a fallen rider is put back.
 - The outline on the snow shows where the cast will land.
 - Casting produces throttled right-controller haptics.
 - Disconnecting or ending the XR session clears casting state.
@@ -91,7 +94,7 @@ Ride from the start to the village without help from anyone who knows the game:
 
 - each obstacle is understood without an explanation, and can be passed;
 - jumps, landings and falls are comfortable;
-- stranded penguins join after each obstacle and follow over jumps;
+- stranded penguins join when the rider goes near and follow over jumps;
 - music, effects and the village cheer are heard, and none is too loud;
 - reaching the end fades out and restarts without a camera snap.
 

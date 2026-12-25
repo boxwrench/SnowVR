@@ -29,6 +29,16 @@ describe('rider surface orientation', () => {
     expect(up.z).toBeCloseTo(normal.z)
   })
 
+  it.each([0.7, Math.PI / 2, 3])('lies on the same slope whichever way it points (heading %f)', (heading) => {
+    const normal = new THREE.Vector3(0.3, 1, -0.2).normalize()
+    const quat = orientToSurface(heading, normal, new THREE.Quaternion())
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(quat)
+    expect(up.distanceTo(normal)).toBeLessThan(1e-6)
+    // And still points roughly where the rider is heading.
+    const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(quat)
+    expect(nose.x * Math.sin(heading) + nose.z * Math.cos(heading)).toBeGreaterThan(0.9)
+  })
+
   it('does not mutate the supplied surface normal', () => {
     const normal = new THREE.Vector3(0.3, 1, -0.2).normalize()
     const before = normal.clone()

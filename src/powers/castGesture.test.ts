@@ -1,75 +1,72 @@
 import { describe, expect, it } from 'vitest'
 import { Group } from 'three'
-import { cancelGesture, createGesture, isTracked, stepGesture, type GestureSample } from './castGesture'
+import { cancelGesture, createGesture, isTracked, PLAIN_PULL, stepGesture } from './castGesture'
 
 const DT = 1 / 72
 
 /** Moves the hand `distance` metres along an axis over `seconds`, then lets go. */
-function sweep(kind: 'raise' | 'push', distance: number, seconds: number, after?: Partial<GestureSample>) {
+function sweep(kind: 'raise' | 'push', distance: number, seconds: number) {
   const state = createGesture()
-  const fired: number[] = []
-  const send = (sample: GestureSample) => {
-    const result = stepGesture(state, sample, kind)
-    if (result > 0) fired.push(result)
-  }
+  const answers: number[] = []
   const frames = Math.round(seconds / DT)
   for (let i = 0; i <= frames; i += 1) {
     const moved = (distance * i) / Math.max(1, frames)
-    send({ held: true, tracked: true, x: 0, y: kind === 'raise' ? moved : 0, z: kind === 'push' ? -moved : 0 })
+    answers.push(stepGesture(state, {
+      held: true, tracked: true, x: 0, y: kind === 'raise' ? moved : 0, z: kind === 'push' ? -moved : 0,
+    }, kind))
   }
-  send({ held: false, tracked: true, x: 0, y: 0, z: 0, ...after })
-  send({ held: false, tracked: true, x: 0, y: 0, z: 0 })
-  return fired
+  answers.push(stepGesture(state, { held: false, tracked: true, x: 0, y: 0, z: 0 }, kind))
+  return answers
 }
 
 describe('cast gestures', () => {
-  it('turns a big fast sweep into a big cast, exactly once', () => {
-    const fired = sweep('raise', 0.52, 0.3)
-    expect(fired).toHaveLength(1)
-    expect(fired[0]).toBeGreaterThan(0.9)
-    expect(sweep('push', 0.52, 0.3)[0]).toBeGreaterThan(0.9)
+  const still = { held: true, tracked: true, x: 0, y: 0, z: 0 }
+
+  it.each(['raise', 'push'] as const)('%s answers on the very frame the trigger is pulled', (kind) => {
+    expect(stepGesture(createGesture(), still, kind)).toBe(PLAIN_PULL)
   })
 
-  it('turns a small movement into a small cast', () => {
-    const fired = sweep('raise', 0.15, 0.3)
-    expect(fired).toHaveLength(1)
-    expect(fired[0]).toBeLessThan(0.5)
+  it('keeps growing with the hand, up to full strength', () => {
+    const answers = sweep('raise', 0.4, 0.3)
+    const grown = answers.filter((strength) => strength > 0)
+    expect(grown.length).toBeGreaterThan(8)
+    grown.slice(1).forEach((strength, i) => expect(strength).toBeGreaterThan(grown[i]))
+    expect(grown[grown.length - 1]).toBe(1)
   })
 
-  it('gives a plain trigger pull a medium cast', () => {
-    expect(sweep('raise', 0, 0.2)).toEqual([0.6])
+  it('says nothing more when the hand is still, sinks or lets go', () => {
+    expect(sweep('raise', 0, 0.2).filter((s) => s > 0)).toEqual([PLAIN_PULL])
+    expect(sweep('raise', -0.3, 0.2).filter((s) => s > 0)).toEqual([PLAIN_PULL])
   })
 
-  it('cancels when tracking drops part way', () => {
+  it('casts once per pull', () => {
     const state = createGesture()
-    stepGesture(state, { held: true, tracked: true, x: 0, y: 0, z: 0 }, 'raise')
-    stepGesture(state, { held: true, tracked: false, x: 0, y: 0, z: 0 }, 'raise')
-    expect(stepGesture(state, { held: true, tracked: true, x: 0, y: 0.6, z: 0 }, 'raise')).toBe(0)
-    expect(stepGesture(state, { held: false, tracked: true, x: 0, y: 0.6, z: 0 }, 'raise')).toBe(0)
+    const pull = () => [stepGesture(state, still, 'push'), stepGesture(state, { ...still, held: false }, 'push')]
+    expect([...pull(), ...pull()]).toEqual([PLAIN_PULL, 0, PLAIN_PULL, 0])
   })
 
-  it('cancels when the trigger and tracking go at the same moment', () => {
+  it('never casts for a hand that is out of sight', () => {
     const state = createGesture()
-    stepGesture(state, { held: true, tracked: true, x: 0, y: 0, z: 0 }, 'raise')
-    expect(stepGesture(state, { held: false, tracked: false, x: 0, y: 0, z: 0 }, 'raise')).toBe(0)
+    expect(stepGesture(state, { ...still, tracked: false }, 'raise')).toBe(0)
+    // Coming back into view with the trigger still down is not a new pull.
+    expect(stepGesture(state, still, 'raise')).toBe(0)
   })
 
-  it('cancels when the hand jumps further than a hand can move', () => {
-    const state = createGesture()
-    stepGesture(state, { held: true, tracked: true, x: 0, y: 0, z: 0 }, 'raise')
-    expect(stepGesture(state, { held: true, tracked: true, x: 0, y: 0.7, z: 0 }, 'raise')).toBe(0)
-    expect(stepGesture(state, { held: false, tracked: true, x: 0, y: 0.7, z: 0 }, 'raise')).toBe(0)
+  it('stops growing when tracking drops or jumps', () => {
+    for (const lost of [{ ...still, tracked: false }, { ...still, y: 0.7 }]) {
+      const state = createGesture()
+      stepGesture(state, still, 'raise')
+      expect(stepGesture(state, lost, 'raise')).toBe(0)
+      expect(stepGesture(state, { ...still, y: 0.7 }, 'raise')).toBe(0)
+    }
   })
 
   it('does not cast because the power changed while the trigger was held', () => {
     const state = createGesture()
-    const hand = { held: true, tracked: true, x: 0, y: 0, z: 0 }
     cancelGesture(state, true)
-    expect(stepGesture(state, hand, 'raise')).toBe(0)
-    expect(stepGesture(state, { ...hand, held: false }, 'raise')).toBe(0)
-    // The next pull is a fresh one.
-    stepGesture(state, hand, 'raise')
-    expect(stepGesture(state, { ...hand, held: false }, 'raise')).toBe(0.6)
+    expect(stepGesture(state, still, 'raise')).toBe(0)
+    expect(stepGesture(state, { ...still, held: false }, 'raise')).toBe(0)
+    expect(stepGesture(state, still, 'raise')).toBe(PLAIN_PULL)
   })
 
   it('knows a connected controller without a pose is lost', () => {

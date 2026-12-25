@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  choosePower,
   createMovementKeyState,
+  createPowerChoice,
   resetMovementKeys,
   sampleQuestInput,
   shouldEmitTelemetry,
@@ -47,9 +49,27 @@ describe('Quest input mapping', () => {
     expect(sampleQuestInput(left, right).casting).toBe(false)
   })
 
-  it('cycles spells from either face button', () => {
-    const right = { axes: [], buttons: [button(), button(), button(), button(), button(true), button()] }
-    expect(sampleQuestInput(undefined, right).cycleSpell).toBe(true)
+  it('picks a power at once by flicking the right stick', () => {
+    const flick = (x: number, y: number) => choosePower(createPowerChoice(), { axes: [0, 0, x, y], buttons: [] }, 1, 4)
+    expect(flick(0, -0.9)).toBe(0)
+    expect(flick(0.9, 0.2)).toBe(1)
+    expect(flick(0.1, 0.8)).toBe(2)
+    expect(flick(-0.8, 0)).toBe(3)
+    // Resting, or barely touched, leaves the power alone.
+    expect(flick(0.3, -0.3)).toBe(1)
+  })
+
+  it('steps forward with A and back with B, once per press', () => {
+    const choice = createPowerChoice()
+    const press = (a: boolean, b: boolean, now: number) =>
+      choosePower(choice, { axes: [], buttons: [button(), button(), button(), button(), button(a), button(b)] }, now, 4)
+    expect(press(true, false, 0)).toBe(1)
+    expect(press(true, false, 1)).toBe(1)
+    expect(press(false, false, 1)).toBe(1)
+    // Straight away again: no waiting between presses.
+    expect(press(true, false, 1)).toBe(2)
+    expect(press(false, true, 0)).toBe(3)
+    expect(choosePower(choice, undefined, 2, 4)).toBe(2)
   })
 })
 

@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useXR } from '@react-three/xr'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import type { Power } from '../powers/powers'
+import { POWERS, type Power } from '../powers/powers'
 
 interface XRStatusPanelProps {
   readonly power: Power
@@ -38,13 +38,25 @@ function drawStatusPanel(
   context.font = '600 27px system-ui, sans-serif'
   context.fillText(`SPEED  ${speed.toFixed(1)} m/s`, 34, 158)
 
-  context.fillStyle = isCasting ? power.color : 'rgba(100, 116, 139, 0.5)'
-  context.fillRect(490, 42, 240, 116)
-  context.fillStyle = isCasting ? '#071424' : '#d7e4ec'
-  context.font = '800 42px system-ui, sans-serif'
+  // Laid out like the right stick that picks them: up, right, down, left.
   context.textAlign = 'center'
-  context.fillText(isCasting ? 'CAST' : 'READY', 610, 112)
+  context.textBaseline = 'middle'
+  context.font = '800 28px system-ui, sans-serif'
+  const places = [[585, 40], [675, 96], [585, 152], [495, 96]] as const
+  POWERS.forEach((option, i) => {
+    const [x, y] = places[i]
+    const chosen = option.id === power.id
+    context.fillStyle = chosen ? option.color : 'rgba(100, 116, 139, 0.4)'
+    context.fillRect(x - 64, y - 24, 128, 48)
+    context.fillStyle = chosen ? '#071424' : '#d7e4ec'
+    context.fillText(option.name, x, y)
+  })
+  if (isCasting) {
+    context.fillStyle = power.color
+    context.fillRect(577, 88, 16, 16)
+  }
   context.textAlign = 'start'
+  context.textBaseline = 'alphabetic'
 }
 
 export function XRStatusPanel({
@@ -82,14 +94,14 @@ export function XRStatusPanel({
     // billboard sat directly in the forward sightline, and depthTest is off so
     // it drew over the snowfield rather than being occluded by it.
     spriteRef.current.position.copy(riderPositionRef.current)
-    spriteRef.current.position.x += 2.6
+    spriteRef.current.position.x += 3
     spriteRef.current.position.y += 0.9
   })
 
   if (session === undefined) return null
 
   return (
-    <sprite ref={spriteRef} scale={[2.0, 0.5, 1]} renderOrder={9000}>
+    <sprite ref={spriteRef} scale={[2.8, 0.7, 1]} renderOrder={9000}>
       <spriteMaterial
         map={texture}
         transparent

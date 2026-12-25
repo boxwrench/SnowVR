@@ -2,7 +2,7 @@ import type { GestureSample } from './castGesture'
 
 /** Pixels of upward drag that make a full-strength cast. */
 const FULL_DRAG = 180
-const FULL_SWEEP = 0.5
+const FULL_SWEEP = 0.35
 /** Metres per frame; under the jump that means lost tracking. */
 const FASTEST = 0.3
 

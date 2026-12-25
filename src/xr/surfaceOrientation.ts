@@ -20,5 +20,6 @@ export function orientToSurface(
 ): THREE.Quaternion {
   surfaceQuat.setFromUnitVectors(UP_AXIS, surfaceNormal)
   yawQuat.setFromAxisAngle(UP_AXIS, heading)
-  return target.copy(yawQuat.multiply(surfaceQuat))
+  // Turned first, then laid on the slope: the slope does not turn with the rider.
+  return target.copy(surfaceQuat.multiply(yawQuat))
 }

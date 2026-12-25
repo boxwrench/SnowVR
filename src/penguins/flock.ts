@@ -9,7 +9,7 @@ export interface Bird {
   readonly position: THREE.Vector3
   heading: number
   mood: Mood
-  /** z the rider must pass before this one joins; Infinity for villagers. */
+  /** z past which this one joins even if the rider never came near; Infinity for villagers. */
   readonly joinsAt: number
   readonly homeX: number
   readonly homeZ: number
@@ -18,6 +18,8 @@ export interface Bird {
   readonly stuck: number
   /** Place in the line, or -1. */
   slot: number
+  /** 0 in the narrow line behind the rider, 1 fanned out alongside. */
+  spread: number
   /** 0 to 1 through the hop into line. */
   joined: number
   readonly from: THREE.Vector3
@@ -43,8 +45,19 @@ type HeightAt = (x: number, z: number) => number
 
 const FIRST_ROW = 2.3
 const ROW_GAP = 1.7
-/** They slide two abreast, so more of them stay in view. */
+/** Where there is no room they slide two abreast, right behind the rider. */
 const HALF_WIDTH = 0.9
+/**
+ * On open snow they fan out to both sides, where a player in a headset sees
+ * them all. Metres to the side and behind, for each pair in turn.
+ */
+const FAN: readonly (readonly [number, number])[] = [
+  [1.8, 0.5], [3.2, 0.5], [1.8, 2.1], [3.2, 2.1], [4.6, 0.5], [4.6, 2.1],
+]
+/** Snow this much higher or lower than the rider's own track is not room to ride. */
+const LEVEL = 1.2
+/** A stranded penguin this close to the rider comes along. */
+const COME_ALONG = 10
 const JOIN_SECONDS = 1.1
 /** Beyond this a rescued bird starts from the end of the line, out of sight. */
 const NEARBY = 24
@@ -78,6 +91,7 @@ function createBird(x: number, z: number, heading: number, stuck: number, joinsA
     homeHeading: heading,
     stuck,
     slot: -1,
+    spread: 1,
     joined: 0,
     from: new THREE.Vector3(),
     cheer: 0,
@@ -109,6 +123,7 @@ export function resetFlock(flock: Flock, heightAt: HeightAt): void {
     bird.heading = bird.homeHeading
     bird.mood = 'waiting'
     bird.slot = -1
+    bird.spread = 1
     bird.joined = 0
     bird.cheer = 0
     bird.lie = 0
@@ -157,16 +172,27 @@ function wait(bird: Bird, rider: RiderState, dt: number, heightAt: HeightAt): vo
 function follow(bird: Bird, trail: FollowTrail, scrambling: boolean, dt: number, heightAt: HeightAt): void {
   const row = Math.floor(bird.slot / 2)
   const side = bird.slot % 2 === 0 ? -1 : 1
-  trail.sample(FIRST_ROW + row * ROW_GAP, point)
+  const [fanSide, fanBack] = FAN[row]
+  trail.sample(fanBack, point)
+  if (point.grounded) {
+    const beside = heightAt(
+      point.x + Math.cos(point.heading) * side * fanSide,
+      point.z - Math.sin(point.heading) * side * fanSide,
+    )
+    const room = Math.abs(beside - point.y) < LEVEL ? 1 : 0
+    bird.spread += (room - bird.spread) * (1 - Math.exp(-8 * dt))
+  }
+  const across = side * THREE.MathUtils.lerp(HALF_WIDTH, fanSide, bird.spread)
+  trail.sample(THREE.MathUtils.lerp(FIRST_ROW + row * ROW_GAP, fanBack, bird.spread), point)
   target.set(
-    point.x + Math.cos(point.heading) * side * HALF_WIDTH,
+    point.x + Math.cos(point.heading) * across,
     point.y,
-    point.z - Math.sin(point.heading) * side * HALF_WIDTH,
+    point.z - Math.sin(point.heading) * across,
   )
   // Beside the rider's own track the snow may lie a little higher or lower.
   if (point.grounded) {
     const ground = heightAt(target.x, target.z)
-    if (Math.abs(ground - target.y) < 1.2) target.y = ground
+    if (Math.abs(ground - target.y) < LEVEL) target.y = ground
   }
 
   if (bird.mood === 'joining') {
@@ -204,7 +230,9 @@ export function stepFlock(
       applauded = true
     }
 
-    if (bird.mood === 'waiting' && rider.position.z > bird.joinsAt && rider.fallen === 0) {
+    const near = bird.joinsAt !== Infinity
+      && Math.hypot(rider.position.x - bird.homeX, rider.position.z - bird.homeZ) < COME_ALONG
+    if (bird.mood === 'waiting' && (near || rider.position.z > bird.joinsAt) && rider.fallen === 0) {
       bird.mood = 'joining'
       bird.slot = flock.following
       flock.following += 1

@@ -16,13 +16,13 @@ function frames(hand: DesktopHand, state: ReturnType<typeof createGesture>, kind
 }
 
 describe('desktop hand', () => {
-  it.each(['raise', 'push'] as const)('casts %s at full strength after a 180 pixel drag', (kind) => {
+  it.each(['raise', 'push'] as const)('reaches full strength with %s after a 180 pixel drag', (kind) => {
     const hand = new DesktopHand()
     const state = createGesture()
     hand.press(400)
     frames(hand, state, kind, 1)
     hand.drag(220)
-    expect(frames(hand, state, kind, 5)).toEqual([1])
+    expect(frames(hand, state, kind, 5).pop()).toBe(1)
   })
 
   it('does not mistake a fast flick for lost tracking', () => {
@@ -31,7 +31,7 @@ describe('desktop hand', () => {
     hand.press(600)
     frames(hand, state, 'raise', 1)
     hand.drag(100)
-    expect(frames(hand, state, 'raise', 6)).toEqual([1])
+    expect(frames(hand, state, 'raise', 6).pop()).toBe(1)
   })
 
   it('measures from the press even if the drag is over before the next frame', () => {
@@ -39,7 +39,7 @@ describe('desktop hand', () => {
     const state = createGesture()
     hand.press(400)
     hand.drag(215)
-    expect(frames(hand, state, 'raise', 5)).toEqual([1])
+    expect(frames(hand, state, 'raise', 5).pop()).toBe(1)
   })
 
   it('notices a key tapped between two frames', () => {
@@ -50,7 +50,7 @@ describe('desktop hand', () => {
     expect(frames(hand, state, 'raise', 3)).toEqual([0.6])
   })
 
-  it('casts nothing when focus is lost', () => {
+  it('casts nothing more when focus is lost', () => {
     const hand = new DesktopHand()
     const state = createGesture()
     hand.press(400)

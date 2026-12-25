@@ -4,13 +4,15 @@ import { type IceRibbon, RIBBON_PIECE } from '../ride/IceRibbon'
 import type { RiderState } from '../ride/riderMotion'
 import type { RideSurface } from '../ride/RideSurface'
 import type { ShapeQueue } from '../snow/ShapeQueue'
-import { createShape, type PowerId, type SnowShape } from '../snow/snowShape'
+import { createShape, type PowerId, resizeRamp, type SnowShape } from '../snow/snowShape'
 
 /** How far ahead a cast looks for the obstacle it is probably meant for. */
 const SEEK = 45
 const FARTHEST = 22
 const PAINT_REACH = 20
 const PAINT_STEP = 3.5
+/** Metres of snow in front of the rider that a growing ramp leaves alone. */
+const CLEAR_AHEAD = 1
 const RIBBON_STEP = RIBBON_PIECE - 0.4
 /** Metres of fall within 4 m that mark a chasm, not a ledge or a ramp's back. */
 const CHASM_DROP = 8
@@ -25,6 +27,7 @@ export class Caster {
   public casts = 0
   public lastPower: PowerId = 'raise'
 
+  private live: SnowShape | null = null
   private painting = false
   private lastX = 0
   private lastZ = 0
@@ -82,7 +85,8 @@ export class Caster {
     const shape = createShape(power, x, z, rider.heading, strength, out)
     const nearest = 4 + 0.5 * Math.hypot(rider.velocity.x, rider.velocity.z)
     const aimed = (aim.x - x) * sin + (aim.z - z) * cos
-    let distance = Math.max(nearest, Math.min(FARTHEST, aimed))
+    // A shockwave starts at the rider, so it always hits what is right in front.
+    let distance = power === 'push' ? nearest : Math.max(nearest, Math.min(FARTHEST, aimed))
 
     const wall = this.seek(rider, 'drift')
     if (power === 'push' && wall !== null) {
@@ -99,11 +103,26 @@ export class Caster {
   }
 
   public fire(power: PowerId, strength: number, rider: RiderState, aim: THREE.Vector3): SnowShape {
-    const shape = this.plan(power, strength, rider, aim)
-    this.shapes.add(shape)
+    const shape = this.shapes.add(this.plan(power, strength, rider, aim))
+    this.live = shape
     this.casts += 1
     this.lastPower = power
     return shape
+  }
+
+  /** Enlarges the ramp just cast, toward the rider but never under them. */
+  public swell(strength: number, rider: RiderState): void {
+    const shape = this.live
+    if (shape === null || shape.kind !== 'raise') return
+    const sin = Math.sin(shape.heading)
+    const cos = Math.cos(shape.heading)
+    const lipX = shape.x + sin * shape.length
+    const lipZ = shape.z + cos * shape.length
+    const room = (lipX - rider.position.x) * sin + (lipZ - rider.position.z) * cos - CLEAR_AHEAD
+    if (!resizeRamp(shape, strength, room)) return
+    shape.x = lipX - sin * shape.length
+    shape.z = lipZ - cos * shape.length
+    this.shapes.refresh(shape)
   }
 
   /** Extends the current stroke toward the aim. Returns how many pieces it laid. */

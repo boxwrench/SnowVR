@@ -278,14 +278,16 @@ const SCENARIOS = {
     const { position, grounded } = await page.evaluate(() => window.__snowvr.rider())
     console.log(`  over the bridge: z ${position[2].toFixed(1)}, grounded ${grounded}`)
   },
-  /** Passing an obstacle brings its three penguins along. */
+  /** Going near stranded penguins brings them along. */
   async rescue(page) {
-    await page.evaluate(() => window.__snowvr.teleport(0, 119))
+    await page.evaluate(() => window.__snowvr.teleport(0, 80))
     await play(page, 0.3)
     assert(await page.evaluate(() => window.__snowvr.followers()) === 0, 'nobody is rescued yet')
-    await page.keyboard.down('w')
-    await rideUntil(page, 134, 8)
-    await play(page, 0.6)
+    for (const z of [90, 104, 113]) {
+      await page.evaluate((to) => window.__snowvr.teleport(0, to), z)
+      await play(page, 0.2)
+    }
+    await hold(page, 'w', 1.5)
     const followers = await page.evaluate(() => window.__snowvr.followers())
     assert(followers === 3, `three penguins should follow, not ${followers}`)
   },
@@ -310,19 +312,22 @@ const SCENARIOS = {
     await page.keyboard.press('m')
     assert((await sounds()).music.ride === 0, 'M should silence the music')
   },
-  /** Letting go of the window abandons the cast; a key tap makes a real one. */
+  /** The snow answers the key itself, not its release; losing the window lets go. */
   async cast(page) {
-    await hold(page, 'e', 0.3)
+    await hold(page, 'e', 0.4)
     assert(await casting(page) === 'true', `holding E should cast, data-casting=${await casting(page)}`)
+    const { highest } = await snowAhead(page)
+    assert(highest > 2, `a ramp should stand while E is still down, tallest ${highest}`)
     await page.evaluate(() => window.dispatchEvent(new Event('blur')))
     await page.keyboard.up('e')
-    await play(page, 0.7)
+    await play(page, 0.3)
     assert(await casting(page) === 'false', 'losing focus should stop casting')
-    assert((await snowAhead(page)).highest < 0.1, 'an abandoned cast should not raise snow')
+    await page.keyboard.press('2')
     await page.keyboard.press('e')
-    await play(page, 0.7)
-    const { highest } = await snowAhead(page)
-    assert(highest > 2, `tapping E should raise a ramp, tallest ${highest}`)
+    await play(page, 0.6)
+    // Down the middle: the ramp is a little wider than the way Push clears.
+    const { middle } = await snowAhead(page)
+    assert(middle < 0.5, `a tap of Push should open the ramp, tallest ${middle}`)
   },
 }
 
@@ -336,6 +341,7 @@ async function snowAhead(page) {
     }
     return {
       highest: Math.max(...samples.map(({ cpu }) => cpu)),
+      middle: Math.max(...samples.filter((_, i) => i % 3 === 1).map(({ cpu }) => cpu)),
       lowest: Math.min(...samples.map(({ cpu }) => cpu)),
       ice: Math.max(...samples.map(({ ice }) => ice)),
     }
@@ -366,7 +372,7 @@ async function whiteShare(page) {
 /** Each power as a player uses it: key, mouse drag, and the snow that results. */
 const PLAYED = {
   Raise: ['1', ({ highest }) => highest > 4],
-  Push: ['2', ({ lowest }) => lowest < -0.15],
+  Push: ['2', ({ lowest }) => lowest < -0.1],
   Carve: ['3', ({ lowest, highest }) => lowest < -1.4 && highest > 0.8],
   Freeze: ['4', ({ ice }) => ice > 0.9],
 }

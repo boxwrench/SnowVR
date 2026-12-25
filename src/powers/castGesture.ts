@@ -10,7 +10,9 @@ export interface GestureSample {
 }
 
 export interface GestureState {
-  phase: 'idle' | 'moving' | 'spent'
+  phase: 'idle' | 'casting' | 'spent'
+  /** Strongest answer given so far in this pull. */
+  strength: number
   startY: number
   startZ: number
   lastX: number
@@ -18,15 +20,15 @@ export interface GestureState {
   lastZ: number
 }
 
-const FULL_SWEEP = 0.5
-const STILL = 0.05
-const PLAIN_PULL = 0.6
-const WEAKEST = 0.35
+/** Metres of sweep that take a cast to full strength. */
+const FULL_SWEEP = 0.35
+/** Strength of a trigger pull before the hand has moved. */
+export const PLAIN_PULL = 0.6
 /** Metres in one frame beyond which tracking must have jumped. */
 const JUMP = 0.4
 
 export function createGesture(): GestureState {
-  return { phase: 'idle', startY: 0, startZ: 0, lastX: 0, lastY: 0, lastZ: 0 }
+  return { phase: 'idle', strength: 0, startY: 0, startZ: 0, lastX: 0, lastY: 0, lastZ: 0 }
 }
 
 /**
@@ -41,37 +43,29 @@ export function isTracked(controller: Object3D | undefined): boolean {
   return true
 }
 
-/** Abandons any cast. A trigger still held must be released before another. */
+/** Lets go of any cast. A trigger still held must be released before another. */
 export function cancelGesture(state: GestureState, held = false): void {
-  if (held || state.phase === 'moving') state.phase = 'spent'
+  if (held || state.phase === 'casting') state.phase = 'spent'
 }
 
-/** Distance swept so far, as a fraction of a full-strength cast. */
-export function gestureProgress(state: GestureState, kind: 'raise' | 'push'): number {
-  if (state.phase !== 'moving') return 0
-  const moved = kind === 'raise' ? state.lastY - state.startY : state.startZ - state.lastZ
-  return Math.max(0, Math.min(1, moved / FULL_SWEEP))
-}
-
-/** Returns the strength of a cast on the frame it fires, and 0 on every other. */
+/**
+ * Answers the hand at once. Returns a cast's strength on the frame the trigger
+ * is pulled, again whenever the sweep makes it stronger, and 0 otherwise.
+ */
 export function stepGesture(state: GestureState, sample: GestureSample, kind: 'raise' | 'push'): number {
-  if (!sample.tracked) {
-    // Checked before release: losing the hand must never look like letting go.
-    state.phase = sample.held ? 'spent' : 'idle'
+  if (!sample.held) {
+    state.phase = 'idle'
     return 0
   }
-  if (state.phase === 'idle') {
-    if (!sample.held) return 0
-    state.phase = 'moving'
+  if (!sample.tracked) state.phase = 'spent'
+  if (state.phase === 'spent') return 0
+
+  const starting = state.phase === 'idle'
+  if (starting) {
+    state.phase = 'casting'
+    state.strength = 0
     state.startY = sample.y
     state.startZ = sample.z
-  } else if (state.phase === 'spent') {
-    if (!sample.held) state.phase = 'idle'
-    return 0
-  } else if (!sample.held) {
-    const progress = gestureProgress(state, kind)
-    state.phase = 'idle'
-    return progress * FULL_SWEEP < STILL ? PLAIN_PULL : Math.max(WEAKEST, progress)
   } else if (
     Math.hypot(sample.x - state.lastX, sample.y - state.lastY, sample.z - state.lastZ) > JUMP
   ) {
@@ -81,10 +75,11 @@ export function stepGesture(state: GestureState, sample: GestureSample, kind: 'r
   state.lastX = sample.x
   state.lastY = sample.y
   state.lastZ = sample.z
-  // A full sweep fires at once, so the snow answers the hand and not the finger.
-  if (gestureProgress(state, kind) >= 1) {
-    state.phase = 'spent'
-    return 1
-  }
-  return 0
+
+  const moved = kind === 'raise' ? sample.y - state.startY : state.startZ - sample.z
+  const swept = Math.max(0, Math.min(1, moved / FULL_SWEEP))
+  const strength = PLAIN_PULL + (1 - PLAIN_PULL) * swept
+  if (strength <= state.strength) return 0
+  state.strength = strength
+  return strength
 }

@@ -7,18 +7,20 @@
 - The snow renders again. In 0.2.0 its shader never compiled, because the fog
   code read a variable that was never declared.
 - E and Shift cast spells on desktop, and casting stops when the window loses focus.
+- The rider no longer pitches forward when riding across or up a slope.
 - Board trails no longer grow into 1.8 m spikes.
 - The snow you see and the snow you ride no longer drift apart over time, when
   idle, or after the headset sleeps.
 
 ### Added
 
+- In a headset, the view turns gently behind the rider instead of with the board.
 - Low sun, blue shade, new sky, distant ground, and sunlit peaks.
 - Terrain shadows and a long rider shadow.
 - Wind ripples, powder grain, and sparkle fixed to the ground.
 - Loose snow that slides to a natural angle, and powder spray from the board.
 - A 460 m run: deep powder, a snow wall, a winding gully, a chasm and a village.
-- Four powers that reshape the snow, Raise, Push, Carve and Freeze, cast with a sweep of the hand.
+- Four powers that reshape the snow, Raise, Push, Carve and Freeze, which answer the trigger at once.
 - Jumping, landing and falling. Freeze builds ice bridges over gaps.
 - Pines, canyon rock, ice arches and igloos, with different air in each place.
 - Reindeer, hares, goats, seals and an eagle, and twelve stranded penguins to rescue.

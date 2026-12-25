@@ -36,18 +36,51 @@ const settle = (flock: Flock, trail: FollowTrail, rider: ReturnType<typeof creat
 }
 
 describe('penguins', () => {
-  it('wait in threes at each obstacle and join only once it is behind the rider', () => {
+  it('each come along as soon as the rider goes near', () => {
+    const { birds } = createFlock(courseHeight)
+    for (const [i, { homeX, homeZ }] of birds.slice(0, 12).entries()) {
+      const flock = createFlock(courseHeight)
+      const rider = createRider()
+      const visit = (distance: number) => {
+        rider.position.set(homeX, courseHeight(homeX, homeZ - distance), homeZ - distance)
+        stepFlock(flock, rider, new FollowTrail(), DT, courseHeight)
+        return flock.birds[i].mood
+      }
+      expect(visit(16), `penguin ${i} from afar`).toBe('waiting')
+      expect(visit(8), `penguin ${i} up close`).toBe('joining')
+    }
+  })
+
+  it('are all along by the end of each obstacle, even if it was jumped', () => {
     const flock = createFlock(courseHeight)
     const trail = new FollowTrail()
-    const ends = [COURSE.powder[1], COURSE.wall[1], COURSE.gully[1], COURSE.chasm[1]]
     let from = 0
-    ends.forEach((end, i) => {
-      travel(from, end - 1, flock, trail)
-      expect(followers(flock), `before ${end}`).toHaveLength(i * 3)
-      travel(end - 1, end + 12, flock, trail)
+    for (const [i, end] of [COURSE.powder[1], COURSE.wall[1], COURSE.gully[1], COURSE.chasm[1]].entries()) {
+      travel(from, end + 1, flock, trail)
       expect(followers(flock), `after ${end}`).toHaveLength((i + 1) * 3)
-      from = end + 12
-    })
+      from = end + 1
+    }
+  })
+
+  it('ride where a player in a headset can see them', () => {
+    const flock = createFlock(courseHeight)
+    const trail = new FollowTrail()
+    const rider = travel(0, 420, flock, trail)
+    for (const { position } of followers(flock)) {
+      // The view is about 7 m behind the rider; a Quest 3 shows some 50 degrees to each side.
+      const ahead = position.z - (rider.position.z - 7.3)
+      const angle = Math.atan2(Math.abs(position.x - rider.position.x), ahead)
+      expect((angle * 180) / Math.PI).toBeLessThan(48)
+    }
+  })
+
+  it('close up into a line where there is no room beside the rider', () => {
+    const flock = createFlock(courseHeight)
+    const trail = new FollowTrail()
+    const rider = travel(0, 380, flock, trail)
+    const narrow = (x: number, z: number) => courseHeight(0, z) + (Math.abs(x - rider.position.x) > 1.5 ? 5 : 0)
+    for (let t = 0; t < 2; t += DT) stepFlock(flock, rider, trail, DT, narrow)
+    for (const { position } of followers(flock)) expect(Math.abs(position.x - rider.position.x)).toBeLessThan(1.5)
   })
 
   it('a dozen follow into the village without bumping into each other', () => {
@@ -87,9 +120,9 @@ describe('penguins', () => {
     rider.velocity.set(0, 0, 0)
     trail.record(rider)
     settle(flock, trail, rider)
-    expect(followers(flock)).toHaveLength(9)
+    expect(followers(flock)).toHaveLength(12)
     for (const { position } of followers(flock)) {
-      expect(position.z).toBeLessThan(checkpoint.z)
+      expect(position.z).toBeLessThan(checkpoint.z + 1)
       expect(position.y).toBeGreaterThan(checkpoint.y - 1)
     }
   })

@@ -16,12 +16,12 @@ function setup(z: number, speed = 0) {
   const added: SnowShape[] = []
   const queue = new ShapeQueue()
   const add = queue.add.bind(queue)
-  queue.add = (shape) => { added.push({ ...shape }); add(shape) }
+  queue.add = (shape) => { added.push({ ...shape }); return add(shape) }
   const rider: RiderState = createRider()
   rider.position.set(0, surface.getHeight(0, z, Infinity), z)
   rider.velocity.set(0, 0, speed)
   const caster = new Caster(queue, ribbon, surface)
-  return { snow, ribbon, surface, added, rider, caster }
+  return { snow, ribbon, surface, added, rider, caster, shapes: queue }
 }
 
 const aimAt = (rider: RiderState, metres: number) =>
@@ -38,6 +38,12 @@ describe('placing ramps and shockwaves', () => {
       const distance = Math.hypot(shape.x - rider.position.x, shape.z - rider.position.z)
       expect(distance).toBeGreaterThanOrEqual(4 + 0.5 * 12 - 0.01)
     }
+  })
+
+  it('starts Push right ahead of the board, however far away the aim is', () => {
+    const { rider, caster, added } = setup(20, 0)
+    caster.fire('push', 1, rider, aimAt(rider, 20))
+    expect(added[0].z - rider.position.z).toBeLessThan(4.5)
   })
 
   it.each([120, 130, 138, 144])('sends Push through the wall when cast from z = %i', (z) => {
@@ -61,6 +67,34 @@ describe('placing ramps and shockwaves', () => {
     const lip = added[0].z + added[0].length
     expect(lip).toBeGreaterThan(COURSE.chasm[0] - 3)
     expect(lip).toBeLessThanOrEqual(COURSE.chasm[0])
+  })
+})
+
+describe('a ramp that follows the hand', () => {
+  it('swells to full size with its lip where it was', () => {
+    const { rider, caster, shapes } = setup(20, 8)
+    const live = caster.fire('raise', 0.6, rider, aimAt(rider, 12))
+    const lip = live.z + live.length
+    caster.swell(0.8, rider)
+    expect(live.height).toBeCloseTo(4.8)
+    caster.swell(1, rider)
+    expect(live.height).toBeCloseTo(6)
+    expect(live.z + live.length).toBeCloseTo(lip)
+    expect(shapes.busy).toBe(true)
+    expect(caster.casts).toBe(1)
+  })
+
+  it('never heaves up snow under the rider, or shrinks', () => {
+    const { rider, caster } = setup(20, 8)
+    const live = caster.fire('raise', 0.6, rider, aimAt(rider, 5))
+    rider.position.z = live.z - 2
+    caster.swell(1, rider)
+    expect(live.z).toBeGreaterThan(rider.position.z + 0.9)
+    const { height } = live
+    rider.position.z = live.z + 3
+    caster.swell(1, rider)
+    caster.swell(0.6, rider)
+    expect(live.height).toBe(height)
   })
 })
 

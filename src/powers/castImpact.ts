@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { TERRAIN_GRAVITY } from '../xr/surfacePhysics'
-import { GROW_SECONDS, type PowerId, type SnowShape } from '../snow/snowShape'
+import { growth, type PowerId, type SnowShape } from '../snow/snowShape'
 
 /** Puffs of powder, and solid chunks, thrown per second while a shape grows. */
-export const PUFF_RATE: Record<PowerId, number> = { raise: 700, push: 800, carve: 420, freeze: 60 }
-export const CHUNK_RATE: Record<PowerId, number> = { raise: 36, push: 56, carve: 14, freeze: 0 }
+export const PUFF_RATE: Record<PowerId, number> = { raise: 1250, push: 1430, carve: 750, freeze: 107 }
+export const CHUNK_RATE: Record<PowerId, number> = { raise: 64, push: 100, carve: 25, freeze: 0 }
 
 /** Picks where on a growing shape snow is thrown from, and which way. Leaves `origin.y` alone. */
 export function throwFrom(
@@ -21,8 +21,7 @@ export function throwFrom(
   let outward = side * 2.5
   let up = 4
   if (shape.kind === 'push') {
-    const t = Math.min(1, shape.age / GROW_SECONDS)
-    u = shape.length * t * t * (3 - 2 * t)
+    u = shape.length * growth(shape.age)
     v = (random() - 0.5) * shape.width
     forward = 9
     outward = (v / shape.width) * 7

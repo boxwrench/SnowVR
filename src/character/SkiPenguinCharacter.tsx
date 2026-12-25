@@ -9,6 +9,8 @@ export interface CharacterMotion {
   speed: number
   /** 1 when braced for a landing. */
   crouch: number
+  /** Radians the body pitches against the board, to stay upright on a slope. */
+  pitch: number
 }
 
 interface SkiPenguinCharacterProps {
@@ -144,6 +146,7 @@ export function SkiPenguinCharacter({
   scale = 1.0,
 }: SkiPenguinCharacterProps) {
   const riderRef = useRef<THREE.Group>(null)
+  const stanceRef = useRef<THREE.Group>(null)
   const boardTexture = useMemo(() => create80sBoardTexture(), [])
 
   useEffect(() => () => boardTexture.dispose(), [boardTexture])
@@ -160,13 +163,15 @@ export function SkiPenguinCharacter({
     // already rolls the whole character by bankRoll, so this is a deliberate
     // fraction of it — an upper-body follow-through, not a second full lean.
     rider.rotation.z = bankRoll * 0.35
+    // Pivots at the feet, so they stay in the straps.
+    if (stanceRef.current) stanceRef.current.rotation.x = motionRef.current?.pitch ?? 0
 
     // Crouch into speed, with a gentle idle bob.
     const crouch = Math.min(speed / 34, 1) * 0.06
     // Bracing squashes the body toward the board, with the feet staying put.
     const brace = (motionRef.current?.crouch ?? 0) * 0.2
     rider.scale.y = 1 - brace
-    rider.position.y = PENGUIN_Y - (brace * PENGUIN_MODEL_HEIGHT * PENGUIN_SCALE) / 2 - crouch + Math.sin(t * 2.2) * 0.012
+    rider.position.y = PENGUIN_Y - PENGUIN_FEET_Y - (brace * PENGUIN_MODEL_HEIGHT * PENGUIN_SCALE) / 2 - crouch + Math.sin(t * 2.2) * 0.012
   })
 
   return (
@@ -217,11 +222,13 @@ export function SkiPenguinCharacter({
         about the board's long axis. Inner group carries the static facing yaw
         and scale, keeping the two rotations from coupling through one Euler.
       */}
-      <group ref={riderRef} position={[0, PENGUIN_Y, 0]}>
-        <group rotation={[0, PENGUIN_YAW, 0]} scale={PENGUIN_SCALE}>
-          <Suspense fallback={null}>
-            <PenguinModel />
-          </Suspense>
+      <group ref={stanceRef} position={[0, PENGUIN_FEET_Y, 0]}>
+        <group ref={riderRef} position={[0, PENGUIN_Y - PENGUIN_FEET_Y, 0]}>
+          <group rotation={[0, PENGUIN_YAW, 0]} scale={PENGUIN_SCALE}>
+            <Suspense fallback={null}>
+              <PenguinModel />
+            </Suspense>
+          </group>
         </group>
       </group>
     </group>

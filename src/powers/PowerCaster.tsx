@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { GameWorld } from '../game/gameWorld'
 import { createShape, type SnowShape } from '../snow/snowShape'
-import { cancelGesture, createGesture, gestureProgress, isTracked, stepGesture, type GestureSample } from './castGesture'
+import { cancelGesture, createGesture, isTracked, PLAIN_PULL, stepGesture, type GestureSample } from './castGesture'
 import type { DesktopHand } from './desktopHand'
 import type { Power } from './powers'
 
@@ -17,7 +17,7 @@ const HAPTIC_INTERVAL = 60
 
 interface PowerCasterProps {
   readonly world: GameWorld
-  readonly power: Power
+  readonly powerRef: React.RefObject<Power>
   readonly hand: DesktopHand
 }
 
@@ -61,19 +61,18 @@ void main() {
 }
 
 /** Reads the player's hand, casts, and shows where the cast will go. */
-export function PowerCaster({ world, power, hand }: PowerCasterProps) {
+export function PowerCaster({ world, powerRef, hand }: PowerCasterProps) {
   const session = useXR((state) => state.session)
   const xrOrigin = useXR((state) => state.origin)
   const controller = useXRInputSourceState('controller', 'right')
   const gesture = useRef(createGesture())
-  const lastPower = useRef(power.id)
+  const lastPower = useRef(powerRef.current.id)
+  const wasHeld = useRef(false)
   const lastHaptic = useRef(0)
   const outline = useMemo(createOutline, [])
   const scratch = useMemo(() => ({
     sample: { held: false, tracked: true, x: 0, y: 0, z: 0 } as GestureSample,
     point: new THREE.Vector3(),
-    aimOffset: new THREE.Vector3(),
-    aim: new THREE.Vector3(),
     plan: createShape('raise', 0, 0, 0, 1) as SnowShape,
   }), [])
 
@@ -83,8 +82,9 @@ export function PowerCaster({ world, power, hand }: PowerCasterProps) {
   }, [outline])
 
   useFrame(() => {
+    const power = powerRef.current
     const { rider, caster, surface } = world
-    const { sample, aim, aimOffset, plan, point } = scratch
+    const { sample, plan, point } = scratch
     const painting = power.mode === 'paint'
     const kind = power.id === 'push' ? 'push' : 'raise'
     const gamepad = controller?.inputSource?.gamepad as Gamepad | undefined
@@ -113,15 +113,17 @@ export function PowerCaster({ world, power, hand }: PowerCasterProps) {
     // A different power, or a fall, must not finish what was started.
     if (lastPower.current !== power.id || rider.fallen > 0) {
       lastPower.current = power.id
-      cancelGesture(gesture.current, sample.held)
+      // A pull that begins in this very frame is meant for the new power.
+      cancelGesture(gesture.current, sample.held && (wasHeld.current || rider.fallen > 0))
       caster.release()
       if (rider.fallen > 0) {
+        wasHeld.current = sample.held
         outline.visible = false
         return
       }
     }
 
-    const wasMoving = gesture.current.phase === 'moving'
+    wasHeld.current = sample.held
     if (painting) {
       cancelGesture(gesture.current, sample.held)
       if (sample.held && sample.tracked) {
@@ -131,20 +133,19 @@ export function PowerCaster({ world, power, hand }: PowerCasterProps) {
       }
       if (!sample.held) stepGesture(gesture.current, sample, kind)
     } else {
-      // The sweep moves the hand, so the aim is taken from where it began.
-      if (!wasMoving) aimOffset.copy(world.aim).sub(rider.position)
-      aim.copy(rider.position).add(aimOffset)
+      const starting = gesture.current.phase === 'idle'
       const strength = stepGesture(gesture.current, sample, kind)
-      if (strength > 0) {
-        caster.fire(power.id, strength, rider, aim)
+      if (strength > 0 && starting) {
+        caster.fire(power.id, strength, rider, world.aim)
         pulse(1, 90)
-      } else if (gesture.current.phase === 'moving') {
-        pulse(0.1 + 0.6 * gestureProgress(gesture.current, kind), 30)
+      } else if (strength > 0) {
+        // The snow keeps rising with the hand.
+        caster.swell(strength, rider)
+        pulse(0.2 + 0.6 * strength, 30)
       }
     }
 
     // ─── Outline ───
-    const progress = gestureProgress(gesture.current, kind)
     if (painting) {
       const dx = world.aim.x - rider.position.x
       const dz = world.aim.z - rider.position.z
@@ -154,7 +155,7 @@ export function PowerCaster({ world, power, hand }: PowerCasterProps) {
       plan.x = rider.position.x + dx * near - Math.sin(plan.heading) * PAINT_MARK
       plan.z = rider.position.z + dz * near - Math.cos(plan.heading) * PAINT_MARK
     } else {
-      caster.plan(power.id, progress > 0.1 ? progress : 0.6, rider, aim, plan)
+      caster.plan(power.id, PLAIN_PULL, rider, world.aim, plan)
     }
     const sin = Math.sin(plan.heading)
     const cos = Math.cos(plan.heading)
@@ -172,7 +173,8 @@ export function PowerCaster({ world, power, hand }: PowerCasterProps) {
       }
     }
     positions.needsUpdate = true
-    outline.visible = true
+    // A cast already under way is its own marker.
+    outline.visible = painting || !sample.held
     outline.material.uniforms.uColor.value.set(power.color)
     outline.material.uniforms.uSize.value.set(plan.width, plan.length)
     outline.material.uniforms.uOpacity.value = sample.held ? 0.85 : 0.35

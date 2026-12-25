@@ -53,7 +53,13 @@ const RENDERER_CONFIG = {
 const PIXEL_RATIO_RANGE: [number, number] = [1, 1.25]
 
 export function App() {
-  const [power, setPower] = useState<Power>(POWERS[0])
+  const [power, showPower] = useState<Power>(POWERS[0])
+  // Casting reads the ref, so a switch counts at once and not after a re-render.
+  const powerRef = useRef<Power>(POWERS[0])
+  const setPower = useCallback((chosen: Power) => {
+    powerRef.current = chosen
+    showPower(chosen)
+  }, [])
   const [desktopCasting, setDesktopCasting] = useState(false)
   const [vrCasting, setVrCasting] = useState(false)
   const [isOrbiting, setIsOrbiting] = useState(false)
@@ -164,7 +170,7 @@ export function App() {
       window.removeEventListener('mouseup', handleMouseUp)
       window.removeEventListener('mousemove', handleMouseMove)
     }
-  }, [hand])
+  }, [hand, setPower])
 
   async function enterVr() {
     setEntryError(null)
@@ -185,10 +191,10 @@ export function App() {
           Ride the mountain. When it stops you, move the mountain.
         </p>
         <div style={{ fontSize: '0.82rem', color: '#74d7ee', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <div>🥽 <b>Quest:</b> Left stick = ride | Hold right trigger and sweep up (Raise) or forward (Push), or just hold it to paint | A/B = next power</div>
+          <div>🥽 <b>Quest:</b> Left stick = ride | Right trigger = use your power at once (sweep up for a bigger ramp, hold to paint) | Right stick = pick a power: up Raise, right Push, down Carve, left Freeze</div>
           <div>⌨️ <b>1 to 4:</b> Raise, Push, Carve, Freeze</div>
           <div>🏎️ <b>WASD / Arrows:</b> Ride and steer (Space = boost)</div>
-          <div>✨ <b>Click and drag up:</b> Cast, bigger with a longer drag. Hold to paint. (Or E / Shift)</div>
+          <div>✨ <b>Click:</b> Use your power. Drag up for a bigger ramp. Hold to paint. (Or E / Shift)</div>
           <div>🎵 <b>M:</b> Music on or off</div>
         </div>
         <button type="button" className="enter-vr-btn" onClick={enterVr}>
@@ -256,6 +262,7 @@ export function App() {
             sprayMotionRef={sprayMotionRef}
             world={world}
             power={power}
+            powerRef={powerRef}
             onSelectPower={setPower}
             brushRef={brushRef}
             followCamera={!isOrbiting}
@@ -267,7 +274,7 @@ export function App() {
 
           <Animals world={world} />
           <Penguins world={world} />
-          <PowerCaster world={world} power={power} hand={hand} />
+          <PowerCaster world={world} powerRef={powerRef} hand={hand} />
           <SnowChunks world={world} />
           <GameAudio world={world} speed={telemetry.speed} carving={telemetry.carvingIntensity} />
           <IceRibbonMesh ribbon={world.ribbon} />

@@ -20,6 +20,8 @@ import { COURSE, gullyCentre } from '../course/courseProfile'
 import { createRunCycle, stepRunCycle } from '../course/runCycle'
 import { installTestHook } from '../ui/testHook'
 import {
+  choosePower,
+  createPowerChoice,
   createMovementKeyState,
   resetMovementKeys,
   sampleQuestInput,
@@ -27,7 +29,8 @@ import {
   updateMovementKey,
   type SurferTelemetry,
 } from './inputState'
-import { clearSightHeight, getXrChaseYaw } from './chaseCamera'
+import { uprightPitch } from '../character/riderPose'
+import { clearSightHeight, createView, getXrChaseYaw, stepBlink, stepView } from './chaseCamera'
 import { createContactShadowMaterial } from './contactShadowMaterial'
 import { resolveTerrainAim } from './terrainAim'
 import { placeRider, stepRider, type RiderInput } from '../ride/riderMotion'
@@ -35,7 +38,9 @@ import { orientToSurface } from './surfaceOrientation'
 
 interface SnowSurferControllerProps {
   readonly world: GameWorld
+  /** What is shown on the rider, and what is chosen as of this instant. */
   readonly power: Power
+  readonly powerRef: React.RefObject<Power>
   readonly onSelectPower?: (power: Power) => void
   readonly brushRef: React.RefObject<BrushState>
   readonly followCamera?: boolean
@@ -49,6 +54,7 @@ interface SnowSurferControllerProps {
 export function SnowSurferController({
   world,
   power,
+  powerRef,
   onSelectPower,
   brushRef,
   followCamera = true,
@@ -81,10 +87,10 @@ export function SnowSurferController({
 
   // VR 3rd-Person Origin Tracking
   const xrOriginPos = useRef<THREE.Vector3>(new THREE.Vector3(0, 5, 8))
-  const xrOriginYaw = useRef<number>(getXrChaseYaw(0))
+  const xrView = useRef(createView())
+  const blink = useRef(0)
 
-  // Last spell change timestamp for button debouncing
-  const lastSpellChangeTime = useRef<number>(0)
+  const powerChoice = useRef(createPowerChoice())
   const lastVrCasting = useRef(false)
   const lastTelemetry = useRef<SurferTelemetry | undefined>(undefined)
   const lastTelemetryTime = useRef(0)
@@ -106,7 +112,7 @@ export function SnowSurferController({
   )
 
   const characterGroupRef = useRef<THREE.Group>(null)
-  const characterMotionRef = useRef<CharacterMotion>({ bankRoll: 0, speed: 0, crouch: 0 })
+  const characterMotionRef = useRef<CharacterMotion>({ bankRoll: 0, speed: 0, crouch: 0, pitch: 0 })
   const contactShadowMaterial = useMemo(() => createContactShadowMaterial(), [])
 
   useEffect(() => () => contactShadowMaterial.dispose(), [contactShadowMaterial])
@@ -156,7 +162,8 @@ export function SnowSurferController({
     cameraHeight.current = rider.position.y
     cameraPull.current = 0
     xrOriginPos.current.set(x, rider.position.y + 3.3, z - 6.5)
-    xrOriginYaw.current = getXrChaseYaw(0)
+    xrView.current.yaw = 0
+    xrView.current.rate = 0
     if (session === undefined) {
       camera.position.copy(xrOriginPos.current)
       camera.lookAt(x, rider.position.y + 1.5, z + 5)
@@ -189,9 +196,10 @@ export function SnowSurferController({
     boostInput ||= questInput.boost
 
     const now = performance.now()
-    if (questInput.cycleSpell && now - lastSpellChangeTime.current > 350) {
-      lastSpellChangeTime.current = now
-      onSelectPower?.(POWERS[(POWERS.indexOf(power) + 1) % POWERS.length])
+    const chosen = POWERS[choosePower(powerChoice.current, rightGamepad, POWERS.indexOf(powerRef.current), POWERS.length)]
+    if (chosen !== powerRef.current) {
+      onSelectPower?.(chosen)
+      void rightGamepad?.hapticActuators?.[0]?.pulse(0.3, 25)
     }
 
     // Combine desktop & VR steering
@@ -228,11 +236,13 @@ export function SnowSurferController({
       caster.release()
       moveRiderTo(0, 0)
     }
+    blink.current = stepBlink(blink.current, rider.fallen, dt)
+    const veil = Math.max(runCycle.current.opacity, blink.current)
     if (transitionVeilMaterialRef.current) {
-      transitionVeilMaterialRef.current.opacity = runCycle.current.opacity
+      transitionVeilMaterialRef.current.opacity = veil
     }
     if (transitionVeilRef.current) {
-      transitionVeilRef.current.visible = runCycle.current.opacity > 0
+      transitionVeilRef.current.visible = veil > 0
       camera.getWorldPosition(transitionVeilRef.current.position)
     }
 
@@ -249,6 +259,7 @@ export function SnowSurferController({
     const speed = velocity.length()
     characterMotionRef.current.bankRoll = bank
     characterMotionRef.current.speed = speed
+    characterMotionRef.current.pitch = uprightPitch(bodyNormal.current, heading)
     const groundY = surface.getHeight(position.x, position.z, position.y)
     // Knees bend just before touching down, then ease straight again.
     const bracing = !rider.grounded && velocity.y < 0 && position.y - groundY < -velocity.y * 0.35
@@ -365,10 +376,13 @@ export function SnowSurferController({
       * (1 - Math.exp(-(airborne ? 4 : 12) * dt))
     const camDist = 6.5 + speed * 0.06 + cameraPull.current
     const camHeight = 3.3 + speed * 0.02
+    // In a headset the view turns gently on its own, never with the board.
+    if (session !== undefined) stepView(xrView.current, heading, dt)
+    const facing = session === undefined ? heading : xrView.current.yaw
     const camOffset = scratch.camOffset.set(
-      -Math.sin(heading) * camDist,
+      -Math.sin(facing) * camDist,
       0,
-      -Math.cos(heading) * camDist,
+      -Math.cos(facing) * camDist,
     )
     const targetCamPos = scratch.targetCamPos.copy(position).add(camOffset)
     // High enough to see over a canyon wall or a channel's bank.
@@ -384,11 +398,9 @@ export function SnowSurferController({
 
     if (session !== undefined) {
       xrOriginPos.current.lerp(targetCamPos, camDamp)
-      const targetXrYaw = getXrChaseYaw(heading)
-      xrOriginYaw.current += (targetXrYaw - xrOriginYaw.current) * camDamp
       if (xrOriginRef.current) {
         xrOriginRef.current.position.copy(xrOriginPos.current)
-        xrOriginRef.current.rotation.y = xrOriginYaw.current
+        xrOriginRef.current.rotation.y = getXrChaseYaw(xrView.current.yaw)
       }
     } else if (followCamera) {
       camera.position.lerp(targetCamPos, camDamp)

@@ -32,7 +32,7 @@
 
 ## Powers
 
-- `castGesture.ts` turns a hand sweep into a strength. `desktopHand.ts` makes the mouse and keyboard act as that hand.
+- `castGesture.ts` answers a trigger pull at once and lets a sweep make the cast stronger. `desktopHand.ts` makes the mouse and keyboard act as that hand.
 - `Caster.ts` decides where a cast lands, and reaches for a wall or chasm in the way.
 - `snowShape.ts` describes each power as a target shape, once in TypeScript and once in GLSL. `ShapeQueue.ts` grows up to eight at a time.
 
