@@ -5,6 +5,8 @@ export interface SnowTestHook {
   brushPosition(): [number, number]
   /** Deformation height in metres as drawn (gpu) and as ridden (cpu). */
   sampleSnow(x: number, z: number): { gpu: number; cpu: number }
+  /** Where a ground point appears, as fractions of the frame from the top left. */
+  screenPosition(x: number, z: number): [number, number]
   /** Runs both snow simulations forward at 72 Hz without drawing frames. */
   settle(seconds: number): void
 }

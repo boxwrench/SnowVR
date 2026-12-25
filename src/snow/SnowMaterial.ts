@@ -132,6 +132,34 @@ float riderShadow(vec3 position) {
   return 1.0 - covered;
 }
 
+/** Straight cracks between irregular plates: near zero distance to a cell wall. */
+float plateCracks(vec2 p, float width) {
+  vec2 cell = floor(p);
+  float nearest = 8.0;
+  float second = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 neighbour = cell + vec2(float(x), float(y));
+      vec2 site = neighbour + vec2(hash21(neighbour), hash21(neighbour + 57.0));
+      float d = distance(p, site);
+      if (d < nearest) {
+        second = nearest;
+        nearest = d;
+      } else {
+        second = min(second, d);
+      }
+    }
+  }
+  return 1.0 - smoothstep(0.0, width, second - nearest);
+}
+
+float iceFractures(vec2 p) {
+  // Cracks fade in and out along their length, so no plate is fully outlined.
+  float broken = smoothstep(0.35, 0.65, valueNoise(p * 0.8 + 11.0));
+  return max(plateCracks(p * 0.55, 0.05) * mix(0.35, 1.0, broken),
+    plateCracks(p * 1.7 + 23.0, 0.07) * broken * 0.4);
+}
+
 float D_GGX(float NdotH, float roughness) {
   float a = roughness * roughness;
   float a2 = a * a;
@@ -198,7 +226,15 @@ void main() {
   shadow *= riderShadow(vWorldPosition);
 
   vec3 albedo = vec3(0.93, 0.95, 0.98);
-  albedo = mix(albedo, mix(uDeepIceColor, vec3(0.62, 0.86, 0.97), 0.62), ice * 0.8);
+  float iceBody = smoothstep(0.35, 0.85, ice);
+  if (ice > 0.02) {
+    // Glacier ice: turquoise that deepens in patches, fractured, frosted at the rim.
+    float depth = valueNoise(ground * 0.9 + 3.0);
+    vec3 iceColor = mix(vec3(0.02, 0.24, 0.42), vec3(0.10, 0.56, 0.72), depth);
+    iceColor = mix(iceColor, vec3(0.80, 0.95, 1.0),
+      iceFractures(ground) * 0.75 * (1.0 - smoothstep(14.0, 40.0, viewDistance)));
+    albedo = mix(albedo, iceColor, iceBody);
+  }
   albedo = mix(albedo, uDeepIceColor * 0.9, wetness * 0.45);
   // Rock shows only where the mountain itself is steep, never on snow a power raised.
   float baseSteepness = 1.0 - 1.0 / sqrt(1.0 + dot(vBaseSlope, vBaseSlope));
@@ -211,7 +247,8 @@ void main() {
   float gloss = max(ice, wetness * 0.8);
   vec3 glossNormal = normalize(mix(surfaceNormal, shapeNormal, gloss));
   float fresnel = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(glossNormal, V)), 5.0);
-  color = mix(color, uShadeColor * 0.75, gloss * fresnel * 0.7);
+  // Held back on ice so its colour survives the low angles it is ridden at.
+  color = mix(color, uShadeColor * 0.75, gloss * min(0.35, fresnel * 0.7));
   float highlight = D_GGX(max(0.0, dot(glossNormal, H)), mix(0.6, 0.16, gloss));
   color += uSunColor * min(4.0, highlight * mix(0.02, 0.12, gloss)) * shadow * max(0.0, dot(shapeNormal, L));
 

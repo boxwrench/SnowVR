@@ -61,7 +61,7 @@ export function SnowTerrain({
   deformationField,
   riderPositionRef,
 }: SnowTerrainProps) {
-  const { gl } = useThree()
+  const { camera, gl } = useThree()
   const meshRef = useRef<THREE.Mesh>(null)
   const activity = useRef(createDeformationActivityState())
 
@@ -131,13 +131,17 @@ export function SnowTerrain({
       gpu: deformationBuffer.readHeight(gl, x, z),
       cpu: deformationField.getHeightOffset(x, z),
     }),
+    screenPosition: (x, z) => {
+      const point = new THREE.Vector3(x, deformationField.getHeight(x, z), z).project(camera)
+      return [(point.x + 1) / 2, (1 - point.y) / 2]
+    },
     settle: (seconds) => {
       for (let step = 0; step < seconds * 72; step += 1) {
         deformationBuffer.update(gl, 1 / 72, IDLE_BRUSH, windDecay)
         deformationField.update(1 / 72, IDLE_BRUSH, windDecay)
       }
     },
-  }), [brushRef, deformationBuffer, deformationField, gl, windDecay])
+  }), [brushRef, camera, deformationBuffer, deformationField, gl, windDecay])
 
   useEffect(() => {
     return () => {

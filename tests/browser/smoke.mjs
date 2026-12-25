@@ -115,6 +115,25 @@ async function assertShapesAgree(page, spellKey) {
   assert(gaps.worst < 0.35 && gaps.mean < 0.1, 'seen and ridden snow disagree')
 }
 
+/** Mean colour of a small square around a point given in frame fractions. */
+async function patchColor(page, png, [u, v]) {
+  return page.evaluate(async ([base64, u, v]) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${base64}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')
+    context.drawImage(image, 0, 0)
+    const size = 8
+    const { data } = context.getImageData(u * image.width - size / 2, v * image.height - size / 2, size, size)
+    const sum = [0, 0, 0]
+    for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c += 1) sum[c] += data[i + c]
+    return sum.map((value) => Math.round(value / (size * size)))
+  }, [png.toString('base64'), u, v])
+}
+
 const SCENARIOS = {
   async start(page) {
     await play(page, 1.5)
@@ -140,6 +159,27 @@ const SCENARIOS = {
     console.log(`  mountain height: seen ${gpu.toFixed(2)} m, ridden ${cpu.toFixed(2)} m`)
     assert(gpu > 0.5 && cpu > 0.5, 'the raised mountain should stand taller than 0.5 m')
     assert(Math.abs(gpu - cpu) < 0.25, 'seen and ridden snow disagree')
+  },
+  /** Glacier Trail is a route to follow, so it has to stand out from snow. */
+  async ice(page) {
+    await page.keyboard.press('2')
+    await page.mouse.move(VIEWPORT.width * 0.5, VIEWPORT.height * 0.6)
+    await hold(page, 'e', 1)
+    const [x, z] = await page.evaluate(() => window.__snowvr.brushPosition())
+    await page.keyboard.up('e')
+    // Move the aim ring away and let the frost particles fade.
+    await page.mouse.move(VIEWPORT.width * 0.1, VIEWPORT.height * 0.95)
+    await play(page, 2.5)
+    const spots = await page.evaluate(([x, z]) => [
+      window.__snowvr.screenPosition(x - 0.9, z),
+      window.__snowvr.screenPosition(x - 0.9, z + 5),
+    ], [x, z])
+    await page.addStyleTag({ content: '.overlay-panel{opacity:0!important}' })
+    const png = await page.screenshot()
+    const [ice, snow] = [await patchColor(page, png, spots[0]), await patchColor(page, png, spots[1])]
+    const distance = Math.hypot(...ice.map((value, c) => value - snow[c]))
+    console.log(`  ice rgb ${ice}, snow rgb ${snow}, difference ${distance.toFixed(0)}`)
+    assert(distance >= 90, 'glacier ice is hard to tell from snow')
   },
   /** Shapes must still agree long after the cast, not only at first. */
   async mountainLater(page) {
