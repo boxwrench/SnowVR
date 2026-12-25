@@ -11,12 +11,15 @@
 - Deep powder and the gully slow the board without bogging it down.
 - The board lies across the snow instead of digging its nose into every rise.
 - The rider no longer pitches forward when riding across or up a slope.
+- A jump that comes up just short of the chasm's far side no longer leaves the rider stuck on its wall.
+- A sound that has changed is heard at once, not after the browser's saved copy expires.
 - Board trails no longer grow into 1.8 m spikes.
 - The snow you see and the snow you ride no longer drift apart over time, when
   idle, or after the headset sleeps.
 
 ### Added
 
+- A 60-second demo video, linked from the README.
 - Flips and spins in the air, with a rainbow behind the board and a burst of stars and hearts.
 - Nineties callouts for big jumps, wipeouts, new friends and obstacles beaten.
 - In a headset, the view follows the rider's turns smoothly, with a limit on how fast it swings.

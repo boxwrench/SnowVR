@@ -4,7 +4,11 @@
 
 **SnowVR** is a WebXR snowboarding game about snow you can move. You ride a penguin down a mountain that keeps getting in the way, and you have four powers that reshape it. The snow is simulated on the GPU, and what you see is what you ride. It targets 72 FPS on Meta Quest 3 and also plays in a desktop browser.
 
-**🌐 Live Demo:** [`https://boxwrench.github.io/SnowVR/`](https://boxwrench.github.io/SnowVR/)
+**🌐 Play it now:** [`https://boxwrench.github.io/SnowVR/`](https://boxwrench.github.io/SnowVR/)
+
+[![A penguin raises a ramp, freezes powder, blasts a snow wall, carves a gully and flips over a chasm](docs/demo-preview.webp)](https://boxwrench.github.io/SnowVR/demo.mp4)
+
+**▶️ [Watch the 60-second demo](https://boxwrench.github.io/SnowVR/demo.mp4)**, with sound: one run from the summit to the village, using all four powers.
 
 ---
 
@@ -46,6 +50,10 @@
 | 4 | **Freeze** | Lays fast ice, up to 34 m/s, that also spans gaps | Cross deep powder, bridge the chasm |
 
 Most obstacles have more than one answer. Three penguins are stranded at each of the four. Go near them and they ride along beside you to the village.
+
+### Tricks
+
+Get off a ramp and turn over: a flip, a spin, or both at once. Hold the button to keep turning. Land it and the sky fills with stars, hearts and a word or two from the nineties: *BACKFLIP!*, *360 SPIN!*, *DOUBLE TROUBLE!* and, for a flip and a spin together, *STELLAR!*
 
 ---
 
