@@ -47,6 +47,8 @@
 | `src/ride/IceRibbon.ts`, `IceRibbonMesh.tsx` | Ice over gaps |
 | `src/powers/powers.ts`, `castGesture.ts`, `placement.ts`, `PowerCaster.tsx` | Choosing, measuring, placing and drawing casts |
 | `src/scenery/sceneryLayout.ts`, `Scenery.tsx`, `zoneAir.ts` | Props, their instances and air colour |
+| `src/animals/animals.ts`, `Animals.tsx` | Wildlife that ignores the game |
+| `src/audio/soundBank.ts`, `AudioDirector.tsx`, `public/audio/` | Loading, mixing and triggering sound |
 | `src/penguins/followTrail.ts`, `flock.ts`, `Penguins.tsx` | Path memory, behaviour and drawing |
 
 Deleted once replaced: `SlalomPoles`, `poleLayout`, `loopTransition`, `SpellManager`, `GPGPUSpellParticles`, `GPGPUParticleSystem`, and their tests.
@@ -237,7 +239,8 @@ class ShapeQueue { add(shape: SnowShape): void; step(dt: number): void; readonly
 - [ ] **Step 1: Write failing tests:** nothing solid within 7 m of the riding line, or 3 m of the canyon floor; layout is identical every load; at least 150 pines and 5 arches; colours change by no more than 2% per metre; total scenery at most 120,000 triangles in at most 8 draw calls.
 - [ ] **Step 2:** Run. Expected: FAIL, module not found.
 - [ ] **Step 3: Implement.** Pines are three snow-loaded tiers over dark green. Canyon faces steeper than 45 degrees show layered rock with snow on the ledges. The village has 7 igloos with warm doorways and strings of flags. Bake prop heights into the course map's third channel; the shadow pass counts them as casters but not as ground. Fog and sky use the same tone-mapped colour at every z.
-- [ ] **Step 4:** Take shots at z = 20, 100, 145, 235, 310 and 420. Expected on opening them: six clearly different places, the next obstacle visible in each, no hard horizon line, and `ride` still passes its whiteness check. Commit `feat(scenery): pines, canyon, glacier and village`.
+- [ ] **Step 4: Animals.** `stepAnimals(animals, riderPosition, dt)`, moods `'idle' | 'graze' | 'flee' | 'fly'`. Failing tests first: 5 reindeer, 6 hares, 4 goats, 5 seals and 1 eagle; none ever within 6 m of the riding line, even when fleeing; hares flee when the rider is within 14 m; positions repeat on restart. Together under 25,000 triangles and 8 draw calls.
+- [ ] **Step 5:** Take shots at z = 20, 100, 145, 235, 310 and 420. Expected on opening them: six clearly different places, the next obstacle visible in each, no hard horizon line, and `ride` still passes its whiteness check. Commit `feat(scenery): pines, canyon, glacier and village`.
 
 ### Task 9: Penguins
 
@@ -256,7 +259,7 @@ class ShapeQueue { add(shape: SnowShape): void; step(dt: number): void; readonly
 
 **Files:** Modify `SnowAudioController.tsx`, `DevOverlay.tsx`, `README.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `SHADERS.md`, `DEVICE_TESTING.md`.
 
-- [ ] **Step 1: Sound,** synthesised like the existing wind: a rumble that rises with the gesture, a thump on landing, an ice ring, penguin chirps. Silent until the first input, as browsers require. Test that every voice is stopped on unmount.
+- [ ] **Step 1: Sound.** `AudioDirector` takes game events (`cast`, `launch`, `land`, `fall`, `join`, `cheer`) and plays the matching file from `public/audio/`, at most 12 voices, with slight pitch variation. Two music tracks cross-fade over 3 s at z = 342. M toggles music and remembers it. Failing tests first: events map to files that exist; a missing file is silent and logs no error; voices are capped; everything stops on unmount; total size under 3 MB. Add the machine-generated credit to the start panel and README.
 - [ ] **Step 2: Measure** on desktop: CPU time per frame during `fullRun`, draw calls and triangles. Expected: p95 script time under 4 ms, at most 60 draw calls and 450,000 triangles. Record the numbers in `DEVICE_TESTING.md`; they do not replace a Quest check.
 - [ ] **Step 3:** Update the docs, run the full check, commit `docs: describe powers, the run and penguins`.
 - [ ] **Step 4: Owner plays** in the browser, then on a Quest 3: comfort in jumps, frame rate by zone, gesture feel, and whether each obstacle is understood without help.

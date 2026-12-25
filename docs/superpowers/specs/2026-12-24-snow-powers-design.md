@@ -1,7 +1,7 @@
 # SnowVR: Real Snow, Real Powers — Design
 
 Status: stage 1 built. Revised 2026-12-24 after the owner played it in a desktop
-browser; the revision awaits approval. Size: a project, built in three playable
+browser; the revision is approved. Size: a project, built in three playable
 stages.
 
 Items marked **(my call)** were chosen by Claude, not stated by the owner.
@@ -163,6 +163,9 @@ leave the window are lost.
   turquoise glacier, warm valley. Colours blend as you ride; the sun never moves.
 - Pines, rocks, ice arches, igloos and flags are instanced low-poly models made in
   code. They stay out of the riding line and cast long shadows on the snow.
+- Animals live here and take no part in the game, as the owner asked: reindeer graze
+  by the pines, hares dart off when you pass, goats stand on canyon ledges, seals
+  lounge by the village, and an eagle circles. They never enter the riding line.
 - An ice cave needs a ceiling the snow surface cannot have, so arches overhead give
   that feeling instead. (my call)
 
@@ -180,6 +183,16 @@ belly-slide down behind you; by the village a dozen are following. (my call)
 - They are instanced low-poly models. The player's own model is 29,600 triangles and
   has no skeleton, so a crowd of copies would be too heavy for a Quest and could not
   move its wings.
+
+## Music and sound
+
+- Recorded files made for this game: MiniMax-Music3 for the music, Stable Audio 3 for
+  effects. The wind and board sounds stay synthesised because they follow your speed.
+- One looping track for the ride cross-fades to a second at the village.
+- M mutes the music. Nothing plays before the first key press, click or VR entry.
+- The music model's licence requires a visible note that its output is
+  machine-generated; the start panel and README carry it.
+- All audio together stays under 3 MB, and the game plays normally if it fails to load.
 
 ## The avalanche
 
