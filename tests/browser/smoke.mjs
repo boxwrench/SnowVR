@@ -304,12 +304,17 @@ const SCENARIOS = {
       await page.goto(`${url}&level=mountain`)
       await playing(page, 'mountain')
       await page.waitForLoadState('networkidle')
+      await play(page, 0.3)
       await page.keyboard.press('1')
-      await page.keyboard.press('e')
-      await play(page, 0.6)
+      await hold(page, 'e', 0.5)
+      await page.keyboard.up('e')
+      const ramp = (await snowAhead(page)).highest
+      assert(ramp > 2, `there should be a ramp to clear, tallest ${ramp}`)
+      await play(page, 0.2)
       await page.keyboard.press('2')
-      await page.keyboard.press('e')
-      await play(page, 0.6)
+      await hold(page, 'e', 0.5)
+      await page.keyboard.up('e')
+      await play(page, 0.3)
       return (await snowAhead(page)).highest
     }
     const strong = await sides()
