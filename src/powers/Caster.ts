@@ -21,6 +21,10 @@ const STEEPEST_ICE = 0.15
 
 /** Decides where a cast lands and hands it to the snow, or to the ice ribbon. */
 export class Caster {
+  /** Casts and painted pieces so far, and the power last used. */
+  public casts = 0
+  public lastPower: PowerId = 'raise'
+
   private painting = false
   private lastX = 0
   private lastZ = 0
@@ -97,6 +101,8 @@ export class Caster {
   public fire(power: PowerId, strength: number, rider: RiderState, aim: THREE.Vector3): SnowShape {
     const shape = this.plan(power, strength, rider, aim)
     this.shapes.add(shape)
+    this.casts += 1
+    this.lastPower = power
     return shape
   }
 
@@ -166,6 +172,10 @@ export class Caster {
       this.lastX = nextX
       this.lastZ = nextZ
       laid += 1
+    }
+    if (laid > 0) {
+      this.casts += laid
+      this.lastPower = power
     }
     return laid
   }

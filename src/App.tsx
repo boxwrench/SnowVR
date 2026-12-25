@@ -4,13 +4,13 @@ import { XR } from '@react-three/xr'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
+import { GameAudio } from './audio/GameAudio'
 import { Atmosphere } from './environment/Atmosphere'
 import { EXPOSURE } from './environment/atmosphereConfig'
 import { DistantMountains } from './environment/DistantMountains'
 import { FallingSnowParticles } from './environment/FallingSnowParticles'
 import { FarTerrain } from './environment/FarTerrain'
 import { SnowSpray, type SprayMotion } from './environment/SnowSpray'
-import { SnowAudioController } from './environment/SnowAudioController'
 import { createGameWorld } from './game/gameWorld'
 import { Penguins } from './penguins/Penguins'
 import { DesktopHand } from './powers/desktopHand'
@@ -189,10 +189,14 @@ export function App() {
           <div>⌨️ <b>1 to 4:</b> Raise, Push, Carve, Freeze</div>
           <div>🏎️ <b>WASD / Arrows:</b> Ride and steer (Space = boost)</div>
           <div>✨ <b>Click and drag up:</b> Cast, bigger with a longer drag. Hold to paint. (Or E / Shift)</div>
+          <div>🎵 <b>M:</b> Music on or off</div>
         </div>
         <button type="button" className="enter-vr-btn" onClick={enterVr}>
           <span>🥽</span> Enter VR
         </button>
+        <p className="header-credit">
+          Music and sound effects are machine-generated, with MiniMax-Music3 and Stable Audio 3.
+        </p>
         {entryError && <p style={{ color: '#ef4444', fontSize: '0.8rem' }}>{entryError}</p>}
         {contextLoss.status === 'lost' && (
           <p style={{ color: '#fbbf24', fontSize: '0.8rem' }}>
@@ -211,8 +215,6 @@ export function App() {
       />
 
       <PowerBar power={power} onSelect={setPower} />
-
-      <SnowAudioController speed={telemetry.speed} carvingIntensity={telemetry.carvingIntensity} />
 
       {/* 3D WebXR Canvas */}
       <Canvas
@@ -267,6 +269,7 @@ export function App() {
           <Penguins world={world} />
           <PowerCaster world={world} power={power} hand={hand} />
           <SnowChunks world={world} />
+          <GameAudio world={world} speed={telemetry.speed} carving={telemetry.carvingIntensity} />
           <IceRibbonMesh ribbon={world.ribbon} />
 
           <XRStatusPanel

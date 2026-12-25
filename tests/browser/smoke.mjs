@@ -278,6 +278,20 @@ const SCENARIOS = {
     const followers = await page.evaluate(() => window.__snowvr.followers())
     assert(followers === 12, `a dozen penguins should follow, not ${followers}`)
   },
+  /** Every file loads, casting is heard, and M silences only the music. */
+  async sound(page) {
+    const sounds = () => page.evaluate(() => window.__snowvr.sounds())
+    assert((await sounds()).state === 'locked', 'nothing may play before the player acts')
+    await page.keyboard.press('1')
+    await page.waitForFunction(() => window.__snowvr.sounds().ready === 14, null, { timeout: 30000 })
+    assert((await sounds()).state === 'running', 'sound should be running')
+    assert((await sounds()).music.ride > 0, 'music should play')
+    await page.keyboard.press('e')
+    await play(page, 0.5)
+    assert((await sounds()).started > 0, 'a cast should be heard')
+    await page.keyboard.press('m')
+    assert((await sounds()).music.ride === 0, 'M should silence the music')
+  },
   /** Letting go of the window abandons the cast; a key tap makes a real one. */
   async cast(page) {
     await hold(page, 'e', 0.3)

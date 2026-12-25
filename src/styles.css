@@ -174,3 +174,9 @@ html, body, #root {
   width: 100%;
   accent-color: var(--accent-cyan);
 }
+
+.header-credit {
+  margin: 0;
+  font-size: 0.7rem;
+  color: #94a3b8;
+}

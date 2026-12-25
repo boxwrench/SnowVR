@@ -35,6 +35,8 @@ export interface Flock {
   readonly birds: Bird[]
   /** How many have been rescued this run. */
   following: number
+  /** Landings applauded so far. */
+  cheers: number
 }
 
 type HeightAt = (x: number, z: number) => number
@@ -93,7 +95,7 @@ export function createFlock(heightAt: HeightAt): Flock {
     const row = Math.floor(i / 2)
     birds.push(createBird(side * (8 + (row % 3) * 0.9), 422 + row * 4.3, -side * 1.6, 0, Infinity, i + 12))
   }
-  const flock = { birds, following: 0 }
+  const flock = { birds, following: 0, cheers: 0 }
   resetFlock(flock, heightAt)
   return flock
 }
@@ -177,10 +179,14 @@ export function stepFlock(
   heightAt: HeightAt,
 ): void {
   const applause = rider.event === 'land' && rider.airTime > 0.8 && rider.landingQuality > 0.8
+  let applauded = false
   for (const bird of flock.birds) {
     bird.clock += dt
     bird.cheer = Math.max(0, bird.cheer - dt)
-    if (applause && bird.position.distanceTo(rider.position) < NOTICE) bird.cheer = CHEER_SECONDS
+    if (applause && bird.position.distanceTo(rider.position) < NOTICE) {
+      bird.cheer = CHEER_SECONDS
+      applauded = true
+    }
 
     if (bird.mood === 'waiting' && rider.position.z > bird.joinsAt && rider.fallen === 0) {
       bird.mood = 'joining'
@@ -195,4 +201,5 @@ export function stepFlock(
     if (bird.slot >= 0) follow(bird, trail, dt, heightAt)
     else wait(bird, rider, dt, heightAt)
   }
+  if (applauded) flock.cheers += 1
 }
