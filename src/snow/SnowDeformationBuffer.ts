@@ -25,6 +25,7 @@ uniform float uMaxBerm;       // ...but never lowers taller existing snow
 uniform float uWindDecay;  // Refill decay speed
 uniform float uSurfaceSeconds; // Decay time owed this frame; usually zero
 uniform float uRaisedSeconds;
+uniform float uCentreZ; // World z at the middle of the window
 uniform float uFrameScale; // Stamp amount relative to one 72 Hz reference frame
 
 varying vec2 vUv;
@@ -53,8 +54,8 @@ void main() {
   vec4 left   = texture2D(uCurrentState, vUv - vec2(texel.x, 0.0));
   vec4 right  = texture2D(uCurrentState, vUv + vec2(texel.x, 0.0));
   
-  // Calculate distance in world space matching PlaneGeometry(120, 120) [-PI/2, 0, 0]
-  vec2 worldXZ = vec2((vUv.x - 0.5) * 120.0, (0.5 - vUv.y) * 120.0);
+  // Calculate distance in world space of the window lying flat
+  vec2 worldXZ = vec2((vUv.x - 0.5) * 120.0, uCentreZ + (0.5 - vUv.y) * 120.0);
   float dist = length(worldXZ - uBrushPos.xy);
   float radius = uBrushPos.z;
   
@@ -110,7 +111,25 @@ void main() {
 }
 `
 
+/** Moves the whole field by whole texels; whatever enters is untouched snow. */
+const scrollFragmentShader = `
+uniform sampler2D uCurrentState;
+uniform float uShift; // In fractions of the window; positive is downhill
+varying vec2 vUv;
+void main() {
+  vec2 from = vec2(vUv.x, vUv.y - uShift);
+  gl_FragColor = from.y < 0.0 || from.y > 1.0 ? vec4(0.0) : texture2D(uCurrentState, from);
+}
+`
+
 export class SnowDeformationBuffer {
+  /** World z at the middle of the window. */
+  public centreZ = 0
+  private readonly scrollMaterial = new THREE.ShaderMaterial({
+    vertexShader: deformationVertexShader,
+    fragmentShader: scrollFragmentShader,
+    uniforms: { uCurrentState: { value: null }, uShift: { value: 0 } },
+  })
   private targetA: THREE.WebGLRenderTarget
   private targetB: THREE.WebGLRenderTarget
   private isA: boolean = true
@@ -153,6 +172,7 @@ export class SnowDeformationBuffer {
         uSurfaceSeconds: { value: 0 },
         uRaisedSeconds: { value: 0 },
         uFrameScale: { value: 1.0 },
+        uCentreZ: { value: 0 },
       },
     })
 
@@ -170,10 +190,7 @@ export class SnowDeformationBuffer {
     brush: RideableDeformationBrush,
     windDecay: number,
   ) {
-    const readTarget = this.isA ? this.targetA : this.targetB
-    const writeTarget = this.isA ? this.targetB : this.targetA
-
-    this.simMaterial.uniforms.uCurrentState.value = readTarget.texture
+    this.simMaterial.uniforms.uCentreZ.value = this.centreZ
     this.simMaterial.uniforms.uBrushPos.value.copy(brush.pos)
     this.simMaterial.uniforms.uBrushDepth.value = brush.depth
     this.simMaterial.uniforms.uBrushBerm.value = brush.berm
@@ -187,11 +204,26 @@ export class SnowDeformationBuffer {
     this.simMaterial.uniforms.uRaisedSeconds.value = this.decay.raisedSeconds
     this.simMaterial.uniforms.uFrameScale.value = getReferenceFrameScale(deltaTime)
 
+    this.runPass(renderer, this.simMaterial)
+  }
+
+  /** Slides the window along the run; mirrors RideableDeformationField.scrollTo. */
+  public scrollTo(renderer: THREE.WebGLRenderer, centreZ: number): void {
+    if (centreZ === this.centreZ) return
+    this.scrollMaterial.uniforms.uShift.value = (centreZ - this.centreZ) / TERRAIN_SIZE
+    this.centreZ = centreZ
+    this.runPass(renderer, this.scrollMaterial)
+  }
+
+  private runPass(renderer: THREE.WebGLRenderer, material: THREE.ShaderMaterial): void {
+    const readTarget = this.isA ? this.targetA : this.targetB
+    const writeTarget = this.isA ? this.targetB : this.targetA
+    material.uniforms.uCurrentState.value = readTarget.texture
+    this.simMesh.material = material
     withPreservedRenderTarget(renderer, () => {
       renderer.setRenderTarget(writeTarget)
       renderer.render(this.simScene, this.simCamera)
     })
-
     this.isA = !this.isA
   }
 
@@ -199,7 +231,7 @@ export class SnowDeformationBuffer {
   public readHeight(renderer: THREE.WebGLRenderer, x: number, z: number): number {
     const target = this.isA ? this.targetA : this.targetB
     const column = Math.floor((x / TERRAIN_SIZE + 0.5) * target.width)
-    const row = Math.floor((0.5 - z / TERRAIN_SIZE) * target.height)
+    const row = Math.floor((0.5 - (z - this.centreZ) / TERRAIN_SIZE) * target.height)
     const texel = new Uint16Array(4)
     renderer.readRenderTargetPixels(target, column, row, 1, 1, texel)
     const [depression, berm, , wetness] = Array.from(texel, (half) => THREE.DataUtils.fromHalfFloat(half))
@@ -210,6 +242,7 @@ export class SnowDeformationBuffer {
     this.targetA.dispose()
     this.targetB.dispose()
     this.simMaterial.dispose()
+    this.scrollMaterial.dispose()
     this.simMesh.geometry.dispose()
   }
 }

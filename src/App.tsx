@@ -11,7 +11,6 @@ import { FallingSnowParticles } from './environment/FallingSnowParticles'
 import { FarTerrain } from './environment/FarTerrain'
 import { GPGPUSpellParticles } from './environment/GPGPUSpellParticles'
 import { SnowSpray, type SprayMotion } from './environment/SnowSpray'
-import { SlalomPoles } from './environment/SlalomPoles'
 import { SnowAudioController } from './environment/SnowAudioController'
 import { AVAILABLE_SPELLS, type SpellEffect } from './experiments/SpellManager'
 import { ContextLossGuard } from './rendering/ContextLossGuard'
@@ -210,9 +209,8 @@ export function App() {
             onRestored={handleContextRestored}
           />
           <Atmosphere />
-          <DistantMountains />
-          <FarTerrain />
-          <SlalomPoles />
+          <DistantMountains riderPositionRef={riderPositionRef} />
+          <FarTerrain deformationField={deformationField} />
           <FallingSnowParticles count={1200} />
 
           <SnowTerrain

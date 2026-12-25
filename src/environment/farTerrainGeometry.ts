@@ -1,64 +1,53 @@
 import * as THREE from 'three'
-import {
-  evaluateTerrainProfile,
-  getTerrainHeight,
-  TERRAIN_HALF_SIZE,
-} from '../snow/terrainMath'
+import { COURSE, courseHeight } from '../course/courseProfile'
+import { TERRAIN_HALF_SIZE } from '../snow/terrainMath'
 
-export const FAR_TERRAIN_HALF_SIZE = 480
+export const FAR_TERRAIN_HALF_WIDTH = 480
+/** Same as the window's step, so its edges always land on these vertices. */
+const NEAR_SPACING = 1.875
+const OUTER_LINES = 14
+const BEYOND_ENDS = 460
 
-/** Every second patch-edge vertex, so the two meshes share edge positions. */
-const VERTICES_PER_SIDE = 128
-const RING_VERTICES = VERTICES_PER_SIDE * 4
-const RING_COUNT = 20
-/** A lowered ring tucked under the patch hides hairline cracks at the seam. */
-const SKIRT_INSET = 1
-const SKIRT_DROP = 0.3
-
-/** Point `index` of a square ring, counter-clockwise seen from above. */
-function ringPoint(index: number, halfSize: number): [number, number] {
-  const side = Math.floor(index / VERTICES_PER_SIDE)
-  const along = -halfSize + ((index % VERTICES_PER_SIDE) / VERTICES_PER_SIDE) * 2 * halfSize
-  if (side === 0) return [along, halfSize]
-  if (side === 1) return [halfSize, -along]
-  if (side === 2) return [-along, -halfSize]
-  return [-halfSize, along]
+/** Grid lines: evenly spaced from `from` to `to`, then widening outward. */
+function gridLines(from: number, to: number, reach: number): number[] {
+  const lines: number[] = []
+  for (let line = OUTER_LINES; line > 0; line -= 1) {
+    lines.push(from - reach * Math.pow(line / OUTER_LINES, 2.2))
+  }
+  const count = Math.round((to - from) / NEAR_SPACING)
+  for (let i = 0; i <= count; i += 1) lines.push(from + i * NEAR_SPACING)
+  for (let line = 1; line <= OUTER_LINES; line += 1) {
+    lines.push(to + reach * Math.pow(line / OUTER_LINES, 2.2))
+  }
+  return lines
 }
 
-/**
- * Ground beyond the detailed patch: square rings that start on the patch edge
- * and widen with distance, so detail is spent where it can be seen.
- */
+/** The whole mountain at low detail. The snow window is drawn in place of part of it. */
 export function createFarTerrainGeometry(): THREE.BufferGeometry {
-  const growth = Math.pow(FAR_TERRAIN_HALF_SIZE / TERRAIN_HALF_SIZE, 1 / (RING_COUNT - 1))
-  const halfSizes = [TERRAIN_HALF_SIZE - SKIRT_INSET]
-  for (let ring = 0; ring < RING_COUNT; ring += 1) {
-    halfSizes.push(TERRAIN_HALF_SIZE * Math.pow(growth, ring))
-  }
-
-  const positions = new Float32Array(halfSizes.length * RING_VERTICES * 3)
-  halfSizes.forEach((halfSize, ring) => {
-    for (let index = 0; index < RING_VERTICES; index += 1) {
-      const [x, z] = ringPoint(index, halfSize)
-      const y = ring <= 1 ? getTerrainHeight(x, z) : evaluateTerrainProfile(x, z)
-      const offset = (ring * RING_VERTICES + index) * 3
-      positions[offset] = x
-      positions[offset + 1] = ring === 0 ? y - SKIRT_DROP : y
-      positions[offset + 2] = z
+  const xs = gridLines(
+    -TERRAIN_HALF_SIZE,
+    TERRAIN_HALF_SIZE,
+    FAR_TERRAIN_HALF_WIDTH - TERRAIN_HALF_SIZE,
+  )
+  const zs = gridLines(COURSE.startZ, COURSE.endZ, BEYOND_ENDS)
+  const positions = new Float32Array(xs.length * zs.length * 3)
+  let at = 0
+  for (const z of zs) {
+    for (const x of xs) {
+      positions[at] = x
+      positions[at + 1] = courseHeight(x, z)
+      positions[at + 2] = z
+      at += 3
     }
-  })
-
+  }
   const indices: number[] = []
-  for (let ring = 0; ring < halfSizes.length - 1; ring += 1) {
-    for (let index = 0; index < RING_VERTICES; index += 1) {
-      const next = (index + 1) % RING_VERTICES
-      const inner = ring * RING_VERTICES
-      const outer = inner + RING_VERTICES
-      indices.push(inner + index, outer + index, outer + next)
-      indices.push(inner + index, outer + next, inner + next)
+  for (let row = 0; row < zs.length - 1; row += 1) {
+    for (let column = 0; column < xs.length - 1; column += 1) {
+      const a = row * xs.length + column
+      const b = a + xs.length
+      indices.push(a, b, b + 1, a, b + 1, a + 1)
     }
   }
-
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geometry.setIndex(indices)

@@ -4,10 +4,10 @@ import { createSnowMaterial } from './SnowMaterial'
 
 function buildMaterial(): THREE.ShaderMaterial {
   const heightMap = new THREE.DataTexture(
-    new Float32Array(9),
+    new Float32Array(36),
     3,
     3,
-    THREE.RedFormat,
+    THREE.RGBAFormat,
     THREE.FloatType,
   )
   const gradientMap = new THREE.DataTexture(
@@ -17,7 +17,7 @@ function buildMaterial(): THREE.ShaderMaterial {
     THREE.RGBAFormat,
     THREE.FloatType,
   )
-  return createSnowMaterial(heightMap, gradientMap, 3, 12)
+  return createSnowMaterial(heightMap, gradientMap, 12)
 }
 
 describe('snow material output pipeline', () => {
@@ -52,12 +52,12 @@ describe('snow material output pipeline', () => {
     expect(material.uniforms.uResolution).toBeUndefined()
   })
 
-  it('keeps the terrain height map the caller supplied', () => {
+  it('keeps the course map the caller supplied', () => {
     const heightMap = new THREE.DataTexture(
-      new Float32Array(9),
+      new Float32Array(36),
       3,
       3,
-      THREE.RedFormat,
+      THREE.RGBAFormat,
       THREE.FloatType,
     )
     const gradientMap = new THREE.DataTexture(
@@ -67,10 +67,10 @@ describe('snow material output pipeline', () => {
       THREE.RGBAFormat,
       THREE.FloatType,
     )
-    const material = createSnowMaterial(heightMap, gradientMap, 3, 12)
-    expect(material.uniforms.uTerrainHeightMap.value).toBe(heightMap)
-    expect(material.uniforms.uTerrainGradientMap.value).toBe(gradientMap)
-    expect(material.uniforms.uTerrainGridSize.value).toBe(3)
+    const material = createSnowMaterial(heightMap, gradientMap, 12)
+    expect(material.uniforms.uCourseMap.value).toBe(heightMap)
+    expect(material.uniforms.uCourseGradient.value).toBe(gradientMap)
+    expect(material.uniforms.uCourseSize.value).toEqual(new THREE.Vector2(3, 3))
     expect(material.uniforms.uTerrainWorldSize.value).toBe(12)
   })
 

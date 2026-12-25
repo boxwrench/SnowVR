@@ -64,7 +64,8 @@ export function canyonWall(x: number, z: number): number {
   if (present === 0) return 0
   const halfWidth = 14 - 5 * ease(162, 182, z)
   const outside = Math.abs(x - gullyCentre(z)) - halfWidth
-  return present * clamp01(outside / 7)
+  // Eased, because a sharp crease at the foot draws as saw teeth on the mesh.
+  return present * ease(-0.5, 8, outside)
 }
 
 function groundHeight(x: number, z: number): number {
@@ -77,6 +78,9 @@ function groundHeight(x: number, z: number): number {
   let height = -SLOPE * (z - level)
     + noise(x * 0.03, z * 0.035, 3.7) * 1.6 * calmNearChasm
     + noise(x * 0.11, z * 0.11, 1.2) * 0.45 * calmNearChasm
+    // Wind-laid dunes, whose shaded sides give open snow its shape.
+    + noise(x * 0.05, z * 0.075, 2.4) * 6 * ease(0, 8, offLine) * calmNearChasm
+    + noise(x * 0.05, z * 0.06, 9.6) * 1.5 * calmNearChasm
   if (wild > 0) {
     height += wild * Math.pow(Math.abs(noise(x * 0.02, z * 0.02, 0.5)), 1.4) * 13 * calmNearChasm
   }

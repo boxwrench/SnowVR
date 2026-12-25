@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useXR, useXRInputSourceState, XROrigin } from '@react-three/xr'
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { AVAILABLE_SPELLS, type SpellEffect } from '../experiments/SpellManager'
 import type { SprayMotion } from '../environment/SnowSpray'
@@ -16,7 +16,9 @@ import {
   CARVE_MIN_RADIUS,
   CARVE_TRAIL_OFFSET,
 } from '../snow/brushCaps'
-import { TERRAIN_HALF_SIZE } from '../snow/terrainMath'
+import { COURSE } from '../course/courseProfile'
+import { createRunCycle, stepRunCycle } from '../course/runCycle'
+import { installTestHook } from '../ui/testHook'
 import {
   createMovementKeyState,
   resetMovementKeys,
@@ -25,11 +27,6 @@ import {
   updateMovementKey,
   type SurferTelemetry,
 } from './inputState'
-import {
-  createLoopTransitionState,
-  rebaseLoopCoordinate,
-  stepLoopTransition,
-} from './loopTransition'
 import { getXrChaseYaw } from './chaseCamera'
 import { createContactShadowMaterial } from './contactShadowMaterial'
 import { resolveTerrainAim } from './terrainAim'
@@ -80,7 +77,7 @@ export function SnowSurferController({
   const velocity = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0))
   const heading = useRef<number>(0) // Yaw angle in radians
   const bankRoll = useRef<number>(0) // Roll angle for turning lean
-  const loopTransition = useRef(createLoopTransitionState())
+  const runCycle = useRef(createRunCycle())
   const terrainNormal = useRef(new THREE.Vector3(0, 1, 0))
   const iceTravelDirection = useRef(new THREE.Vector3(0, 0, 1))
 
@@ -160,6 +157,23 @@ export function SnowSurferController({
 
   useEffect(() => () => onVrCastingChange?.(false), [onVrCastingChange])
 
+  /** Puts the rider at rest, facing downhill, with the camera already behind. */
+  const placeRider = useCallback((x: number, z: number) => {
+    position.current.set(x, deformationField.getHeight(x, z) + 0.1, z)
+    velocity.current.set(0, 0, 0)
+    heading.current = 0
+    bankRoll.current = 0
+    if (sprayMotionRef.current) sprayMotionRef.current.loops += 1
+    xrOriginPos.current.set(x, position.current.y + 3.2, z - 6.5)
+    xrOriginYaw.current = getXrChaseYaw(0)
+    if (session === undefined) {
+      camera.position.copy(xrOriginPos.current)
+      camera.lookAt(x, position.current.y + 1.4, z + 5)
+    }
+  }, [camera, deformationField, session, sprayMotionRef])
+
+  useEffect(() => installTestHook({ teleport: placeRider }), [placeRider])
+
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
 
@@ -188,6 +202,10 @@ export function SnowSurferController({
     if (keys.current.forward) forwardInput = 1.0
     if (keys.current.backward) forwardInput = -0.5
 
+    // The run ends at the village: coast to a stop.
+    const finished = position.current.z >= COURSE.finishZ
+    if (finished) forwardInput = 0
+
     if (questInput.casting !== lastVrCasting.current) {
       lastVrCasting.current = questInput.casting
       onVrCastingChange?.(questInput.casting)
@@ -207,7 +225,7 @@ export function SnowSurferController({
     const turnSpeed = 3.0 * dt
     const maxSpeed = getSurfaceMaxSpeed(boostInput, iceBoostFactor)
     const accelRate = (boostInput ? 40.0 : 25.0) * dt
-    const frictionFactor = Math.exp(-getSurfaceFriction(iceBoostFactor, wetness) * dt)
+    const frictionFactor = Math.exp(-(getSurfaceFriction(iceBoostFactor, wetness) + (finished ? 3 : 0)) * dt)
 
     heading.current += turnInput * turnSpeed
     const targetBank = turnInput * -0.4
@@ -246,26 +264,14 @@ export function SnowSurferController({
     position.current.addScaledVector(velocity.current, dt)
     position.current.x = THREE.MathUtils.clamp(position.current.x, -56, 56)
 
-    // Mask the endless-run coordinate rebase before it happens.
-    const transition = stepLoopTransition(loopTransition.current, dt, position.current.z)
-    loopTransition.current = transition.state
-    if (transition.shouldRebase) {
-      if (sprayMotionRef.current) sprayMotionRef.current.loops += 1
-      position.current.z = rebaseLoopCoordinate(position.current.z)
-      if (session !== undefined) {
-        xrOriginPos.current.z = rebaseLoopCoordinate(xrOriginPos.current.z)
-        if (xrOriginRef.current) {
-          xrOriginRef.current.position.z = rebaseLoopCoordinate(xrOriginRef.current.position.z)
-        }
-      } else {
-        camera.position.z = rebaseLoopCoordinate(camera.position.z)
-      }
-    }
+    // Rest at the village, then start again from the top behind a fade.
+    stepRunCycle(runCycle.current, dt, position.current.z, boostInput)
+    if (runCycle.current.restartNow) placeRider(0, 0)
     if (transitionVeilMaterialRef.current) {
-      transitionVeilMaterialRef.current.opacity = transition.opacity
+      transitionVeilMaterialRef.current.opacity = runCycle.current.opacity
     }
     if (transitionVeilRef.current) {
-      transitionVeilRef.current.visible = transition.opacity > 0
+      transitionVeilRef.current.visible = runCycle.current.opacity > 0
       camera.getWorldPosition(transitionVeilRef.current.position)
     }
 
@@ -329,7 +335,6 @@ export function SnowSurferController({
         moveDir,
         deformationField.getHeight,
         aimTargetPos.current,
-        { terrainHalfSize: TERRAIN_HALF_SIZE },
       )
     } else {
       raycaster.setFromCamera(pointer, camera)
@@ -442,7 +447,7 @@ export function SnowSurferController({
         />
       )}
 
-      {/* Camera-following whiteout masks the instant terrain-loop rebase in desktop and XR. */}
+      {/* Camera-following whiteout covers the return to the top in desktop and XR. */}
       <mesh
         ref={transitionVeilRef}
         frustumCulled={false}

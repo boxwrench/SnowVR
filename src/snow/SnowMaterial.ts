@@ -11,39 +11,50 @@ const snowVertexShader = `
 #include <fog_pars_vertex>
 
 uniform sampler2D uDeformationMap;
-uniform sampler2D uTerrainHeightMap;
-uniform sampler2D uTerrainGradientMap;
+uniform sampler2D uCourseMap;
+uniform sampler2D uCourseGradient;
 uniform float uDisplacementScale;
-uniform float uTerrainGridSize;
+uniform vec2 uCourseSize; // Columns and rows in the course map
+uniform float uWindowRow; // Course row at the window's downhill edge
 uniform float uTerrainWorldSize;
 
 varying vec2 vUv;
 varying vec3 vWorldPosition;
 varying vec2 vBaseSlope;
+varying vec2 vDriftPowder;
 
-vec2 terrainTexelUv(vec2 planeUv) {
-  return (clamp(planeUv, 0.0, 1.0) * (uTerrainGridSize - 1.0) + 0.5)
-    / uTerrainGridSize;
+const float SEGMENTS = 256.0;
+
+// Plane V and course rows both rise uphill.
+vec2 courseUv(vec2 windowUv) {
+  return (windowUv * SEGMENTS + vec2(0.0, uWindowRow) + 0.5) / uCourseSize;
 }
 
 ${deformationHeightChunk}
 
 void main() {
-  vUv = uv;
+  // The mesh has one extra ring of cells, folded down into a skirt that hides
+  // hairline cracks where the window meets the coarser ground.
+  vec2 stretched = (uv * (SEGMENTS + 2.0) - 1.0) / SEGMENTS;
+  vec2 windowUv = clamp(stretched, 0.0, 1.0);
+  bool skirt = distance(stretched, windowUv) > 0.5 / SEGMENTS;
+  vUv = windowUv;
 
   // R = depression, G = raised snow, B = ice, A = wetness
-  vec4 deform = texture2D(uDeformationMap, uv);
-  float naturalHeight = texture2D(uTerrainHeightMap, terrainTexelUv(uv)).r;
+  vec4 deform = texture2D(uDeformationMap, windowUv);
+  vec4 course = texture2D(uCourseMap, courseUv(windowUv));
+  float naturalHeight = course.r - (skirt ? 2.0 : 0.0);
+  vDriftPowder = course.ga;
 
   // Displace local Z (which maps to World Y when plane is rotated [-PI/2, 0, 0])
-  vec3 displacedPosition = position;
+  vec3 displacedPosition = vec3((windowUv - 0.5) * uTerrainWorldSize, 0.0);
   displacedPosition.z += naturalHeight + sampleDeformationHeight(deform) * uDisplacementScale;
   vWorldPosition = (modelMatrix * vec4(displacedPosition, 1.0)).xyz;
 
   // Precomputed central differences of the base terrain, as a true slope.
   // Deformation slope is added per pixel in the fragment shader.
-  float worldStep = uTerrainWorldSize / (uTerrainGridSize - 1.0);
-  vBaseSlope = texture2D(uTerrainGradientMap, terrainTexelUv(uv)).rg / (2.0 * worldStep);
+  float worldStep = uTerrainWorldSize / SEGMENTS;
+  vBaseSlope = texture2D(uCourseGradient, courseUv(windowUv)).rg / (2.0 * worldStep);
 
   // fog_vertex reads this exact name; without it the program never links.
   vec4 mvPosition = modelViewMatrix * vec4(displacedPosition, 1.0);
@@ -70,11 +81,11 @@ uniform float uGlintIntensity;
 varying vec2 vUv;
 varying vec3 vWorldPosition;
 varying vec2 vBaseSlope;
+varying vec2 vDriftPowder; // Metres of removable drift, and depth of loose powder
 
 ${deformationHeightChunk}
 
 const float DEFORMATION_TEXEL = 1.0 / 1024.0;
-// Matches uWindVector in the deformation simulation.
 const vec2 WIND = vec2(0.9578, 0.2873);
 
 // Every pattern below is a function of world position only. Anything tied to
@@ -238,7 +249,8 @@ void main() {
   albedo = mix(albedo, uDeepIceColor * 0.9, wetness * 0.45);
   // Rock shows only where the mountain itself is steep, never on snow a power raised.
   float baseSteepness = 1.0 - 1.0 / sqrt(1.0 + dot(vBaseSlope, vBaseSlope));
-  albedo = mix(albedo, uRockColor * (0.8 + 0.4 * drift), smoothstep(0.35, 0.6, baseSteepness));
+  albedo = mix(albedo, uRockColor * (0.8 + 0.4 * drift), 
+    smoothstep(0.35, 0.6, baseSteepness) * (1.0 - smoothstep(0.05, 0.4, vDriftPowder.x)));
 
   vec3 color = shadeSnow(albedo, surfaceNormal, L, V, shadow, cavity, thinness);
 
@@ -276,9 +288,8 @@ void main() {
 `
 
 export function createSnowMaterial(
-  terrainHeightMap: THREE.DataTexture,
-  terrainGradientMap: THREE.DataTexture,
-  terrainGridSize: number,
+  courseMap: THREE.DataTexture,
+  courseGradient: THREE.DataTexture,
   terrainWorldSize: number,
 ): THREE.ShaderMaterial {
   const material = new THREE.ShaderMaterial({
@@ -291,10 +302,11 @@ export function createSnowMaterial(
         uDeformationMap: { value: null },
         uShadowMap: { value: null },
         uRiderPosition: { value: new THREE.Vector3(0, -1000, 0) },
-        uTerrainHeightMap: { value: null },
-        uTerrainGradientMap: { value: null },
+        uCourseMap: { value: null },
+        uCourseGradient: { value: null },
         uDisplacementScale: { value: 1.0 },
-        uTerrainGridSize: { value: terrainGridSize },
+        uCourseSize: { value: new THREE.Vector2(courseMap.image.width, courseMap.image.height) },
+        uWindowRow: { value: 0 },
         uTerrainWorldSize: { value: terrainWorldSize },
         uDeepIceColor: { value: new THREE.Color(DEEP_ICE_COLOR) },
         uRockColor: { value: new THREE.Color(ROCK_COLOR) },
@@ -310,8 +322,8 @@ export function createSnowMaterial(
 
   // UniformsUtils.merge deep-clones uniform values, so the caller's texture is
   // attached after the merge to guarantee identity.
-  material.uniforms.uTerrainHeightMap.value = terrainHeightMap
-  material.uniforms.uTerrainGradientMap.value = terrainGradientMap
+  material.uniforms.uCourseMap.value = courseMap
+  material.uniforms.uCourseGradient.value = courseGradient
 
   return material
 }

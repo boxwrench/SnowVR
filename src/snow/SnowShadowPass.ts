@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { getSunDirection } from '../environment/atmosphereConfig'
 import { withPreservedRenderTarget } from '../rendering/renderTargetState'
 import { deformationHeightChunk } from './deformationHeightChunk'
-import { TERRAIN_GRID_SIZE, TERRAIN_HALF_SIZE, TERRAIN_SIZE } from './terrainMath'
+import { getCourseHeight } from '../course/courseMap'
+import { windowRow } from './snowWindow'
+import { TERRAIN_HALF_SIZE, TERRAIN_SEGMENTS, TERRAIN_SIZE } from './terrainMath'
 
 const MARCH_STEPS = 40
 const FIRST_STEP = 0.35
@@ -47,31 +49,38 @@ void main() {
 }
 `
 
-/** Flattens base terrain and deformation into one filterable height texture. */
+/**
+ * Flattens ground, props and deformation into one filterable height texture.
+ * R is what casts a shadow and G is the ground that receives it. Heights are
+ * relative to the window's centre, which keeps them small enough for half floats.
+ */
 const heightFragmentShader = `
-uniform sampler2D uHeightMap;
+uniform sampler2D uCourseMap;
 uniform sampler2D uDeformationMap;
+uniform vec2 uCourseSize;
+uniform float uWindowRow;
+uniform float uBaseHeight;
 varying vec2 vUv;
 ${deformationHeightChunk}
 
-// The base map is nearest-filtered: float textures are not reliably filterable.
-float baseHeight(vec2 uv) {
-  float cells = ${(TERRAIN_GRID_SIZE - 1).toFixed(1)};
-  vec2 grid = uv * cells;
-  vec2 cell = min(floor(grid), cells - 1.0);
+// The course map is nearest-filtered: float textures are not reliably filterable.
+vec2 baseHeight(vec2 uv) {
+  vec2 grid = uv * ${TERRAIN_SEGMENTS.toFixed(1)};
+  vec2 cell = min(floor(grid), ${(TERRAIN_SEGMENTS - 1).toFixed(1)});
   vec2 f = grid - cell;
-  vec2 origin = (cell + 0.5) / ${TERRAIN_GRID_SIZE.toFixed(1)};
-  float texel = 1.0 / ${TERRAIN_GRID_SIZE.toFixed(1)};
+  vec2 origin = (cell + vec2(0.0, uWindowRow) + 0.5) / uCourseSize;
+  vec2 texel = 1.0 / uCourseSize;
   return mix(
-    mix(texture2D(uHeightMap, origin).r, texture2D(uHeightMap, origin + vec2(texel, 0.0)).r, f.x),
-    mix(texture2D(uHeightMap, origin + vec2(0.0, texel)).r, texture2D(uHeightMap, origin + texel).r, f.x),
+    mix(texture2D(uCourseMap, origin).rb, texture2D(uCourseMap, origin + vec2(texel.x, 0.0)).rb, f.x),
+    mix(texture2D(uCourseMap, origin + vec2(0.0, texel.y)).rb, texture2D(uCourseMap, origin + texel).rb, f.x),
     f.y
   );
 }
 
 void main() {
-  float height = baseHeight(vUv) + sampleDeformationHeight(texture2D(uDeformationMap, vUv));
-  gl_FragColor = vec4(height, 0.0, 0.0, 1.0);
+  vec2 base = baseHeight(vUv);
+  float ground = base.x - uBaseHeight + sampleDeformationHeight(texture2D(uDeformationMap, vUv));
+  gl_FragColor = vec4(ground + base.y, ground, 0.0, 1.0);
 }
 `
 
@@ -85,7 +94,7 @@ void main() {
   float slope = uSunDirection.y / horizontal;
   // Plane UV V runs opposite world Z.
   vec2 sunUv = vec2(uSunDirection.x, -uSunDirection.z) / horizontal / ${TERRAIN_SIZE.toFixed(1)};
-  float start = texture2D(uCombinedHeight, vUv).r;
+  float start = texture2D(uCombinedHeight, vUv).g;
   float lit = 1.0;
   float distance = ${FIRST_STEP.toFixed(3)};
   for (int i = 0; i < ${MARCH_STEPS}; i++) {
@@ -109,7 +118,7 @@ export class SnowShadowPass {
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private readonly quad: THREE.Mesh
 
-  public constructor(heightMap: THREE.Texture, resolution = 512) {
+  public constructor(courseMap: THREE.DataTexture, resolution = 512) {
     const options: THREE.RenderTargetOptions = {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
@@ -123,7 +132,13 @@ export class SnowShadowPass {
     this.heightMaterial = new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader: heightFragmentShader,
-      uniforms: { uHeightMap: { value: heightMap }, uDeformationMap: { value: null } },
+      uniforms: {
+        uCourseMap: { value: courseMap },
+        uCourseSize: { value: new THREE.Vector2(courseMap.image.width, courseMap.image.height) },
+        uDeformationMap: { value: null },
+        uWindowRow: { value: 0 },
+        uBaseHeight: { value: 0 },
+      },
     })
     this.shadowMaterial = new THREE.ShaderMaterial({
       vertexShader,
@@ -142,7 +157,9 @@ export class SnowShadowPass {
     return this.shadowTarget.texture
   }
 
-  public render(renderer: THREE.WebGLRenderer, deformation: THREE.Texture): void {
+  public render(renderer: THREE.WebGLRenderer, deformation: THREE.Texture, centreZ: number): void {
+    this.heightMaterial.uniforms.uWindowRow.value = windowRow(centreZ)
+    this.heightMaterial.uniforms.uBaseHeight.value = getCourseHeight(0, centreZ)
     this.heightMaterial.uniforms.uDeformationMap.value = deformation
     withPreservedRenderTarget(renderer, () => {
       this.quad.material = this.heightMaterial

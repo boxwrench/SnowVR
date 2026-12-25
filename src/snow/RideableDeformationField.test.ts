@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { getTerrainHeight } from './terrainMath'
+import { getCourseHeight } from '../course/courseMap'
 import {
   RideableDeformationField,
   type RideableDeformationBrush,
@@ -25,21 +25,21 @@ describe('rideable deformation field', () => {
     const field = new RideableDeformationField()
     field.update(1 / 72, brush({ depth: 1 }), 0)
 
-    expect(field.getHeight(0, 0)).toBeLessThan(getTerrainHeight(0, 0))
+    expect(field.getHeight(0, 0)).toBeLessThan(getCourseHeight(0, 0))
   })
 
   it('raises the ride surface for mound spells', () => {
     const field = new RideableDeformationField()
     field.update(1 / 72, brush({ depth: -1 }), 0)
 
-    expect(field.getHeight(0, 0)).toBeGreaterThan(getTerrainHeight(0, 0))
+    expect(field.getHeight(0, 0)).toBeGreaterThan(getCourseHeight(0, 0))
   })
 
   it('records persistent ice without changing surface elevation', () => {
     const field = new RideableDeformationField()
     field.update(1 / 72, brush({ ice: 1 }), 0)
 
-    expect(field.getHeight(0, 0)).toBeCloseTo(getTerrainHeight(0, 0))
+    expect(field.getHeight(0, 0)).toBeCloseTo(getCourseHeight(0, 0))
     expect(field.getIce(0, 0)).toBeGreaterThan(0.5)
   })
 
@@ -47,7 +47,7 @@ describe('rideable deformation field', () => {
     const field = new RideableDeformationField()
     field.update(1 / 72, brush({ depth: 1, affectsRide: false }), 0)
 
-    expect(field.getHeight(0, 0)).toBeCloseTo(getTerrainHeight(0, 0))
+    expect(field.getHeight(0, 0)).toBeCloseTo(getCourseHeight(0, 0))
   })
 
   it('includes deformation in the sampled terrain normal', () => {
@@ -60,8 +60,8 @@ describe('rideable deformation field', () => {
     const baseNormal = new THREE.Vector3()
     const deformedNormal = field.getNormal(0, 0, new THREE.Vector3())
     const eps = 120 / 256
-    const dx = (getTerrainHeight(eps, 0) - getTerrainHeight(-eps, 0)) / (2 * eps)
-    const dz = (getTerrainHeight(0, eps) - getTerrainHeight(0, -eps)) / (2 * eps)
+    const dx = (getCourseHeight(eps, 0) - getCourseHeight(-eps, 0)) / (2 * eps)
+    const dz = (getCourseHeight(0, eps) - getCourseHeight(0, -eps)) / (2 * eps)
     baseNormal.set(-dx, 1, -dz).normalize()
 
     expect(deformedNormal.angleTo(baseNormal)).toBeGreaterThan(0.05)
@@ -121,7 +121,7 @@ describe('rideable deformation field', () => {
     const field = new RideableDeformationField()
     field.update(1 / 72, brush({ depth: -1, ice: 1, wetness: 1 }), 0)
     field.clear()
-    expect(field.getHeight(0, 0)).toBe(getTerrainHeight(0, 0))
+    expect(field.getHeight(0, 0)).toBe(getCourseHeight(0, 0))
     expect(field.getIce(0, 0)).toBe(0)
     expect(field.getWetness(0, 0)).toBe(0)
   })

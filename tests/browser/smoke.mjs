@@ -14,11 +14,11 @@ import { chromium } from 'playwright'
 import { preview } from 'vite'
 
 const USE_GPU = process.env.SNOWVR_GPU === '1'
-const SHOT_DIR = `.review-tmp/stage1/${USE_GPU ? 'gpu' : 'software'}`
+const SHOT_DIR = `.review-tmp/stage2/${USE_GPU ? 'gpu' : 'software'}`
 // Software rendering is CPU-bound, so small CI machines run fewer pages at once.
 const PARALLEL_PAGES = USE_GPU ? 8 : Math.max(1, Math.floor(availableParallelism() / 3))
 // A smaller frame keeps software rendering quick; the checks are proportional.
-const VIEWPORT = USE_GPU ? { width: 960, height: 540 } : { width: 640, height: 360 }
+const VIEWPORT = USE_GPU ? { width: 960, height: 540 } : { width: 480, height: 270 }
 const GPU_ARGS = USE_GPU
   ? ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist']
   : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
@@ -209,6 +209,31 @@ const SCENARIOS = {
     assert(Math.abs(after.gpu) < 0.3 && Math.abs(after.cpu) < 0.3,
       `snow should reset together: seen ${after.gpu}, ridden ${after.cpu}`)
   },
+  /** A shape must survive the window sliding past it after the snow has gone idle. */
+  async scroll(page) {
+    await page.keyboard.press('4')
+    await page.mouse.move(VIEWPORT.width * 0.44, VIEWPORT.height * 0.55)
+    await hold(page, 'e', 0.8)
+    const target = await page.evaluate(() => window.__snowvr.brushPosition())
+    await page.keyboard.up('e')
+    const sample = () => page.evaluate(([x, z]) => {
+      const samples = []
+      for (let offset = -4; offset <= 4; offset += 0.5) samples.push(window.__snowvr.sampleSnow(x + offset, z))
+      return samples
+    }, target)
+    // Leaves the simulation suspended, so only the scroll itself can move snow.
+    await play(page, 0.1)
+    await page.evaluate(() => window.__snowvr.settle(4))
+    const before = await sample()
+    await page.evaluate(() => window.__snowvr.teleport(0, 32))
+    await play(page, 0.4)
+    const after = await sample()
+    const moved = Math.max(...after.map((s, i) => Math.max(Math.abs(s.gpu - before[i].gpu), Math.abs(s.cpu - before[i].cpu))))
+    const tallest = Math.max(...after.map((s) => s.gpu))
+    console.log(`  after scrolling: shape changed by ${moved.toFixed(3)} m, tallest ${tallest.toFixed(2)} m`)
+    assert(tallest > 0.5, 'the shape vanished when the window moved')
+    assert(moved < 0.02, 'the shape changed when the window moved')
+  },
   async cast(page) {
     await hold(page, 'e', 1)
     assert(await casting(page) === 'true', `holding E should cast, data-casting=${await casting(page)}`)
@@ -216,6 +241,15 @@ const SCENARIOS = {
     await play(page, 0.2)
     assert(await casting(page) === 'false', 'losing focus should stop casting')
   },
+}
+
+/** Fixed viewpoints along the run, to be opened and looked at. */
+// They are for the eye, so the slow software renderer skips them.
+for (const z of !USE_GPU ? [] : [100, 140, 172, 235, 306, 372, 430]) {
+  SCENARIOS[`view${z}`] = async (page) => {
+    await page.evaluate((to) => window.__snowvr.teleport(0, to), z)
+    await play(page, 0.6)
+  }
 }
 
 async function runScenario(browser, baseUrl, name, act) {
@@ -257,12 +291,14 @@ try {
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [name, act] = next
-      results.push([name, await runScenario(browser, baseUrl, name, act)])
+      const started = Date.now()
+      const problems = await runScenario(browser, baseUrl, name, act)
+      results.push([name, problems, Math.round((Date.now() - started) / 1000)])
     }
   }
   await Promise.all(Array.from({ length: PARALLEL_PAGES }, worker))
-  for (const [name, problems] of results) {
-    console.log(`${problems.length === 0 ? 'PASS' : 'FAIL'} ${name}`)
+  for (const [name, problems, seconds] of results) {
+    console.log(`${problems.length === 0 ? 'PASS' : 'FAIL'} ${name} (${seconds} s)`)
     for (const problem of problems) console.log(`  ${problem}`)
     if (problems.length > 0) process.exitCode = 1
   }

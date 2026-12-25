@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { TERRAIN_HALF_SIZE } from '../snow/terrainMath'
-import { FAR_TERRAIN_HALF_SIZE } from './farTerrainGeometry'
+import { FAR_TERRAIN_HALF_WIDTH } from './farTerrainGeometry'
 import {
   FOG_FAR,
   FOG_NEAR,
@@ -23,7 +23,7 @@ describe('shared atmosphere framing', () => {
 
   it('keeps the rideable patch clear and finishes fogging near the peaks', () => {
     expect(FOG_NEAR).toBeGreaterThanOrEqual(TERRAIN_HALF_SIZE)
-    expect(FOG_FAR).toBeGreaterThan(FAR_TERRAIN_HALF_SIZE)
+    expect(FOG_FAR).toBeGreaterThan(FAR_TERRAIN_HALF_WIDTH)
     expect(FOG_FAR).toBeLessThan(NEAR_PEAK_RADIUS + 200)
   })
 

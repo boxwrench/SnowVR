@@ -28,7 +28,7 @@ export const SHADE_COLOR = '#7a9fdc'
 /** Shared by the renderer and the fog colour, which must agree. */
 export const EXPOSURE = 0.9
 export const DEEP_ICE_COLOR = '#024773'
-export const ROCK_COLOR = '#2d3138'
+export const ROCK_COLOR = '#6b6e78'
 
 /** Linear fog range, in metres, shared by every fogged material. */
 export const FOG_NEAR = 60

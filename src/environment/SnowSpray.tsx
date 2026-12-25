@@ -13,7 +13,7 @@ export interface SprayMotion {
   /** World velocity. In a skidding turn this lags behind the heading. */
   velocityX: number
   velocityZ: number
-  /** Rises each time the run loops and the rider is moved back uphill. */
+  /** Rises each time the rider is moved, so old spray can be dropped. */
   loops: number
 }
 

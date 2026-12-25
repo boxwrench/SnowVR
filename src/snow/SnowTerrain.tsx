@@ -1,17 +1,18 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import {
+  COURSE_COLUMNS,
+  COURSE_GRADIENT,
+  COURSE_MAP,
+  COURSE_ROWS,
+} from '../course/courseMap'
 import { installTestHook } from '../ui/testHook'
 import { SnowDeformationBuffer } from './SnowDeformationBuffer'
 import { createSnowMaterial } from './SnowMaterial'
 import { SnowShadowPass } from './SnowShadowPass'
-import {
-  TERRAIN_GRADIENT_DATA,
-  TERRAIN_GRID_SIZE,
-  TERRAIN_HEIGHT_DATA,
-  TERRAIN_SEGMENTS,
-  TERRAIN_SIZE,
-} from './terrainMath'
+import { windowCentreFor, windowRow } from './snowWindow'
+import { TERRAIN_SEGMENTS, TERRAIN_SIZE } from './terrainMath'
 import { RideableDeformationField } from './RideableDeformationField'
 import {
   createDeformationActivityState,
@@ -44,6 +45,19 @@ export function createIdleBrush(): BrushState {
 
 const IDLE_BRUSH = createIdleBrush()
 
+function createCourseTexture(
+  data: Float32Array<ArrayBuffer>,
+  format: THREE.PixelFormat,
+): THREE.DataTexture {
+  const texture = new THREE.DataTexture(data, COURSE_COLUMNS, COURSE_ROWS, format, THREE.FloatType)
+  // Sampled at exact texel centres; float textures are not reliably filterable.
+  texture.minFilter = THREE.NearestFilter
+  texture.magFilter = THREE.NearestFilter
+  texture.generateMipmaps = false
+  texture.needsUpdate = true
+  return texture
+}
+
 interface SnowTerrainProps {
   readonly brushRef: React.RefObject<BrushState>
   readonly windDecay: number
@@ -67,58 +81,23 @@ export function SnowTerrain({
 
   // 1024x1024 Quest-optimized deformation FBO buffer
   const deformationBuffer = useMemo(() => new SnowDeformationBuffer(1024), [])
-  const terrainHeightMap = useMemo(() => {
-    const texture = new THREE.DataTexture(
-      TERRAIN_HEIGHT_DATA,
-      TERRAIN_GRID_SIZE,
-      TERRAIN_GRID_SIZE,
-      THREE.RedFormat,
-      THREE.FloatType,
-    )
-    texture.minFilter = THREE.NearestFilter
-    texture.magFilter = THREE.NearestFilter
-    texture.wrapS = THREE.ClampToEdgeWrapping
-    texture.wrapT = THREE.ClampToEdgeWrapping
-    texture.generateMipmaps = false
-    texture.needsUpdate = true
-    return texture
-  }, [])
-
-  const terrainGradientMap = useMemo(() => {
-    const texture = new THREE.DataTexture(
-      TERRAIN_GRADIENT_DATA,
-      TERRAIN_GRID_SIZE,
-      TERRAIN_GRID_SIZE,
-      THREE.RGBAFormat,
-      THREE.FloatType,
-    )
-    texture.minFilter = THREE.NearestFilter
-    texture.magFilter = THREE.NearestFilter
-    texture.wrapS = THREE.ClampToEdgeWrapping
-    texture.wrapT = THREE.ClampToEdgeWrapping
-    texture.generateMipmaps = false
-    texture.needsUpdate = true
-    return texture
-  }, [])
-
+  const courseMap = useMemo(() => createCourseTexture(COURSE_MAP, THREE.RGBAFormat), [])
+  const courseGradient = useMemo(() => createCourseTexture(COURSE_GRADIENT, THREE.RGFormat), [])
   const snowMaterial = useMemo(
-    () =>
-      createSnowMaterial(
-        terrainHeightMap,
-        terrainGradientMap,
-        TERRAIN_GRID_SIZE,
-        TERRAIN_SIZE,
-      ),
-    [terrainGradientMap, terrainHeightMap],
+    () => createSnowMaterial(courseMap, courseGradient, TERRAIN_SIZE),
+    [courseGradient, courseMap],
   )
 
-  const shadowPass = useMemo(() => new SnowShadowPass(terrainHeightMap), [terrainHeightMap])
+  const shadowPass = useMemo(() => new SnowShadowPass(courseMap), [courseMap])
   const shadowFrame = useRef(0)
   const shadowStale = useRef(true)
 
   // The GPU field starts empty here, including after a lost WebGL context, so
   // the snow the board rides has to start empty with it.
-  useEffect(() => deformationField.clear(), [deformationBuffer, deformationField])
+  useEffect(() => {
+    deformationField.clear()
+    deformationField.centreZ = deformationBuffer.centreZ
+  }, [deformationBuffer, deformationField])
 
   const gameTime = useRef(0)
   useEffect(() => installTestHook({
@@ -140,6 +119,8 @@ export function SnowTerrain({
         deformationBuffer.update(gl, 1 / 72, IDLE_BRUSH, windDecay)
         deformationField.update(1 / 72, IDLE_BRUSH, windDecay)
       }
+      // Leaves the simulation suspended, as it would be after this long at rest.
+      activity.current = createDeformationActivityState()
     },
   }), [brushRef, camera, deformationBuffer, deformationField, gl, windDecay])
 
@@ -147,15 +128,26 @@ export function SnowTerrain({
     return () => {
       shadowPass.dispose()
       deformationBuffer.dispose()
-      terrainHeightMap.dispose()
-      terrainGradientMap.dispose()
+      courseMap.dispose()
+      courseGradient.dispose()
       snowMaterial.dispose()
     }
-  }, [deformationBuffer, shadowPass, snowMaterial, terrainGradientMap, terrainHeightMap])
+  }, [courseGradient, courseMap, deformationBuffer, shadowPass, snowMaterial])
 
   useFrame((_, delta) => {
     gameTime.current += Math.min(delta, 0.05)
     const brush = brushRef.current ?? IDLE_BRUSH
+
+    // Both copies of the snow slide together, whether or not either is active.
+    const centreZ = windowCentreFor(riderPositionRef.current?.z ?? 0, deformationBuffer.centreZ)
+    if (centreZ !== deformationBuffer.centreZ) {
+      deformationBuffer.scrollTo(gl, centreZ)
+      deformationField.scrollTo(centreZ)
+      shadowStale.current = true
+      shadowFrame.current = 1
+    }
+    meshRef.current?.position.setZ(centreZ)
+    snowMaterial.uniforms.uWindowRow.value = windowRow(centreZ)
 
     // The GPU deformation texture and the CPU collision mirror are two views of
     // one simulation, so they must be suspended and resumed together. Gating
@@ -179,7 +171,7 @@ export function SnowTerrain({
     shadowFrame.current += 1
     if (activityStep.shouldSimulate) shadowStale.current = true
     if (shadowStale.current && (!activityStep.shouldSimulate || shadowFrame.current % 2 === 0)) {
-      shadowPass.render(gl, deformationBuffer.texture)
+      shadowPass.render(gl, deformationBuffer.texture, centreZ)
       shadowStale.current = false
     }
 
@@ -197,11 +189,11 @@ export function SnowTerrain({
     <mesh
       ref={meshRef}
       rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, 0, 0]}
+      frustumCulled={false}
       material={snowMaterial}
     >
-      {/* 256x256 Quest 3 balanced vertex grid (65k vertices) */}
-      <planeGeometry args={[TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS]} />
+      {/* 256x256 cells for Quest 3, plus one ring that folds down as a skirt */}
+      <planeGeometry args={[TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEGMENTS + 2, TERRAIN_SEGMENTS + 2]} />
     </mesh>
   )
 }

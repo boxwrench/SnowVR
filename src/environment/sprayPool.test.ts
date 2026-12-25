@@ -59,7 +59,7 @@ describe('spray pool', () => {
     expect(slow.positions[0]).toBeGreaterThan(0)
   })
 
-  it('empties at once, so spray never streaks across a loop of the run', () => {
+  it('empties at once, so spray never streaks when the rider is moved', () => {
     const pool = new SprayPool(5, steady)
     pool.emit(5, ORIGIN, UP, 0)
     pool.clear()

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { getCourseHeight } from '../course/courseMap'
 import { applyCapped } from './brushCaps'
 import {
   createDecaySchedule,
@@ -7,7 +8,7 @@ import {
 } from './decaySchedule'
 import { getReferenceFrameScale } from './simulationTiming'
 import { MAX_SLIDE_RATE, slideStep } from './slide'
-import { getTerrainHeight, TERRAIN_SIZE } from './terrainMath'
+import { TERRAIN_SIZE } from './terrainMath'
 
 const DEFAULT_RESOLUTION = 257
 const DEPRESSION_HEIGHT_SCALE = 1.2
@@ -49,6 +50,8 @@ export class RideableDeformationField {
   public readonly wetness: Float32Array
   public readonly scratch: Float32Array
   private decay = createDecaySchedule()
+  /** World z at the middle of the window. */
+  public centreZ = 0
   /** Rows holding raised snow as of the last decay tick; empty when first > last. */
   private firstRaisedRow = 0
   private lastRaisedRow = -1
@@ -69,6 +72,32 @@ export class RideableDeformationField {
     this.ice.fill(0)
     this.wetness.fill(0)
     this.decay = createDecaySchedule()
+  }
+
+  /**
+   * Slides the window along the run. Snow keeps its place in the world; rows
+   * entering the window are untouched and rows leaving it are forgotten.
+   * `centreZ` must be a whole number of cells from the last one.
+   */
+  public scrollTo(centreZ: number): void {
+    const rows = Math.round(((centreZ - this.centreZ) / TERRAIN_SIZE) * (this.resolution - 1))
+    this.centreZ = centreZ
+    if (rows === 0) return
+    if (Math.abs(rows) >= this.resolution) {
+      this.clear()
+      return
+    }
+    const moved = Math.abs(rows) * this.resolution
+    for (const channel of [this.depression, this.berm, this.ice, this.wetness]) {
+      // Row 0 is the downhill edge, so moving downhill pushes snow to higher rows.
+      if (rows > 0) {
+        channel.copyWithin(moved, 0, channel.length - moved)
+        channel.fill(0, 0, moved)
+      } else {
+        channel.copyWithin(0, moved)
+        channel.fill(0, channel.length - moved)
+      }
+    }
   }
 
   public update(
@@ -97,7 +126,7 @@ export class RideableDeformationField {
   }
 
   public readonly getHeight = (x: number, z: number): number => (
-    getTerrainHeight(x, z) + this.getHeightOffset(x, z)
+    getCourseHeight(x, z) + this.getHeightOffset(x, z)
   )
 
   public getHeightOffset(x: number, z: number): number {
@@ -128,7 +157,7 @@ export class RideableDeformationField {
     const outerRadius = brush.depth >= 0 ? radius * 1.6 : radius
     const cellsPerMetre = (this.resolution - 1) / TERRAIN_SIZE
     const centerColumn = (brush.pos.x / TERRAIN_SIZE + 0.5) * (this.resolution - 1)
-    const centerRow = (0.5 - brush.pos.y / TERRAIN_SIZE) * (this.resolution - 1)
+    const centerRow = (0.5 - (brush.pos.y - this.centreZ) / TERRAIN_SIZE) * (this.resolution - 1)
     const cellRadius = Math.ceil(outerRadius * cellsPerMetre)
     const minColumn = Math.max(0, Math.floor(centerColumn) - cellRadius)
     const maxColumn = Math.min(this.resolution - 1, Math.ceil(centerColumn) + cellRadius)
@@ -136,7 +165,7 @@ export class RideableDeformationField {
     const maxRow = Math.min(this.resolution - 1, Math.ceil(centerRow) + cellRadius)
 
     for (let row = minRow; row <= maxRow; row += 1) {
-      const worldZ = (0.5 - row / (this.resolution - 1)) * TERRAIN_SIZE
+      const worldZ = this.centreZ + (0.5 - row / (this.resolution - 1)) * TERRAIN_SIZE
       for (let column = minColumn; column <= maxColumn; column += 1) {
         const worldX = (column / (this.resolution - 1) - 0.5) * TERRAIN_SIZE
         const distance = Math.hypot(worldX - brush.pos.x, worldZ - brush.pos.y)
@@ -208,8 +237,9 @@ export class RideableDeformationField {
   }
 
   private sampleChannel(channel: Float32Array, x: number, z: number): number {
-    const u = clamp01(x / TERRAIN_SIZE + 0.5)
-    const v = clamp01(0.5 - z / TERRAIN_SIZE)
+    const u = x / TERRAIN_SIZE + 0.5
+    const v = 0.5 - (z - this.centreZ) / TERRAIN_SIZE
+    if (u < 0 || u > 1 || v < 0 || v > 1) return 0
     const gridX = u * (this.resolution - 1)
     const gridY = v * (this.resolution - 1)
     const left = Math.min(Math.floor(gridX), this.resolution - 2)

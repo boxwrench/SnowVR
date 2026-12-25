@@ -9,6 +9,8 @@ export interface SnowTestHook {
   screenPosition(x: number, z: number): [number, number]
   /** Runs both snow simulations forward at 72 Hz without drawing frames. */
   settle(seconds: number): void
+  /** Puts the rider at rest somewhere on the run. */
+  teleport(x: number, z: number): void
 }
 
 declare global {
@@ -17,11 +19,16 @@ declare global {
   }
 }
 
-/** Exposes snow state to the browser test. Active only with `?dev=1`. */
-export function installTestHook(hook: SnowTestHook): () => void {
+/**
+ * Exposes game state to the browser test. Active only with `?dev=1`. Each
+ * component adds the parts it owns and removes them when it unmounts.
+ */
+export function installTestHook(part: Partial<SnowTestHook>): () => void {
   if (new URLSearchParams(window.location.search).get('dev') !== '1') return () => {}
-  window.__snowvr = hook
+  window.__snowvr = Object.assign(window.__snowvr ?? {}, part) as SnowTestHook
   return () => {
-    if (window.__snowvr === hook) delete window.__snowvr
+    for (const key of Object.keys(part) as (keyof SnowTestHook)[]) {
+      if (window.__snowvr?.[key] === part[key]) delete (window.__snowvr as Partial<SnowTestHook>)[key]
+    }
   }
 }

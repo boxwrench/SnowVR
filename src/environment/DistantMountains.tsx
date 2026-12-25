@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { createSnowLightingUniforms, snowLightingChunk } from '../snow/snowLightingChunk'
 import { gradientNoise3D } from '../snow/terrainMath'
@@ -115,7 +116,15 @@ void main() {
 `
 
 /** Two sunlit alpine ranges enclosing the valley. */
-export function DistantMountains() {
+export function DistantMountains({ riderPositionRef }: {
+  readonly riderPositionRef: React.RefObject<THREE.Vector3>
+}) {
+  const groupRef = useRef<THREE.Group>(null)
+  // Too far away to approach within one run, so the ranges travel with the rider.
+  useFrame(() => {
+    const z = riderPositionRef.current?.z ?? 0
+    groupRef.current?.position.set(0, -z * VALLEY_SLOPE, z)
+  })
   const rings = useMemo(() => PEAK_RINGS.map((ring) => ({
     ring,
     geometry: createPeakGeometry(ring),
@@ -142,10 +151,10 @@ export function DistantMountains() {
   }, [rings])
 
   return (
-    <>
+    <group ref={groupRef}>
       {rings.map(({ ring, geometry, material }) => (
         <mesh key={ring.radius} geometry={geometry} material={material} frustumCulled={false} />
       ))}
-    </>
+    </group>
   )
 }

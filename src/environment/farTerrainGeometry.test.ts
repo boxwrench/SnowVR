@@ -1,39 +1,48 @@
 import { describe, expect, it } from 'vitest'
-import { getTerrainHeight, TERRAIN_HALF_SIZE } from '../snow/terrainMath'
-import { createFarTerrainGeometry, FAR_TERRAIN_HALF_SIZE } from './farTerrainGeometry'
+import { COURSE, courseHeight } from '../course/courseProfile'
+import { WINDOW_STEP, windowCentreFor } from '../snow/snowWindow'
+import { TERRAIN_HALF_SIZE } from '../snow/terrainMath'
+import { createFarTerrainGeometry, FAR_TERRAIN_HALF_WIDTH } from './farTerrainGeometry'
 
-function vertices(): { x: number; y: number; z: number; halfSize: number }[] {
-  const array = createFarTerrainGeometry().attributes.position.array
-  const result = []
-  for (let i = 0; i < array.length; i += 3) {
-    const [x, y, z] = [array[i], array[i + 1], array[i + 2]]
-    result.push({ x, y, z, halfSize: Math.max(Math.abs(x), Math.abs(z)) })
-  }
-  return result
+const geometry = createFarTerrainGeometry()
+const { array } = geometry.attributes.position
+const values = (axis: number) => {
+  const found = new Set<number>()
+  for (let i = axis; i < array.length; i += 3) found.add(array[i])
+  return found
 }
 
 describe('far terrain', () => {
-  it('surrounds the detailed patch without covering it', () => {
-    const halfSizes = vertices().map((v) => v.halfSize)
-    expect(Math.min(...halfSizes)).toBeGreaterThanOrEqual(TERRAIN_HALF_SIZE - 1.001)
-    expect(Math.max(...halfSizes)).toBeCloseTo(FAR_TERRAIN_HALF_SIZE)
-    expect(FAR_TERRAIN_HALF_SIZE).toBe(480)
+  it('reaches past the run in every direction', () => {
+    const xs = [...values(0)]
+    const zs = [...values(2)]
+    expect(Math.max(...xs)).toBeCloseTo(FAR_TERRAIN_HALF_WIDTH)
+    expect(Math.min(...xs)).toBeCloseTo(-FAR_TERRAIN_HALF_WIDTH)
+    expect(Math.min(...zs)).toBeLessThan(COURSE.startZ - 400)
+    expect(Math.max(...zs)).toBeGreaterThan(COURSE.endZ + 400)
   })
 
-  it('stays within its vertex budget', () => {
-    expect(vertices().length).toBeLessThanOrEqual(11000)
+  it('has a line of vertices under every edge the snow window can have', () => {
+    const zs = values(2)
+    for (let z = 0; z <= COURSE.finishZ; z += WINDOW_STEP) {
+      const centre = windowCentreFor(z, -999)
+      expect(zs.has(centre + TERRAIN_HALF_SIZE)).toBe(true)
+      expect(zs.has(centre - TERRAIN_HALF_SIZE)).toBe(true)
+    }
+    expect(values(0).has(TERRAIN_HALF_SIZE)).toBe(true)
   })
 
-  it('meets the detailed patch at its edge', () => {
-    const edge = vertices().filter((v) => Math.abs(v.halfSize - TERRAIN_HALF_SIZE) < 0.001)
-    expect(edge.length).toBeGreaterThanOrEqual(512)
-    for (const v of edge) {
-      expect(Math.abs(v.y - getTerrainHeight(v.x, v.z))).toBeLessThan(0.05)
+  it('follows the course', () => {
+    for (let i = 0; i < array.length; i += 3 * 997) {
+      expect(array[i + 1]).toBeCloseTo(courseHeight(array[i], array[i + 2]), 3)
     }
   })
 
-  it('faces upward', () => {
-    const normals = createFarTerrainGeometry().attributes.normal.array
-    for (let i = 1; i < normals.length; i += 3) expect(normals[i]).toBeGreaterThan(0)
+  it('faces upward within its vertex budget', () => {
+    expect(array.length / 3).toBeLessThanOrEqual(34000)
+    const normals = geometry.attributes.normal.array
+    let downward = 0
+    for (let i = 1; i < normals.length; i += 3) if (normals[i] <= 0) downward += 1
+    expect(downward).toBe(0)
   })
 })
