@@ -34,6 +34,7 @@ import { clearSightHeight, createView, getXrChaseYaw, stepBlink, stepView } from
 import { createContactShadowMaterial } from './contactShadowMaterial'
 import { resolveTerrainAim } from './terrainAim'
 import { placeRider, stepRider, type RiderInput } from '../ride/riderMotion'
+import { createBoardPose, stepBoardPose } from '../ride/boardPose'
 import { orientToSurface } from './surfaceOrientation'
 
 interface SnowSurferControllerProps {
@@ -75,9 +76,10 @@ export function SnowSurferController({
   const { surface, rider, snow, ribbon, caster, aim } = world
   const riderInput = useRef<RiderInput>({ turn: 0, forward: 0, boost: false, brake: 0 })
   const runCycle = useRef(createRunCycle())
-  const terrainNormal = useRef(new THREE.Vector3(0, 1, 0))
-  /** Drawn tilt. Follows the slope on snow and levels out in the air. */
-  const bodyNormal = useRef(new THREE.Vector3(0, 1, 0))
+  /** How the board is drawn: lying across the snow, levelling out in the air. */
+  const boardPose = useRef(createBoardPose())
+  const boardY = useRef(0)
+  const boardGround = useCallback((x: number, z: number) => surface.getHeight(x, z, boardY.current), [surface])
   const powderSink = useRef(0)
   const cameraPull = useRef(0)
   const cameraHeight = useRef(0)
@@ -249,27 +251,26 @@ export function SnowSurferController({
     riderPositionRef.current?.copy(position)
     const moveDir = scratch.moveDir.set(Math.sin(heading), 0, Math.cos(heading))
 
-    // Lean with the slope on snow; ease level in the air, ready for the landing.
-    if (rider.grounded) surface.getNormal(position.x, position.z, terrainNormal.current, position.y)
-    else terrainNormal.current.set(0, 1, 0)
-    bodyNormal.current
-      .lerp(terrainNormal.current, 1 - Math.exp(-(rider.grounded ? 18 : 3) * dt))
-      .normalize()
+    const powder = rider.grounded
+      ? surface.getPowder(position.x, position.z) * (1 - surface.getIce(position.x, position.z, position.y))
+      : 0
+    boardY.current = position.y
+    stepBoardPose(
+      boardPose.current, boardGround, position.x, position.y, position.z,
+      heading, rider.grounded, powder, dt,
+    )
 
     const speed = velocity.length()
     characterMotionRef.current.bankRoll = bank
     characterMotionRef.current.speed = speed
-    characterMotionRef.current.pitch = uprightPitch(bodyNormal.current, heading)
+    characterMotionRef.current.pitch = uprightPitch(boardPose.current.normal, heading)
     const groundY = surface.getHeight(position.x, position.z, position.y)
     // Knees bend just before touching down, then ease straight again.
     const bracing = !rider.grounded && velocity.y < 0 && position.y - groundY < -velocity.y * 0.35
     characterMotionRef.current.crouch += ((bracing ? 1 : 0) - characterMotionRef.current.crouch)
       * (1 - Math.exp(-(bracing ? 14 : 5) * dt))
     // Deep powder swallows the board unless ice holds it up.
-    const sink = rider.grounded
-      ? surface.getPowder(position.x, position.z) * (1 - surface.getIce(position.x, position.z, position.y)) * 0.35
-      : 0
-    powderSink.current += (sink - powderSink.current) * (1 - Math.exp(-6 * dt))
+    powderSink.current += (powder * 0.22 - powderSink.current) * (1 - Math.exp(-6 * dt))
     if (sprayMotionRef.current) {
       sprayMotionRef.current.speed = speed
       sprayMotionRef.current.bank = bank
@@ -298,11 +299,11 @@ export function SnowSurferController({
     // ─── 3. CHARACTER MESH PLACEMENT & LEANING ───
     if (characterGroupRef.current) {
       characterGroupRef.current.position.copy(position)
-      characterGroupRef.current.position.y += 0.1 - powderSink.current
+      characterGroupRef.current.position.y += 0.1 + boardPose.current.lift - powderSink.current
       characterGroupRef.current.visible = rider.fallen === 0
       orientToSurface(
         heading,
-        bodyNormal.current,
+        boardPose.current.normal,
         characterGroupRef.current.quaternion,
       )
     }
@@ -316,7 +317,7 @@ export function SnowSurferController({
 
     // ─── 4. AIMING & RAY CASTING ───
     if (session !== undefined && rightController?.object) {
-      castOrigin.current.copy(position).addScaledVector(bodyNormal.current, 1.35)
+      castOrigin.current.copy(position).addScaledVector(boardPose.current.normal, 1.35)
       rightController.object.getWorldDirection(controllerDirection.current).negate()
       resolveTerrainAim(
         castOrigin.current,

@@ -159,6 +159,57 @@ describe('walls', () => {
   })
 })
 
+describe('gliding', () => {
+  const hill = ground((_x, z) => -z * 0.12)
+
+  it('carries on down the mountain after the stick is let go', () => {
+    const state = rider(0, 12, hill)
+    run(state, COAST, hill, 1)
+    expect(state.velocity.length()).toBeGreaterThan(9.5)
+    run(state, COAST, hill, 8)
+    expect(state.velocity.length()).toBeGreaterThan(4)
+    expect(state.velocity.length()).toBeLessThan(8)
+  })
+
+  it('rides at the same pace as ever when pushed', () => {
+    for (const [boost, pace] of [[false, 12], [true, 18.7]] as const) {
+      const state = rider(0, 0, hill)
+      run(state, { ...RIDE, boost }, hill, 6)
+      expect(Math.abs(state.velocity.length() - pace)).toBeLessThan(0.8)
+    }
+  })
+
+  it('lets a boost fade instead of ending with a jolt', () => {
+    const state = rider(0, 18.5, hill)
+    run(state, RIDE, hill, 0.5)
+    expect(state.velocity.length()).toBeGreaterThan(14.5)
+  })
+
+  it('follows the board round a turn and keeps most of its speed', () => {
+    const state = rider(0, 12, ground(flat))
+    run(state, { ...RIDE, turn: 0.5 }, ground(flat), 1)
+    const along = Math.atan2(state.velocity.x, state.velocity.z)
+    expect(state.heading - along).toBeLessThan(0.6)
+    expect(state.velocity.length()).toBeGreaterThan(9)
+  })
+
+  it('stops when the board is turned across or the stick pulled back', () => {
+    const across = rider(0, 12, ground(flat))
+    across.heading = Math.PI / 2
+    run(across, COAST, ground(flat), 1.5)
+    expect(across.velocity.length()).toBeLessThan(1.5)
+    const braking = rider(0, 12, ground(flat))
+    run(braking, { ...COAST, forward: -0.5 }, ground(flat), 1)
+    expect(braking.velocity.length()).toBeLessThan(2.5)
+  })
+
+  it('stands still until asked to go', () => {
+    const state = rider(0, 0, hill)
+    run(state, COAST, hill, 5)
+    expect(state.position.z).toBeLessThan(0.3)
+  })
+})
+
 describe('surfaces', () => {
   it('bogs down in deep powder', () => {
     const surface = ground(flat, { powder: 1 })

@@ -49,6 +49,17 @@ export interface RiderState {
 const SUBSTEP = 1 / 120
 const MAX_FRAME = 0.05
 const TURN_RATE = 3
+/** Friction along the board on snow. Left alone it settles at a gentle cruise downhill. */
+const GLIDE = 0.28
+/** Speeds at which pushing stops helping on level snow, without and with boost. */
+const PUSH_PACE = 13
+const BOOST_PACE = 21
+const SURPLUS_LOSS = 2.2
+/** Share of a skid that a carved turn gives back as speed. */
+const CARVE_RETURN = 0.7
+/** Slower than this on a gentle slope, a board left alone stays put. */
+const STANDING = 0.5
+const LEVEL_ENOUGH = 0.97
 const AIR_TURN = 0.35
 const FULL_BANK = 0.4
 const SIDE_LIMIT = 56
@@ -79,6 +90,7 @@ const LEDGE = 0.7
 
 const normal = new THREE.Vector3()
 const direction = new THREE.Vector3()
+const sideways = new THREE.Vector3()
 const wallNormal = new THREE.Vector3()
 
 export function createRider(): RiderState {
@@ -175,21 +187,46 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
   const ice = getIceBoostFactor(iceAmount)
   const powder = ground.getPowder(position.x, position.z)
     * (1 - THREE.MathUtils.smoothstep(iceAmount, 0.15, 0.5))
-  const friction = getSurfaceFriction(ice, ground.getWetness(position.x, position.z))
-    + powder * 8 + (input.brake ?? 0)
+  const drag = powder * 8 + (input.brake ?? 0)
+  // A board glides along its length and grips across it.
+  const grip = getSurfaceFriction(ice, ground.getWetness(position.x, position.z)) + drag
+  const glide = Math.min(GLIDE, grip) + drag
   const topSpeed = THREE.MathUtils.lerp(getSurfaceMaxSpeed(input.boost, ice), POWDER_SPEED, powder)
 
   state.heading += input.turn * TURN_RATE * h
   velocity.y = 0
   const before = velocity.length()
+  if (input.forward === 0 && before < STANDING && normal.y > LEVEL_ENOUGH) {
+    // The edges hold a board that is not going anywhere.
+    velocity.set(0, 0, 0)
+    return
+  }
   direction.set(Math.sin(state.heading), 0, Math.cos(state.heading))
-  velocity.addScaledVector(direction, input.forward * (input.boost ? 40 : 25) * h)
+  const along = velocity.dot(direction)
+  let push = input.forward * (input.boost ? 40 : 25)
+  // Pushing helps less the faster the board already goes, and never slows it.
+  if (push > 0) {
+    const pace = input.boost ? BOOST_PACE : PUSH_PACE
+    push *= Math.max(ice, THREE.MathUtils.clamp(1 - along / pace, 0, 1))
+  }
+
+  // Snow soon takes back speed that only ice could give.
+  const surplus = Math.max(0, Math.abs(along) - BOOST_PACE) * (1 - ice) * SURPLUS_LOSS
+
+  sideways.copy(velocity).addScaledVector(direction, -along)
+  const skid = sideways.length()
+  sideways.multiplyScalar(Math.exp(-grip * h))
+  // Carving turns part of the sideways slide into speed along the board.
+  const speed = Math.abs(along)
+  const carved = before > 0.01 ? (skid - sideways.length()) * (speed / before) * CARVE_RETURN : 0
+  velocity.copy(direction)
+    .multiplyScalar((along + Math.sign(along) * (carved - surplus * h)) * Math.exp(-glide * h) + push * h)
+    .add(sideways)
   if (ice > 0) {
     // Ice pulls along the way the board already slides, not the way it points.
     if (before > 0.3) direction.copy(velocity).normalize()
     velocity.addScaledVector(direction, 18 * ice * h)
   }
-  velocity.multiplyScalar(Math.exp(-friction * h))
   applySlopeGravity(velocity, normal, h)
   velocity.y = 0
   // Leaving a fast surface bleeds speed off rather than cutting it.

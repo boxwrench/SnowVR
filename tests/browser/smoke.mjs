@@ -280,12 +280,14 @@ const SCENARIOS = {
   },
   /** Going near stranded penguins brings them along. */
   async rescue(page) {
-    await page.evaluate(() => window.__snowvr.teleport(0, 80))
+    await page.evaluate(() => window.__snowvr.teleport(0, 70))
     await play(page, 0.3)
     assert(await page.evaluate(() => window.__snowvr.followers()) === 0, 'nobody is rescued yet')
     for (const z of [90, 104, 113]) {
       await page.evaluate((to) => window.__snowvr.teleport(0, to), z)
       await play(page, 0.2)
+      const callout = await page.evaluate(() => window.__snowvr.callout())
+      assert(callout === 'BFFs 4EVER!', `new friends should be called out, not ${callout}`)
     }
     await hold(page, 'w', 1.5)
     const followers = await page.evaluate(() => window.__snowvr.followers())
@@ -303,7 +305,7 @@ const SCENARIOS = {
     const sounds = () => page.evaluate(() => window.__snowvr.sounds())
     assert((await sounds()).state === 'locked', 'nothing may play before the player acts')
     await page.keyboard.press('1')
-    await page.waitForFunction(() => window.__snowvr.sounds().ready === 14, null, { timeout: 30000 })
+    await page.waitForFunction(() => window.__snowvr.sounds().ready === 15, null, { timeout: 30000 })
     assert((await sounds()).state === 'running', 'sound should be running')
     assert((await sounds()).music.ride > 0, 'music should play')
     await page.keyboard.press('e')

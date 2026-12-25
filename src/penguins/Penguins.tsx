@@ -7,7 +7,7 @@ import { installTestHook } from '../ui/testHook'
 import { recordTrail, resetFlock, stepFlock } from './flock'
 import { createPenguinGeometry, createWingGeometry } from './penguinGeometry'
 
-const SCARVES = ['#e8403a', '#ffb92e', '#3a86ff', '#35b56a', '#9b5de5', '#ff7ab8']
+const SCARVES = ['#ff2fa8', '#ffd52e', '#23c4ff', '#3ff07f', '#9a5cff', '#ff7a2f']
 /** Further than the rider can go in one frame: they were moved there. */
 const MOVED = 6
 

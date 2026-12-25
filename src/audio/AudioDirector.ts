@@ -2,7 +2,7 @@ import { COURSE } from '../course/courseProfile'
 
 export type SoundName =
   | 'raise' | 'push' | 'carve' | 'freeze'
-  | 'land' | 'fall' | 'join' | 'cheer' | 'eagle' | 'seal'
+  | 'land' | 'fall' | 'join' | 'sparkle' | 'cheer' | 'eagle' | 'seal'
 
 interface Sound {
   /** One is picked each time. */
@@ -19,7 +19,9 @@ export const SOUNDS: Record<SoundName, Sound> = {
   freeze: { files: ['freeze'], level: 0.7, gap: 0.9 },
   land: { files: ['land'], level: 0.6, gap: 0.2 },
   fall: { files: ['fall'], level: 0.8, gap: 0.5 },
-  join: { files: ['chirp1', 'chirp2', 'chirp3'], level: 0.4, gap: 0.12 },
+  // Soft, and one for each group that joins rather than one for each penguin.
+  join: { files: ['baby1', 'baby2', 'baby3'], level: 0.35, gap: 1.2 },
+  sparkle: { files: ['sparkle'], level: 0.3, gap: 0.5 },
   cheer: { files: ['cheer'], level: 0.4, gap: 1.5 },
   eagle: { files: ['eagle'], level: 0.12, gap: 5 },
   seal: { files: ['seal'], level: 0.25, gap: 3 },

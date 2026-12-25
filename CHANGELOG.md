@@ -7,6 +7,8 @@
 - The snow renders again. In 0.2.0 its shader never compiled, because the fog
   code read a variable that was never declared.
 - E and Shift cast spells on desktop, and casting stops when the window loses focus.
+- The board glides on when the stick is let go, instead of stopping within a second.
+- The board lies across the snow instead of digging its nose into every rise.
 - The rider no longer pitches forward when riding across or up a slope.
 - Board trails no longer grow into 1.8 m spikes.
 - The snow you see and the snow you ride no longer drift apart over time, when
@@ -14,6 +16,7 @@
 
 ### Added
 
+- Nineties callouts for big jumps, wipeouts, new friends and obstacles beaten.
 - In a headset, the view turns gently behind the rider instead of with the board.
 - Low sun, blue shade, new sky, distant ground, and sunlit peaks.
 - Terrain shadows and a long rider shadow.

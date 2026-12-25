@@ -94,6 +94,7 @@ Ride from the start to the village without help from anyone who knows the game:
 
 - each obstacle is understood without an explanation, and can be passed;
 - jumps, landings and falls are comfortable;
+- callouts pop up over the way ahead, are easy to read in both eyes, and never block the view;
 - stranded penguins join when the rider goes near and follow over jumps;
 - music, effects and the village cheer are heard, and none is too loud;
 - reaching the end fades out and restarts without a camera snap.

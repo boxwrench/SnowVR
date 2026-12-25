@@ -57,8 +57,8 @@ const FAN: readonly (readonly [number, number])[] = [
 /** Snow this much higher or lower than the rider's own track is not room to ride. */
 const LEVEL = 1.2
 /** A stranded penguin this close to the rider comes along. */
-const COME_ALONG = 10
-const JOIN_SECONDS = 1.1
+const COME_ALONG = 15
+const JOIN_SECONDS = 0.6
 /** Beyond this a rescued bird starts from the end of the line, out of sight. */
 const NEARBY = 24
 const CHEER_SECONDS = 1.8

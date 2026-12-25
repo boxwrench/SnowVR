@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
 import { GameAudio } from './audio/GameAudio'
+import { CalloutSign } from './callouts/CalloutSign'
 import { Atmosphere } from './environment/Atmosphere'
 import { EXPOSURE } from './environment/atmosphereConfig'
 import { DistantMountains } from './environment/DistantMountains'
@@ -274,6 +275,7 @@ export function App() {
 
           <Animals world={world} />
           <Penguins world={world} />
+          <CalloutSign world={world} />
           <PowerCaster world={world} powerRef={powerRef} hand={hand} />
           <SnowChunks world={world} />
           <GameAudio world={world} speed={telemetry.speed} carving={telemetry.carvingIntensity} />

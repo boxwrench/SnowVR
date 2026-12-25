@@ -54,10 +54,11 @@ html, body, #root {
 }
 
 .header-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  background: linear-gradient(135deg, #ffffff 0%, var(--accent-cyan) 100%);
+  font-family: 'Chango', var(--font-main);
+  font-size: 1.45rem;
+  font-weight: 400;
+  line-height: 1.15;
+  background: linear-gradient(90deg, #ff2fa8, #ff7a2f, #ffe93b, #4dff88, #23d9ff, #b48bff);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -70,7 +71,7 @@ html, body, #root {
 
 .enter-vr-btn {
   margin-top: 10px;
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  background: linear-gradient(90deg, #d6188a 0%, #7a35e8 100%);
   border: 1px solid rgba(116, 215, 238, 0.4);
   color: #fff;
   font-family: var(--font-main);
@@ -87,8 +88,8 @@ html, body, #root {
 }
 
 .enter-vr-btn:hover {
-  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
-  box-shadow: 0 0 16px rgba(116, 215, 238, 0.4);
+  background: linear-gradient(90deg, #f02fa0 0%, #8f4dff 100%);
+  box-shadow: 0 0 16px rgba(255, 79, 195, 0.5);
   transform: translateY(-1px);
 }
 

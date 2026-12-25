@@ -46,8 +46,11 @@ describe('penguins', () => {
         stepFlock(flock, rider, new FollowTrail(), DT, courseHeight)
         return flock.birds[i].mood
       }
-      expect(visit(16), `penguin ${i} from afar`).toBe('waiting')
-      expect(visit(8), `penguin ${i} up close`).toBe('joining')
+      expect(visit(22), `penguin ${i} from afar`).toBe('waiting')
+      expect(visit(13), `penguin ${i} up close`).toBe('joining')
+      // And is in line within the second.
+      for (let t = 0; t < 0.7; t += DT) visit(13)
+      expect(flock.birds[i].mood).toBe('sliding')
     }
   })
 

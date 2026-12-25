@@ -28,6 +28,7 @@
 - `courseProfile.ts` describes the run as functions of x and z. `courseMap.ts` bakes them once at load into a texture with a 0.47 m cell: ground height, drift, height of trees and rocks, and powder depth. The shaders and the rider read the same numbers.
 - `snowWindow.ts` moves the detailed 120 m window along with the rider. Moved snow scrolls with it, on the GPU and the CPU alike.
 - `riderMotion.ts` is the rider's physics, with no rendering in it. It steps at 120 Hz whatever the frame rate. Faces steeper than 46 degrees are walls, but at walking pace a rider can always climb out of snow they moved themselves.
+- `boardPose.ts` lays the drawn board across the snow under its nose and tail.
 - `RideSurface.ts` joins the snow, the solid scenery, and `IceRibbon.ts`, the ice pieces that hang over gaps.
 
 ## Powers

@@ -191,6 +191,14 @@ describe('listening to the game', () => {
     expect(heard(({ flock }) => { flock.cheers += 1 })).toContain('cheer')
   })
 
+  it('chimes for a callout, and leaves the penguins quiet over jumps', () => {
+    expect(heard(({ callouts }) => { callouts.count += 1 })).toContain('sparkle')
+    expect(heard(({ rider, flock }) => {
+      flock.following = 0
+      rider.event = 'launch'
+    })).toEqual([])
+  })
+
   it('ignores tiny hops and a quiet world', () => {
     expect(heard(({ rider }) => { Object.assign(rider, { event: 'land', airTime: 0.05 }) })).toEqual([])
     expect(heard(() => {})).toEqual([])

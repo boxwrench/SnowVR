@@ -4,6 +4,7 @@ import type { SoundName } from './AudioDirector'
 /** What was already heard, so each thing is heard once. */
 export interface Listener {
   casts: number
+  callouts: number
   following: number
   cheers: number
   welcomed: boolean
@@ -16,9 +17,10 @@ const SEALS = [408, 470] as const
 /** Seconds in the air before a landing makes a thump. */
 const SMALL_HOP = 0.25
 
-export function createListener({ caster, flock }: GameWorld): Listener {
+export function createListener({ callouts, caster, flock }: GameWorld): Listener {
   return {
     casts: caster.casts,
+    callouts: callouts.count,
     following: flock.following,
     cheers: flock.cheers,
     welcomed: false,
@@ -30,7 +32,7 @@ export function createListener({ caster, flock }: GameWorld): Listener {
 /** Turns what happened this frame into sounds. Call after everything has moved. */
 export function listen(
   listener: Listener,
-  { caster, flock, rider }: GameWorld,
+  { callouts, caster, flock, rider }: GameWorld,
   dt: number,
   play: (name: SoundName, volume?: number) => void,
 ): void {
@@ -39,8 +41,8 @@ export function listen(
 
   if (rider.event === 'land' && rider.airTime > SMALL_HOP) play('land', Math.min(1, 0.3 + rider.airTime * 0.6))
   if (rider.event === 'fall') play('fall')
-  // The penguins squeal over every jump.
-  if (rider.event === 'launch' && flock.following > 0) play('join', 0.7)
+  if (callouts.count !== listener.callouts) play('sparkle')
+  listener.callouts = callouts.count
 
   if (flock.following > listener.following) play('join')
   listener.following = flock.following
