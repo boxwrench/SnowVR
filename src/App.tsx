@@ -9,6 +9,7 @@ import { DistantMountains } from './environment/DistantMountains'
 import { FallingSnowParticles } from './environment/FallingSnowParticles'
 import { FarTerrain } from './environment/FarTerrain'
 import { GPGPUSpellParticles } from './environment/GPGPUSpellParticles'
+import { SnowSpray, type SprayMotion } from './environment/SnowSpray'
 import { SlalomPoles } from './environment/SlalomPoles'
 import { SnowAudioController } from './environment/SnowAudioController'
 import { AVAILABLE_SPELLS, type SpellEffect } from './experiments/SpellManager'
@@ -59,6 +60,14 @@ export function App() {
   const [contextLoss, setContextLoss] = useState(createContextLossState())
   const castingKeysRef = useRef(new Set<string>())
   const mouseCastingRef = useRef(false)
+  const sprayMotionRef = useRef<SprayMotion>({
+    speed: 0,
+    bank: 0,
+    heading: 0,
+    velocityX: 0,
+    velocityZ: 0,
+    loops: 0,
+  })
   const riderPositionRef = useRef(new THREE.Vector3())
   const isCasting = desktopCasting || vrCasting
   const showXrDevPanel = new URLSearchParams(window.location.search).get('dev') === '1'
@@ -215,7 +224,14 @@ export function App() {
             riderPositionRef={riderPositionRef}
           />
 
+          <SnowSpray
+            riderPositionRef={riderPositionRef}
+            motionRef={sprayMotionRef}
+            deformationField={deformationField}
+          />
+
           <SnowSurferController
+            sprayMotionRef={sprayMotionRef}
             activeSpell={activeSpell}
             onSelectSpell={setActiveSpell}
             brushRef={brushRef}

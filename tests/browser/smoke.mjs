@@ -16,7 +16,7 @@ import { preview } from 'vite'
 const USE_GPU = process.env.SNOWVR_GPU === '1'
 const SHOT_DIR = `.review-tmp/stage1/${USE_GPU ? 'gpu' : 'software'}`
 // Software rendering is CPU-bound, so small CI machines run fewer pages at once.
-const PARALLEL_PAGES = USE_GPU ? 6 : Math.max(1, Math.floor(availableParallelism() / 4))
+const PARALLEL_PAGES = USE_GPU ? 6 : Math.max(1, Math.floor(availableParallelism() / 3))
 // A smaller frame keeps software rendering quick; the checks are proportional.
 const VIEWPORT = USE_GPU ? { width: 960, height: 540 } : { width: 640, height: 360 }
 const GPU_ARGS = USE_GPU
@@ -86,6 +86,10 @@ const SCENARIOS = {
   },
   async ride(page) {
     await hold(page, 'w', 2)
+  },
+  async turn(page) {
+    await hold(page, 'w', 1.4)
+    await hold(page, 'a', 0.5)
   },
   /** What the player sees and what the board rides must be the same shape. */
   async mountain(page) {

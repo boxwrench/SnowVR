@@ -3,6 +3,7 @@ import { useXR, useXRInputSourceState, XROrigin } from '@react-three/xr'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { AVAILABLE_SPELLS, type SpellEffect } from '../experiments/SpellManager'
+import type { SprayMotion } from '../environment/SnowSpray'
 import type { BrushState } from '../snow/SnowTerrain'
 import type { RideableDeformationField } from '../snow/RideableDeformationField'
 import {
@@ -49,6 +50,7 @@ interface SnowSurferControllerProps {
   readonly onVrCastingChange?: (casting: boolean) => void
   readonly onTelemetry?: (telemetry: SurferTelemetry) => void
   readonly riderPositionRef: React.RefObject<THREE.Vector3>
+  readonly sprayMotionRef: React.RefObject<SprayMotion>
   readonly deformationField: RideableDeformationField
 }
 
@@ -61,6 +63,7 @@ export function SnowSurferController({
   onVrCastingChange,
   onTelemetry,
   riderPositionRef,
+  sprayMotionRef,
   deformationField,
 }: SnowSurferControllerProps) {
   const { camera, pointer, raycaster } = useThree()
@@ -247,6 +250,7 @@ export function SnowSurferController({
     const transition = stepLoopTransition(loopTransition.current, dt, position.current.z)
     loopTransition.current = transition.state
     if (transition.shouldRebase) {
+      if (sprayMotionRef.current) sprayMotionRef.current.loops += 1
       position.current.z = rebaseLoopCoordinate(position.current.z)
       if (session !== undefined) {
         xrOriginPos.current.z = rebaseLoopCoordinate(xrOriginPos.current.z)
@@ -280,6 +284,13 @@ export function SnowSurferController({
     const speed = velocity.current.length()
     characterMotionRef.current.bankRoll = bankRoll.current
     characterMotionRef.current.speed = speed
+    if (sprayMotionRef.current) {
+      sprayMotionRef.current.speed = speed
+      sprayMotionRef.current.bank = bankRoll.current
+      sprayMotionRef.current.heading = heading.current
+      sprayMotionRef.current.velocityX = velocity.current.x
+      sprayMotionRef.current.velocityZ = velocity.current.z
+    }
     const carvingIntensity = speed > 0.5
       ? THREE.MathUtils.clamp((speed / 34) * (0.35 + Math.abs(bankRoll.current) * 1.75), 0, 1)
       : 0
@@ -458,7 +469,7 @@ export function SnowSurferController({
         {/* Aim Target Ring */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}>
           <ringGeometry args={[activeSpell.brushRadius * 0.7, activeSpell.brushRadius * 1.3, 32]} />
-          <meshBasicMaterial color={activeSpell.color} transparent opacity={0.8} side={THREE.DoubleSide} />
+          <meshBasicMaterial color={activeSpell.color} transparent opacity={0.25} side={THREE.DoubleSide} />
         </mesh>
 
         {/* Aim Crystal Marker */}

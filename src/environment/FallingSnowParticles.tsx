@@ -1,15 +1,37 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { wrapAxis } from './snowfallWrap'
 
 const HALF_EXTENT_XZ = 18
 const HALF_EXTENT_Y = 9
 
+/** Soft round flake. Untextured points draw as squares. */
+function createFlakeTexture(): THREE.DataTexture {
+  const size = 32
+  const data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const radius = Math.hypot(x - (size - 1) / 2, y - (size - 1) / 2) / (size / 2)
+      const i = (y * size + x) * 4
+      data[i] = data[i + 1] = data[i + 2] = 255
+      data[i + 3] = 255 * (1 - THREE.MathUtils.smoothstep(radius, 0.2, 1))
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size)
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
 export function FallingSnowParticles({ count = 2000 }: { count?: number }) {
   const pointsRef = useRef<THREE.Points>(null)
   const { camera } = useThree()
   const cameraWorldPosition = useMemo(() => new THREE.Vector3(), [])
+
+  const flake = useMemo(() => createFlakeTexture(), [])
+  useEffect(() => () => flake.dispose(), [flake])
 
   const [positions, velocities] = useMemo(() => {
     const pos = new Float32Array(count * 3)
@@ -55,6 +77,7 @@ export function FallingSnowParticles({ count = 2000 }: { count?: number }) {
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
       <pointsMaterial
+        map={flake}
         size={0.08}
         color="#ffffff"
         transparent
