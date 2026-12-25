@@ -12,7 +12,8 @@
 ## Entry points and state flow
 
 - `src/main.tsx` mounts the React tree.
-- `src/App.tsx` owns high-level UI, power selection, dev controls, and WebXR canvas setup.
+- `src/App.tsx` owns power selection, dev controls, and WebXR canvas setup.
+- `src/game/useGameFlow.ts` owns which level is ridden, which menu is open, and what has been earned.
 - `src/game/gameWorld.ts` creates the one object that holds the snow, growing shapes, ice bridges, rider, caster and penguins. Components move and draw it.
 - `src/xr/store.ts` configures the `@react-three/xr` session store, enabling 72 Hz mode and fixed foveation when supported.
 
@@ -21,15 +22,22 @@
 - `src/xr/store.ts` defines a deliberately small immersive-VR feature set. It disables unsolicited session offers and unused AR features, requests layers, sets fixed foveation to `0.5`, and selects 72 Hz when the runtime exposes it.
 - Native WebXR always takes priority. The IWER Quest emulator is opt-in during development with `?emulate=1`; it is never force-installed over a connected headset.
 - `SnowSurferController.tsx` reads input, steps the rider, and moves the chase camera. `terrainAim.ts` finds where the controller points on the snow.
-- Reaching the finish fades to white and starts the run again (`runCycle.ts`).
+- Reaching the finish fades to white, goes back to the start (`runCycle.ts`), and opens the results.
 
 ## The course
 
-- `courseProfile.ts` describes the run as functions of x and z. `courseMap.ts` bakes them once at load into a texture with a 0.47 m cell: ground height, drift, height of trees and rocks, and powder depth. The shaders and the rider read the same numbers.
+- `courses.ts` lists each course as data: where the powder, walls, gullies, chasms, jumps, penguins and tape are. All are the same length, so changing course only refills the same arrays and textures, without leaving VR.
+- `courseProfile.ts` turns a course into functions of x and z. `courseMap.ts` bakes them into a texture with a 0.47 m cell: ground height, drift, height of trees and rocks, and powder depth. The shaders and the rider read the same numbers. `bakeGently.ts` does it in short slices, so the headset keeps drawing.
 - `snowWindow.ts` moves the detailed 120 m window along with the rider. Moved snow scrolls with it, on the GPU and the CPU alike.
 - `riderMotion.ts` is the rider's physics, with no rendering in it. It steps at 120 Hz whatever the frame rate. Faces steeper than 46 degrees are walls, but at walking pace a rider can always climb out of snow they moved themselves.
 - `boardPose.ts` lays the drawn board across the snow under its nose and tail.
 - `RideSurface.ts` joins the snow, the solid scenery, and `IceRibbon.ts`, the ice pieces that hang over gaps.
+
+## Levels, stars and menus
+
+- `levels.ts` says which course each level uses, the power it teaches, and its trick. `progress.ts` holds the rules for unlocking, and saves to `localStorage`.
+- `quests.ts` watches a run for its three stars. `QuestKeeper.tsx` draws the tape and passes each star on as it is earned.
+- `menu.ts` holds what the menus say. `MenuScreen.tsx` shows it as a page; `MenuPanel.tsx` draws it on a floating panel in a headset, laid out by `panelLayout.ts`.
 
 ## Powers
 
@@ -41,7 +49,7 @@
 
 - `sceneryLayout.ts` places everything from a fixed seed. Solid things are baked into the course map, so they cast shadows and can be bumped into.
 - `zoneAir.ts` gives each place its sky, haze and shade colours. `Atmosphere.tsx` writes them into uniforms that every material shares.
-- `animals.ts` never affects the game.
+- `herd.ts` never affects the game.
 - `flock.ts` moves the penguins. Rescued ones repeat the rider's path from `FollowTrail`, jumps included.
 
 ## Terrain and deformation

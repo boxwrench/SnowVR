@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { AnimalKind } from './animals'
+import type { AnimalKind } from './herd'
 import { LowPoly } from './lowPoly'
 
 const ball = (detail = 1) => new THREE.IcosahedronGeometry(1, detail)

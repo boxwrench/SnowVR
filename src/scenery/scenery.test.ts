@@ -5,7 +5,7 @@ import { airAt, createAir } from './zoneAir'
 import { createSceneryGeometry, SCENERY_KINDS } from './sceneryGeometry'
 import { createLayout, SCENERY, solidsOf } from './sceneryLayout'
 import { createAnimalGeometry } from './animalGeometry'
-import { ANIMAL_KINDS, createAnimals, stepAnimals } from './animals'
+import { ANIMAL_KINDS, createAnimals, stepAnimals } from './herd'
 
 const triangles = (geometry: THREE.BufferGeometry) =>
   (geometry.index?.count ?? geometry.attributes.position.count) / 3

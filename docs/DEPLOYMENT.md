@@ -4,7 +4,7 @@ This guide outlines how to publish **SnowVR** to GitHub Pages so users can try t
 
 ---
 
-## ⚡ Option 1: Automated Deployment via GitHub Actions (Recommended)
+## ⚡ Automated deployment with GitHub Actions
 
 SnowVR includes a pre-configured GitHub Actions workflow in [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml).
 
@@ -19,21 +19,6 @@ SnowVR includes a pre-configured GitHub Actions workflow in [`.github/workflows/
 3. Under **Build and deployment** -> **Source**, select **GitHub Actions**.
 4. Every push to `main` will automatically build the WebXR demo and publish it to:
    `https://<YOUR_GITHUB_USERNAME>.github.io/SnowVR/`
-
----
-
-## 🛠️ Option 2: Manual CLI Deployment (`npm run deploy`)
-
-If you prefer deploying manually from your terminal:
-
-```bash
-# Build & publish dist/ to gh-pages branch
-npm run deploy
-```
-
-1. Go to repository **Settings** -> **Pages**.
-2. Under **Source**, select **Deploy from a branch** and pick `gh-pages` / `/(root)`.
-3. Save, and your live demo URL will be active within minutes!
 
 ---
 

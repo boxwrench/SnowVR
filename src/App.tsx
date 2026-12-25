@@ -13,15 +13,8 @@ import { DistantMountains } from './environment/DistantMountains'
 import { FallingSnowParticles } from './environment/FallingSnowParticles'
 import { FarTerrain } from './environment/FarTerrain'
 import { SnowSpray, type SprayMotion } from './environment/SnowSpray'
-import { COURSES, type CourseId } from './course/courses'
-import { commitCourse } from './course/courseMap'
-import { COURSE } from './course/courseProfile'
 import { createGameWorld } from './game/gameWorld'
-import { bakeGently } from './levels/bakeGently'
-import { type LevelId, levelOf } from './levels/levels'
-import { earnStar, finishLevel, learnedPowers, loadProgress, nextLevel, type Progress, saveProgress } from './levels/progress'
-import type { Run } from './levels/run'
-import { createMenu, type MenuAction, type MenuState } from './menu/menu'
+import { DEV, SHOW_PANEL, useGameFlow } from './game/useGameFlow'
 import { MenuPanel } from './menu/MenuPanel'
 import { MenuScreen } from './menu/MenuScreen'
 import { LoveTrail } from './penguins/LoveTrail'
@@ -32,7 +25,6 @@ import { POWERS, type Power } from './powers/powers'
 import { SnowChunks } from './powers/SnowChunks'
 import { QuestBar } from './quests/QuestBar'
 import { QuestKeeper } from './quests/QuestKeeper'
-import type { StarId } from './quests/stars'
 import { ContextLossGuard } from './rendering/ContextLossGuard'
 import {
   createContextLossState,
@@ -45,7 +37,6 @@ import { createIdleBrush, SnowTerrain, type BrushState } from './snow/SnowTerrai
 import { IceRibbonMesh } from './ride/IceRibbonMesh'
 import { DevOverlay } from './ui/DevOverlay'
 import { PowerBar } from './ui/PowerBar'
-import { installTestHook } from './ui/testHook'
 import { isCastingCode, updateCastingKeys, type SurferTelemetry } from './xr/inputState'
 import { publishPerformanceStats } from './xr/performanceStats'
 import { SnowSurferController } from './xr/SnowSurferController'
@@ -68,28 +59,6 @@ const RENDERER_CONFIG = {
   toneMappingExposure: EXPOSURE,
 }
 const PIXEL_RATIO_RANGE: [number, number] = [1, 1.25]
-
-const QUERY = new URLSearchParams(window.location.search)
-const DEV = QUERY.get('dev') === '1'
-/** `?dev=1&level=mountain` goes straight there, which the browser tests do. */
-const STRAIGHT_TO = DEV && (QUERY.get('level') ?? '') in COURSES ? QUERY.get('level') as CourseId : null
-
-/** Storage throws where it is switched off; progress then lasts until the page closes. */
-function readProgress(): Progress {
-  try {
-    return loadProgress(localStorage)
-  } catch {
-    return createMenu().progress
-  }
-}
-
-function writeProgress(progress: Progress): void {
-  try {
-    saveProgress(progress, localStorage)
-  } catch {
-    // Nothing to do: it still counts for now.
-  }
-}
 
 export function App() {
   const [power, showPower] = useState<Power>(POWERS[0])
@@ -126,89 +95,14 @@ export function App() {
   const riderPositionRef = useRef(new THREE.Vector3())
   const isCasting = desktopCasting || vrCasting
 
-  // ─── Levels and menus ───
-  const [progress, setProgress] = useState(readProgress)
-  const progressRef = useRef(progress)
-  /** Null while riding. */
-  const [menu, setMenu] = useState<MenuState | null>(() => (STRAIGHT_TO === 'mountain' ? null : createMenu(progressRef.current)))
-  const [run, setRun] = useState<Run>({ level: 'mountain', count: 0 })
-  const [course, setCourse] = useState<CourseId>('mountain')
-  const startingRef = useRef(false)
   const inVr = useSyncExternalStore(xrStore.subscribe, () => xrStore.getState().session !== undefined)
-  const showPanel = DEV && QUERY.get('panel') === '1'
-  const playing = menu === null
-  const learned = useMemo(() => {
-    const known = learnedPowers(progress, run.level)
-    return POWERS.map(({ id }) => known.includes(id))
-  }, [progress, run.level])
+  const teach = useCallback((first: Power) => {
+    powerRef.current = first
+    showPower(first)
+  }, [])
+  const { menu, run, course, playing, learned, act, toggleMenu, keepStar, runOver } = useGameFlow(teach)
   const learnedRef = useRef(learned)
   learnedRef.current = learned
-
-  const keep = useCallback((next: Progress) => {
-    if (next === progressRef.current) return
-    progressRef.current = next
-    writeProgress(next)
-    setProgress(next)
-  }, [])
-
-  const startLevel = useCallback(async (level: LevelId) => {
-    const wanted = levelOf(level).course
-    if (wanted === null || startingRef.current) return
-    startingRef.current = true
-    try {
-      if (COURSE !== COURSES[wanted]) {
-        setMenu((now) => now && { ...now, loading: level })
-        commitCourse(await bakeGently(COURSES[wanted]))
-      }
-      setCourse(wanted)
-      setRun(({ count }) => ({ level, count: count + 1 }))
-      const taught = levelOf(level).teaches
-      const first = POWERS.find(({ id }) => id === taught) ?? POWERS[0]
-      powerRef.current = first
-      showPower(first)
-      setMenu(null)
-    } finally {
-      startingRef.current = false
-    }
-  }, [])
-
-  const act = useCallback((action: MenuAction) => {
-    if (startingRef.current) return
-    if (action.type === 'play') void startLevel(action.level)
-    else if (action.type === 'resume') setMenu(null)
-    else setMenu((now) => now && { ...now, page: action.page })
-  }, [startLevel])
-
-  const toggleMenu = useCallback(() => {
-    if (startingRef.current) return
-    setMenu((now) => {
-      if (now === null) return { ...createMenu(progressRef.current), level: run.level, canResume: true }
-      return now.canResume ? null : now
-    })
-  }, [run.level])
-
-  const keepStar = useCallback((star: StarId) => keep(earnStar(progressRef.current, run.level, star)), [keep, run.level])
-
-  const runOver = useCallback(() => {
-    const before = progressRef.current
-    keep(finishLevel(before, run.level))
-    const after = progressRef.current
-    const opened = nextLevel(before, run.level) ? null : nextLevel(after, run.level)
-    setMenu({
-      ...createMenu(after),
-      page: 'results',
-      level: run.level,
-      news: { power: opened?.teaches ?? null, opened: opened?.id ?? null, earned: after.stars[run.level] ?? [] },
-    })
-  }, [keep, run.level])
-
-  useEffect(() => {
-    if (STRAIGHT_TO && STRAIGHT_TO !== 'mountain') void startLevel(STRAIGHT_TO)
-  }, [startLevel])
-  useEffect(() => installTestHook({
-    level: () => ({ level: run.level, playing }),
-    stars: () => progressRef.current.stars[run.level] ?? [],
-  }), [playing, run.level])
   const world = useMemo(createGameWorld, [])
   const hand = useMemo(() => new DesktopHand(), [])
 
@@ -399,7 +293,7 @@ export function App() {
           <GameAudio world={world} speed={telemetry.speed} carving={telemetry.carvingIntensity} />
           <IceRibbonMesh ribbon={world.ribbon} />
 
-          <MenuPanel menu={menu} onAct={act} always={showPanel} />
+          <MenuPanel menu={menu} onAct={act} always={SHOW_PANEL} />
 
           <XRStatusPanel
             power={power}

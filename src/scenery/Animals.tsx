@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { GameWorld } from '../game/gameWorld'
 import type { CourseId } from '../course/courses'
 import { createAnimalGeometry } from './animalGeometry'
-import { ANIMAL_KINDS, createAnimals, stepAnimals, type Animal } from './animals'
+import { ANIMAL_KINDS, createAnimals, stepAnimals, type Animal } from './herd'
 import { createPropMaterial } from './propMaterial'
 
 const SIZE = { reindeer: 1.15, hare: 1.1, goat: 1.1, seal: 1, eagle: 1.25 }
