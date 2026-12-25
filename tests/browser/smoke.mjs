@@ -158,7 +158,172 @@ async function patchColor(page, png, [u, v]) {
   }, [png.toString('base64'), u, v])
 }
 
+/** Scenarios that do not start straight on the big mountain. */
+const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', finish: '&level=bowl' }
+for (const z of [40, 100, 160, 300, 380]) QUERIES[`bowl${z}`] = '&level=bowl'
+for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woods'
+
+const level = (page) => page.evaluate(() => window.__snowvr.level())
+const playing = (page, id) => page.waitForFunction((id) => {
+  const now = window.__snowvr.level()
+  return now.playing && now.level === id
+}, id, { timeout: SLOWEST })
+
+/** Before the page loads. */
+const SETUPS = {
+  /** An emulated Quest 3 in place of the browser's own VR support, which has no headset. */
+  async vr(page) {
+    await page.addInitScript(() => {
+      for (const name of Object.getOwnPropertyNames(window)) if (/^XR/.test(name)) delete window[name]
+      delete Navigator.prototype.xr
+    })
+    await page.addInitScript({ path: 'node_modules/iwer/build/iwer.min.js' })
+    await page.addInitScript(() => {
+      window.__headset = new window.IWER.XRDevice(window.IWER.metaQuest3)
+      window.__headset.ipd = 0
+      window.__headset.installRuntime()
+    })
+  },
+}
+
 const SCENARIOS = {
+  /** In a headset: point at Play, pull the trigger, jump with A, and open and close the menu. */
+  async vr(page) {
+    const press = async (hand, button) => {
+      for (const value of [1, 0]) {
+        await page.evaluate(([hand, button, value]) =>
+          window.__headset.controllers[hand].updateButtonValue(button, value), [hand, button, value])
+        await play(page, 0.15)
+      }
+    }
+    await page.getByRole('button', { name: 'Enter VR' }).click()
+    await page.waitForFunction(() => window.__headset.activeSession && !document.querySelector('main.menu'), null, { timeout: SLOWEST })
+    // From the right hand to the middle of the Play button, at the panel's lower left.
+    await page.evaluate(() => {
+      const hand = window.__headset.controllers.right
+      hand.position.set(0.2, 1.3, -0.2)
+      const [x, y, z] = [-1.26 - 0.2, 0.59 - 1.3, -2.9 + 0.2]
+      const yaw = Math.atan2(-x, -z) / 2
+      const pitch = Math.atan2(y, Math.hypot(x, z)) / 2
+      hand.quaternion.set(
+        Math.cos(yaw) * Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch),
+        -Math.sin(yaw) * Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch),
+      )
+    })
+    await play(page, 0.5)
+    // A slow squeeze: the level starts on the pull, not on letting go.
+    const trigger = (value) => page.evaluate((to) => window.__headset.controllers.right.updateButtonValue('trigger', to), value)
+    await trigger(1)
+    await playing(page, 'bowl')
+    await play(page, 0.3)
+    assert(await casting(page) !== 'true', 'the pull that chose a level should not also cast')
+    await trigger(0)
+    assert(await page.evaluate(() => Boolean(window.__headset.activeSession)), 'changing level should not leave VR')
+    await play(page, 0.5)
+    await press('right', 'a-button')
+    assert(!(await page.evaluate(() => window.__snowvr.rider())).grounded, 'A should jump')
+    await press('left', 'x-button')
+    assert(!(await level(page)).playing, 'X should open the menu')
+    await press('left', 'y-button')
+    assert((await level(page)).playing, 'Y should close it again')
+  },
+  /** From the title into the first level with the keyboard alone, and out to the menu and back. */
+  async menu(page) {
+    assert(!(await level(page)).playing, 'the game should open on its title')
+    await page.keyboard.press('Enter')
+    await playing(page, 'bowl')
+    await play(page, 0.5)
+    const height = await page.evaluate(() => {
+      const [x, y, z] = window.__snowvr.rider().position
+      return { x, y, z, ...window.__snowvr.sampleSnow(x, z) }
+    })
+    assert(Math.abs(height.z) < 3 && Math.abs(height.gpu - height.cpu) < 0.1, `should stand at the top: ${JSON.stringify(height)}`)
+    // Only Raise is known here.
+    assert(await page.locator('.spell-btn.unknown').count() === 3, 'three powers are still to be learned')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.menu-title')
+    await page.keyboard.down('w')
+    await play(page, 0.5)
+    await page.keyboard.up('w')
+    assert((await page.evaluate(() => window.__snowvr.rider())).speed < 0.5, 'nobody rides behind the menu')
+    await page.keyboard.press('Escape')
+    await playing(page, 'bowl')
+  },
+  async title(page) {
+    await play(page, 0.3)
+  },
+  async levels(page) {
+    await page.getByRole('button', { name: 'Levels' }).click()
+    assert(await page.locator('button.menu-card:disabled').count() === 4, 'four levels are locked at first')
+    await play(page, 0.2)
+  },
+  async characters(page) {
+    await page.getByRole('button', { name: 'Characters' }).click()
+    assert(await page.locator('.menu-card.shadow').count() === 5, 'five characters are still in the shadows')
+    await play(page, 0.2)
+  },
+  async controls(page) {
+    await page.getByRole('button', { name: 'Controls' }).click()
+    await play(page, 0.2)
+  },
+  /** The headset's floating panel, pointed at with the mouse. */
+  async panel(page) {
+    await page.addStyleTag({ content: 'main.menu{display:none!important}' })
+    await play(page, 1)
+    await page.screenshot({ path: `${SHOT_DIR}/panelTitle.png` })
+    // Works outward from the middle of the picture until the panel's own button answers.
+    for (const x of [0.28, 0.33, 0.38, 0.43]) {
+      if ((await level(page)).playing) break
+      await page.mouse.move(VIEWPORT.width * x, VIEWPORT.height * 0.85)
+      await play(page, 0.2)
+      await page.mouse.click(VIEWPORT.width * x, VIEWPORT.height * 0.85)
+      await page.waitForTimeout(1500)
+    }
+    await playing(page, 'bowl')
+  },
+  async bowl(page) {
+    await playing(page, 'bowl')
+    await play(page, 1)
+  },
+  async woods(page) {
+    await playing(page, 'woods')
+    await play(page, 1)
+  },
+  /** Reaching the village finishes the level, opens the next, and is remembered. */
+  async finish(page) {
+    await playing(page, 'bowl')
+    await page.evaluate(() => window.__snowvr.teleport(0, 452))
+    await page.keyboard.down('w')
+    await page.waitForSelector('.menu-results', { timeout: SLOWEST })
+    await page.keyboard.up('w')
+    const words = await page.locator('.menu').innerText()
+    assert(words.includes('New power: Freeze!'), `the next power should be announced: ${words}`)
+    const saved = await page.evaluate(() => localStorage.getItem('snowvr-progress'))
+    assert(JSON.parse(saved).finished.includes('bowl'), `the level should be saved: ${saved}`)
+    await page.screenshot({ path: `${SHOT_DIR}/results.png` })
+    await page.getByRole('button', { name: 'Next level' }).click()
+    await playing(page, 'woods')
+    await play(page, 0.5)
+  },
+  /** J leaves the snow. */
+  async jump(page) {
+    await hold(page, 'w', 1)
+    await page.keyboard.press('j', { delay: 60 })
+    await page.waitForFunction(() => !window.__snowvr.rider().grounded, null, { timeout: SLOWEST })
+    await play(page, 0.25)
+  },
+  /** The hidden tape is there to be seen, and touching it earns its star. */
+  async tape(page) {
+    await page.evaluate(() => window.__snowvr.teleport(24, 374))
+    await play(page, 0.6)
+    await page.screenshot({ path: `${SHOT_DIR}/tapeSeen.png` })
+    await page.evaluate(() => window.__snowvr.teleport(24, 384))
+    await play(page, 0.2)
+    const stars = await page.evaluate(() => window.__snowvr.stars())
+    assert(stars.includes('tape'), `touching the tape should earn its star, not ${stars}`)
+    const callout = await page.evaluate(() => window.__snowvr.callout())
+    assert(callout === 'MIXTAPE!', `finding the tape should be called out, not ${callout}`)
+  },
   async start(page) {
     await play(page, 1.5)
   },
@@ -216,7 +381,7 @@ const SCENARIOS = {
       extension.restoreContext()
       await settle()
     })
-    await page.waitForFunction(() => window.__snowvr?.gameTime() > 0.2, null, { timeout: 30000 })
+    await page.waitForFunction(() => window.__snowvr?.gameTime?.() > 0.2, null, { timeout: 30000 })
     const after = await page.evaluate(([x, z]) => window.__snowvr.sampleSnow(x, z), target)
     assert(Math.abs(after.gpu) < 0.3 && Math.abs(after.cpu) < 0.3,
       `snow should reset together: seen ${after.gpu}, ridden ${after.cpu}`)
@@ -432,6 +597,15 @@ for (const z of !USE_GPU ? [] : [20, 86, 100, 137, 172, 235, 309, 345, 420]) {
   }
 }
 
+for (const name of !USE_GPU ? [] : Object.keys(QUERIES).filter((one) => /\d/.test(one))) {
+  const [, id, z] = name.match(/^([a-z]+)(\d+)$/)
+  SCENARIOS[name] = async (page) => {
+    await playing(page, id)
+    await page.evaluate((to) => window.__snowvr.teleport(window.__snowvr.lineAt(to), to), Number(z))
+    await play(page, 0.6)
+  }
+}
+
 /**
  * The course played with real keys: steering for the riding line, and using a
  * power between two distances. In four parts, which run at the same time.
@@ -496,11 +670,13 @@ async function runScenario(browser, baseUrl, name, act) {
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) =>
     route.fulfill({ status: 200, contentType: 'text/css', body: '' }))
 
+  await SETUPS[name]?.(page)
+
   try {
-    await page.goto(`${baseUrl}?dev=1`)
+    await page.goto(`${baseUrl}?dev=1${QUERIES[name] ?? '&level=mountain'}`)
     // Everything, the rider model included, is loaded and has drawn a frame.
     await page.waitForLoadState('networkidle')
-    await page.waitForFunction(() => window.__snowvr?.gameTime() > 0.2, null, { timeout: 30000 })
+    await page.waitForFunction(() => window.__snowvr?.gameTime?.() > 0.2, null, { timeout: 30000 })
     await act(page)
     await page.addStyleTag({ content: '.overlay-panel{opacity:0!important}' })
     const png = await page.screenshot({ path: `${SHOT_DIR}/${name}.png` })
@@ -532,21 +708,17 @@ try {
     .filter(([name]) => !only || only.includes(name))
     .filter((_, i) => i % shards === shard - 1)
   assert(queue.length > 0, 'no scenarios to play')
-  const results = []
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [name, act] = next
       const started = Date.now()
       const problems = await runScenario(browser, baseUrl, name, act)
-      results.push([name, problems, Math.round((Date.now() - started) / 1000)])
+      console.log(`${problems.length === 0 ? 'PASS' : 'FAIL'} ${name} (${Math.round((Date.now() - started) / 1000)} s)`)
+      for (const problem of problems) console.log(`  ${problem}`)
+      if (problems.length > 0) process.exitCode = 1
     }
   }
   await Promise.all(Array.from({ length: PARALLEL_PAGES }, worker))
-  for (const [name, problems, seconds] of results) {
-    console.log(`${problems.length === 0 ? 'PASS' : 'FAIL'} ${name} (${seconds} s)`)
-    for (const problem of problems) console.log(`  ${problem}`)
-    if (problems.length > 0) process.exitCode = 1
-  }
 } finally {
   await browser?.close()
   await new Promise((resolve) => server.httpServer.close(resolve))

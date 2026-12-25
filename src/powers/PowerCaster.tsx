@@ -19,6 +19,8 @@ interface PowerCasterProps {
   readonly world: GameWorld
   readonly powerRef: React.RefObject<Power>
   readonly hand: DesktopHand
+  /** False while a menu is open. */
+  readonly playing: boolean
 }
 
 /** An outline draped over the snow, showing the shape a cast would make. */
@@ -61,13 +63,15 @@ void main() {
 }
 
 /** Reads the player's hand, casts, and shows where the cast will go. */
-export function PowerCaster({ world, powerRef, hand }: PowerCasterProps) {
+export function PowerCaster({ world, powerRef, hand, playing }: PowerCasterProps) {
   const session = useXR((state) => state.session)
   const xrOrigin = useXR((state) => state.origin)
   const controller = useXRInputSourceState('controller', 'right')
   const gesture = useRef(createGesture())
   const lastPower = useRef(powerRef.current.id)
   const wasHeld = useRef(false)
+  /** The pull that chose something in a menu is not a cast: wait until it is let go. */
+  const spent = useRef(false)
   const lastHaptic = useRef(0)
   const outline = useMemo(createOutline, [])
   const scratch = useMemo(() => ({
@@ -103,6 +107,16 @@ export function PowerCaster({ world, powerRef, hand }: PowerCasterProps) {
         sample.z = point.z
       }
     }
+
+    if (!playing) {
+      spent.current = sample.held
+      cancelGesture(gesture.current, sample.held)
+      caster.release()
+      outline.visible = false
+      return
+    }
+    if (!sample.held) spent.current = false
+    if (spent.current) return
 
     const pulse = (strength: number, milliseconds: number, now = performance.now()) => {
       if (milliseconds < HAPTIC_INTERVAL && now - lastHaptic.current < HAPTIC_INTERVAL) return

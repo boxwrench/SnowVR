@@ -18,6 +18,10 @@ export interface SnowTestHook {
   rider(): { position: number[]; speed: number; heading: number; grounded: boolean }
   /** Penguins rescued so far this run. */
   followers(): number
+  /** The level being ridden, and whether a menu is closed. */
+  level(): { level: string; playing: boolean }
+  /** Stars kept so far on this level. */
+  stars(): readonly string[]
   /** How much the rescued penguins help, 0 to 1. */
   love(): number
   /** The words popping up right now, if any. */

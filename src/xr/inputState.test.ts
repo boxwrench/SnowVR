@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  takeJump,
   choosePower,
   createMovementKeyState,
   createPowerChoice,
@@ -13,7 +14,22 @@ import {
 
 const button = (pressed = false) => ({ pressed })
 
+const ALL = [true, true, true, true]
+
 describe('desktop input state', () => {
+  it('remembers a jump tapped between two frames, once, however long it is held', () => {
+    const keys = createMovementKeyState()
+    updateMovementKey(keys, 'j', true)
+    updateMovementKey(keys, 'j', false)
+    expect(takeJump(keys)).toBe(true)
+    expect(takeJump(keys)).toBe(false)
+    updateMovementKey(keys, 'j', true)
+    expect(takeJump(keys)).toBe(true)
+    // The keyboard repeats a key that is held.
+    updateMovementKey(keys, 'j', true)
+    expect(takeJump(keys)).toBe(false)
+  })
+
   it('keeps casting active until every casting key is released', () => {
     const keys = new Set<string>()
     expect(updateCastingKeys(keys, 'ShiftLeft', true)).toBe(true)
@@ -60,7 +76,7 @@ describe('Quest input mapping', () => {
   })
 
   it('picks a power at once by flicking the right stick', () => {
-    const flick = (x: number, y: number) => choosePower(createPowerChoice(), { axes: [0, 0, x, y], buttons: [] }, 1, 4)
+    const flick = (x: number, y: number) => choosePower(createPowerChoice(), { axes: [0, 0, x, y], buttons: [] }, 1, ALL)
     expect(flick(0, -0.9)).toBe(0)
     expect(flick(0.9, 0.2)).toBe(1)
     expect(flick(0.1, 0.8)).toBe(2)
@@ -69,17 +85,35 @@ describe('Quest input mapping', () => {
     expect(flick(0.3, -0.3)).toBe(1)
   })
 
-  it('steps forward with A and back with B, once per press', () => {
+  it('steps on with B, once per press', () => {
     const choice = createPowerChoice()
-    const press = (a: boolean, b: boolean, now: number) =>
-      choosePower(choice, { axes: [], buttons: [button(), button(), button(), button(), button(a), button(b)] }, now, 4)
-    expect(press(true, false, 0)).toBe(1)
-    expect(press(true, false, 1)).toBe(1)
-    expect(press(false, false, 1)).toBe(1)
+    const press = (b: boolean, now: number, learned = ALL) =>
+      choosePower(choice, { axes: [], buttons: [button(), button(), button(), button(), button(), button(b)] }, now, learned)
+    expect(press(true, 0)).toBe(1)
+    expect(press(true, 1)).toBe(1)
+    expect(press(false, 1)).toBe(1)
     // Straight away again: no waiting between presses.
-    expect(press(true, false, 1)).toBe(2)
-    expect(press(false, true, 0)).toBe(3)
-    expect(choosePower(choice, undefined, 2, 4)).toBe(2)
+    expect(press(true, 3)).toBe(0)
+    expect(choosePower(choice, undefined, 2, ALL)).toBe(2)
+  })
+
+  it('never lands on a power that is not learned yet', () => {
+    const learned = [true, false, false, true]
+    const flick = (x: number, y: number) => choosePower(createPowerChoice(), { axes: [0, 0, x, y], buttons: [] }, 0, learned)
+    expect(flick(0.9, 0)).toBe(0)
+    expect(flick(-0.9, 0)).toBe(3)
+    const b = { axes: [], buttons: [button(), button(), button(), button(), button(), button(true)] }
+    expect(choosePower(createPowerChoice(), b, 0, learned)).toBe(3)
+    expect(choosePower(createPowerChoice(), b, 0, [true, false, false, false])).toBe(0)
+  })
+
+  it('jumps with A, and opens the menu with X or Y', () => {
+    const pressing = (index: number) => ({ axes: [], buttons: Array.from({ length: 6 }, (_, i) => button(i === index)) })
+    expect(sampleQuestInput(undefined, pressing(4)).jump).toBe(true)
+    expect(sampleQuestInput(undefined, pressing(5)).jump).toBe(false)
+    expect(sampleQuestInput(pressing(4), undefined).menu).toBe(true)
+    expect(sampleQuestInput(pressing(5), undefined).menu).toBe(true)
+    expect(sampleQuestInput(pressing(0), pressing(5)).menu).toBe(false)
   })
 })
 

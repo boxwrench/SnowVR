@@ -28,6 +28,8 @@ export interface RiderInput {
   brake?: number
   /** Help from the penguins brought along, 0 to 1: a faster board and higher jumps. */
   love?: number
+  /** True for the one step in which the player asks to jump. */
+  jump?: boolean
 }
 
 export interface RiderState {
@@ -45,6 +47,8 @@ export interface RiderState {
   event: 'none' | 'launch' | 'land' | 'fall' | 'respawn'
   /** 1 for a landing that followed the slope, 0 for one that slapped flat. */
   landingQuality: number
+  /** Seconds for which a jump asked for in the air still counts. */
+  jumpWanted: number
   /** Seconds left before a fallen rider reappears; 0 when riding. */
   fallen: number
 }
@@ -86,6 +90,10 @@ const MAX_LIFT = 9
 /** Shares of extra speed, and of extra lift at take-off, with every penguin along. */
 const LOVE_SPEED = 0.25
 const LOVE_LIFT = 0.12
+/** Upward speed of a jump, and the most it can reach together with a ramp. */
+const JUMP_LIFT = 5.4
+const MAX_JUMP = 11
+const JUMP_MEMORY = 0.15
 /** Deep powder is slower than packed snow, never a trap. */
 const POWDER_SPEED = 8
 const POWDER_BOOST_SPEED = 10.5
@@ -111,6 +119,7 @@ export function createRider(): RiderState {
     checkpoint: new THREE.Vector3(),
     event: 'none',
     landingQuality: 1,
+    jumpWanted: 0,
     fallen: 0,
   }
 }
@@ -124,6 +133,7 @@ export function placeRider(state: RiderState, ground: Ground, x: number, z: numb
   state.bank = 0
   state.grounded = true
   state.airTime = 0
+  state.jumpWanted = 0
   state.fallen = 0
   state.checkpoint.copy(state.position)
 }
@@ -259,6 +269,16 @@ function stepGrounded(state: RiderState, input: RiderInput, ground: Ground, h: n
     lift = THREE.MathUtils.clamp(((position.y - behind) / 0.5) * speed, -30, MAX_LIFT)
   }
 
+  // A landing gets a frame to itself, so whatever was landed still counts.
+  if (state.jumpWanted > 0 && state.event !== 'land') {
+    state.jumpWanted = 0
+    state.grounded = false
+    state.airTime = 0
+    state.event = 'launch'
+    velocity.y = Math.min(MAX_JUMP, Math.max(0, lift) + JUMP_LIFT) * (1 + (input.love ?? 0) * LOVE_LIFT)
+    return
+  }
+
   const x = THREE.MathUtils.clamp(position.x + velocity.x * h, -SIDE_LIMIT, SIDE_LIMIT)
   const z = THREE.MathUtils.clamp(position.z + velocity.z * h, TOP_LIMIT, BOTTOM_LIMIT)
   const under = ground.getHeight(x, z, position.y)
@@ -339,6 +359,7 @@ export function stepRider(state: RiderState, input: RiderInput, ground: Ground, 
   }
 
   state.bank += (-input.turn * FULL_BANK - state.bank) * (1 - Math.exp(-12 * frame))
+  state.jumpWanted = input.jump ? JUMP_MEMORY : Math.max(0, state.jumpWanted - frame)
   const steps = Math.ceil(frame / SUBSTEP)
   for (let step = 0; step < steps; step += 1) {
     if (state.grounded) stepGrounded(state, input, ground, frame / steps)

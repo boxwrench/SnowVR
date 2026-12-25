@@ -48,7 +48,7 @@ try {
     count('drawArraysInstanced', 2, 3)
     count('drawElementsInstanced', 1, 4)
   })
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/SnowVR/?dev=1`)
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/SnowVR/?dev=1&level=mountain`)
   await page.waitForLoadState('networkidle')
   await page.waitForFunction(() => window.__snowvr?.gameTime() > 1)
   await page.keyboard.down('w')

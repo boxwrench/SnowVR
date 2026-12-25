@@ -29,6 +29,8 @@ interface Plan {
   love?: number
   /** Sized casts, made as the rider passes each z. */
   casts?: { at: number; power: PowerId }[]
+  /** Jumps, made as the rider passes each z. */
+  jumps?: number[]
   /** Held from the first z to the second. */
   paint?: Stroke | Stroke[]
 }
@@ -49,6 +51,7 @@ export function ride(plan: Plan, world: GameWorld = createGameWorld()): Outcome 
   placeRider(rider, surface, plan.x ?? gullyCentre(plan.from), plan.from)
   rider.velocity.z = plan.speed ?? 0
   const casts = [...(plan.casts ?? [])]
+  const jumps = [...(plan.jumps ?? [])]
   const strokes = [plan.paint ?? []].flat()
   const outcome: Outcome = { arrived: false, seconds: 0, furthest: plan.from, falls: 0, exitSpeed: 0, airborne: 0 }
   while (outcome.seconds < (plan.seconds ?? 20)) {
@@ -68,7 +71,9 @@ export function ride(plan: Plan, world: GameWorld = createGameWorld()): Outcome 
     snow.scrollTo(windowCentreFor(position.z, snow.centreZ))
     snow.update(DT, IDLE, 0.15, shapes.active)
     ribbon.step(DT)
-    stepRider(rider, { turn, forward: 1, boost: plan.boost ?? false, love: plan.love }, surface, DT)
+    const jump = jumps.length > 0 && position.z >= jumps[0]
+    if (jump) jumps.shift()
+    stepRider(rider, { turn, forward: 1, boost: plan.boost ?? false, love: plan.love, jump }, surface, DT)
     if (!rider.grounded) outcome.airborne += DT
     if (rider.event === 'fall') outcome.falls += 1
     outcome.furthest = Math.max(outcome.furthest, position.z)

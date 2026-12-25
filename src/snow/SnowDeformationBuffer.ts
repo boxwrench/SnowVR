@@ -266,6 +266,12 @@ export class SnowDeformationBuffer {
     this.runPass(renderer, this.scrollMaterial)
   }
 
+  /** Smooths everything away, by sliding it all out of the window. */
+  public clear(renderer: THREE.WebGLRenderer): void {
+    this.scrollMaterial.uniforms.uShift.value = 2
+    this.runPass(renderer, this.scrollMaterial)
+  }
+
   private runPass(renderer: THREE.WebGLRenderer, material: THREE.ShaderMaterial): void {
     const readTarget = this.isA ? this.targetA : this.targetB
     const writeTarget = this.isA ? this.targetB : this.targetA

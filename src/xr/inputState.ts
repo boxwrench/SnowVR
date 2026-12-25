@@ -15,6 +15,9 @@ export interface QuestInputState {
   readonly flip: boolean
   readonly spin: boolean
   readonly casting: boolean
+  readonly jump: boolean
+  /** Opens and closes the menu. */
+  readonly menu: boolean
 }
 
 export interface MovementKeyState {
@@ -24,6 +27,9 @@ export interface MovementKeyState {
   right: boolean
   boost: boolean
   spin: boolean
+  jump: boolean
+  /** Pressed since `takeJump` last looked, even if already let go. */
+  jumpTapped: boolean
 }
 
 export interface SurferTelemetry {
@@ -55,6 +61,8 @@ export function createMovementKeyState(): MovementKeyState {
     right: false,
     boost: false,
     spin: false,
+    jump: false,
+    jumpTapped: false,
   }
 }
 
@@ -82,6 +90,10 @@ export function updateMovementKey(state: MovementKeyState, key: string, pressed:
     case 'q':
       state.spin = pressed
       return true
+    case 'j':
+      if (pressed && !state.jump) state.jumpTapped = true
+      state.jump = pressed
+      return true
     default:
       return false
   }
@@ -94,6 +106,15 @@ export function resetMovementKeys(state: MovementKeyState): void {
   state.right = false
   state.boost = false
   state.spin = false
+  state.jump = false
+  state.jumpTapped = false
+}
+
+/** True once for each press, however short: a tap can begin and end between two frames. */
+export function takeJump(state: MovementKeyState): boolean {
+  const tapped = state.jumpTapped
+  state.jumpTapped = false
+  return tapped
 }
 
 function sampleThumbstick(gamepad: GamepadState | undefined): { x: number; y: number } {
@@ -133,41 +154,45 @@ export function sampleQuestInput(
     spin: Boolean(leftGamepad?.buttons[1]?.pressed),
     boost: Boolean(leftGamepad?.buttons[0]?.pressed || leftGamepad?.buttons[1]?.pressed),
     casting: Boolean(rightGamepad?.buttons[0]?.pressed),
+    jump: Boolean(rightGamepad?.buttons[4]?.pressed),
+    menu: Boolean(leftGamepad?.buttons[4]?.pressed || leftGamepad?.buttons[5]?.pressed),
   }
 }
 
 export interface PowerChoice {
   nextHeld: boolean
-  previousHeld: boolean
 }
 
 export function createPowerChoice(): PowerChoice {
-  return { nextHeld: false, previousHeld: false }
+  return { nextHeld: false }
 }
 
 const FLICK = 0.6
 
 /**
  * Which power the right hand asks for, as an index. The stick goes straight to
- * one (up, right, down, left); A and B step through them.
+ * one (up, right, down, left); B steps on to the next. Powers not yet learned
+ * are passed over.
  */
 export function choosePower(
   state: PowerChoice,
   rightGamepad: GamepadState | undefined,
   current: number,
-  count: number,
+  learned: readonly boolean[],
 ): number {
-  const next = Boolean(rightGamepad?.buttons[4]?.pressed)
-  const previous = Boolean(rightGamepad?.buttons[5]?.pressed)
-  const step = Number(next && !state.nextHeld) - Number(previous && !state.previousHeld)
+  const next = Boolean(rightGamepad?.buttons[5]?.pressed)
+  const step = next && !state.nextHeld
   state.nextHeld = next
-  state.previousHeld = previous
   const { x, y } = sampleThumbstick(rightGamepad)
+  let chosen = current
   if (Math.hypot(x, y) > FLICK) {
-    if (Math.abs(y) >= Math.abs(x)) return y < 0 ? 0 : 2
-    return x > 0 ? 1 : 3
+    if (Math.abs(y) >= Math.abs(x)) chosen = y < 0 ? 0 : 2
+    else chosen = x > 0 ? 1 : 3
+  } else if (step) {
+    do chosen = (chosen + 1) % learned.length
+    while (!learned[chosen] && chosen !== current)
   }
-  return (current + step + count) % count
+  return learned[chosen] ? chosen : current
 }
 
 export function shouldEmitTelemetry(

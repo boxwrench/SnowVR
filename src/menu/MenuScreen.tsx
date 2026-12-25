@@ -1,0 +1,143 @@
+import { useEffect, useRef } from 'react'
+import { levelOf } from '../levels/levels'
+import { nextLevel, starCount } from '../levels/progress'
+import { POWERS } from '../powers/powers'
+import { STARS, type StarId } from '../quests/stars'
+import { characterCards, HELP, levelCards, type MenuAction, type MenuState, suggestedLevel } from './menu'
+
+const picture = (file: string) => `${import.meta.env.BASE_URL}title/${file}`
+
+export function Stars({ earned }: { readonly earned: readonly StarId[] }) {
+  return (
+    <span className="stars" role="img" aria-label={`${earned.length} of 3 stars`}>
+      {STARS.map((star) => <span key={star} className={earned.includes(star) ? 'lit' : ''}>★</span>)}
+    </span>
+  )
+}
+
+interface MenuScreenProps {
+  readonly menu: MenuState
+  readonly onAct: (action: MenuAction) => void
+  readonly onEnterVr: () => void
+  readonly problem: string | null
+}
+
+/** The menu on an ordinary screen. The headset has its own, drawn on a panel. */
+export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps) {
+  const { page, progress, canResume, loading } = menu
+  const firstRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => firstRef.current?.focus({ preventScroll: true }), [page])
+  const go = (to: MenuState['page']) => () => onAct({ type: 'page', page: to })
+  const resume = canResume && (
+    <button type="button" className="menu-btn main" onClick={() => onAct({ type: 'resume' })}>Keep riding</button>
+  )
+
+  return (
+    <main className={`menu menu-${page}`} aria-busy={loading !== null}>
+      {page === 'title' && (
+        <>
+          <h1 className="menu-hero"><img src={picture('hero.jpg')} alt="SnowVR" /></h1>
+          <div className="menu-row">
+            {resume}
+            <button
+              ref={firstRef}
+              type="button"
+              className={`menu-btn ${canResume ? '' : 'main'}`}
+              onClick={() => onAct({ type: 'play', level: suggestedLevel(progress) })}
+            >
+              Play<small>{levelOf(suggestedLevel(progress)).name}</small>
+            </button>
+            <button type="button" className="menu-btn" onClick={go('levels')}>Levels</button>
+            <button type="button" className="menu-btn" onClick={go('characters')}>
+              Characters<small>{starCount(progress)} stars</small>
+            </button>
+            <button type="button" className="menu-btn" onClick={go('help')}>Controls</button>
+            <button type="button" className="menu-btn vr" onClick={onEnterVr}>Enter VR</button>
+          </div>
+          {problem && <p className="menu-problem" role="alert">{problem}</p>}
+          <p className="menu-credit">Music and sound effects are machine-generated, with MiniMax-Music3 and Stable Audio 3.</p>
+        </>
+      )}
+
+      {(page === 'levels' || page === 'characters' || page === 'help') && (
+        <header className="menu-head">
+          <button ref={firstRef} type="button" className="menu-btn" onClick={go('title')}>Back</button>
+          <h1>{{ levels: 'Levels', characters: 'Characters', help: 'Controls' }[page]}</h1>
+          <span className="menu-total"><span className="stars"><span className="lit">★</span></span> {starCount(progress)}</span>
+          {resume}
+        </header>
+      )}
+
+      {page === 'levels' && (
+        <div className="menu-grid">
+          {levelCards(progress).map(({ level: one, stars, locked }) => (
+            <button
+              key={one.id}
+              type="button"
+              className="menu-card"
+              disabled={locked !== null}
+              onClick={() => onAct({ type: 'play', level: one.id })}
+            >
+              <img src={picture(`${one.id}.jpg`)} alt="" />
+              <b>{one.name}</b>
+              <Stars earned={stars} />
+              <span>{locked ?? one.words}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {page === 'characters' && (
+        <div className="menu-grid">
+          {characterCards(progress).map(({ character, locked }) => (
+            <article key={character.id} className={`menu-card ${character.id === 'penguin' ? '' : 'shadow'}`}>
+              <img src={picture(`${character.id}.webp`)} alt="" />
+              <b>{character.name}</b>
+              <em>{locked ?? 'Riding now'}</em>
+              <span>{character.style}. {character.perk}</span>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {page === 'help' && (
+        <table className="menu-controls">
+          <thead><tr><th scope="col">To</th><th scope="col">Keyboard</th><th scope="col">Quest</th></tr></thead>
+          <tbody>
+            {HELP.map(([what, hands, keys]) => <tr key={what}><th scope="row">{what}</th><td>{keys}</td><td>{hands}</td></tr>)}
+          </tbody>
+        </table>
+      )}
+
+      {page === 'results' && <Results menu={menu} onAct={onAct} />}
+
+      {loading && <p className="menu-loading" role="status">{levelOf(loading).name}…</p>}
+    </main>
+  )
+}
+
+function Results({ menu: { level, news, progress }, onAct }: Pick<MenuScreenProps, 'menu' | 'onAct'>) {
+  const next = nextLevel(progress, level)
+  const power = POWERS.find(({ id }) => id === news?.power)
+  const quests = { penguins: 'All 12 penguins', trick: levelOf(level).trick.words, tape: 'Hidden mixtape' }
+  return (
+    <>
+      <h1>{levelOf(level).name} complete!</h1>
+      <ul className="menu-quests">
+        {STARS.map((star) => (
+          <li key={star} className={news?.earned.includes(star) ? 'lit' : ''}><span aria-hidden="true">★</span>{quests[star]}</li>
+        ))}
+      </ul>
+      {power && <p className="menu-power" style={{ color: power.color }}>New power: {power.name}!<small>{power.hint}</small></p>}
+      <div className="menu-row">
+        {next && (
+          <button type="button" className="menu-btn main" onClick={() => onAct({ type: 'play', level: next.id })}>
+            Next level<small>{next.name}</small>
+          </button>
+        )}
+        <button type="button" className={`menu-btn ${next ? '' : 'main'}`} onClick={() => onAct({ type: 'play', level })}>Ride again</button>
+        <button type="button" className="menu-btn" onClick={() => onAct({ type: 'page', page: 'levels' })}>Levels</button>
+      </div>
+    </>
+  )
+}

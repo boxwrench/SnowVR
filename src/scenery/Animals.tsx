@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { GameWorld } from '../game/gameWorld'
+import type { CourseId } from '../course/courses'
 import { createAnimalGeometry } from './animalGeometry'
 import { ANIMAL_KINDS, createAnimals, stepAnimals, type Animal } from './animals'
 import { createPropMaterial } from './propMaterial'
@@ -9,11 +10,11 @@ import { createPropMaterial } from './propMaterial'
 const SIZE = { reindeer: 1.15, hare: 1.1, goat: 1.1, seal: 1, eagle: 1.25 }
 
 /** Wildlife beside the run, one draw call for each kind. */
-export function Animals({ world }: { readonly world: GameWorld }) {
+export function Animals({ world, course }: { readonly world: GameWorld; readonly course: CourseId }) {
   const { surface, rider } = world
-  const { group, material, herds } = useMemo(() => {
+  const material = useMemo(() => createPropMaterial(), [])
+  const { group, herds } = useMemo(() => {
     const animals = createAnimals(surface.getStandingHeight)
-    const material = createPropMaterial()
     const group = new THREE.Group()
     const herds = ANIMAL_KINDS.map((kind) => {
       const members: Animal[] = animals.filter((animal) => animal.kind === kind)
@@ -22,17 +23,17 @@ export function Animals({ world }: { readonly world: GameWorld }) {
       group.add(mesh)
       return { kind, members, mesh }
     })
-    return { group, material, herds }
-  }, [surface])
+    return { group, herds }
+  }, [course, material, surface])
   const object = useMemo(() => new THREE.Object3D(), [])
 
+  useEffect(() => () => material.dispose(), [material])
   useEffect(() => () => {
-    material.dispose()
     for (const { mesh } of herds) {
       mesh.geometry.dispose()
       mesh.dispose()
     }
-  }, [herds, material])
+  }, [herds])
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)

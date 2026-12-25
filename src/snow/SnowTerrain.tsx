@@ -68,6 +68,8 @@ interface SnowTerrainProps {
   readonly deformationField: RideableDeformationField
   readonly riderPositionRef: React.RefObject<THREE.Vector3>
   readonly shapes: ShapeQueue
+  /** Changes with every new run, which may be on another mountain. */
+  readonly run: number
 }
 
 export function SnowTerrain({
@@ -78,6 +80,7 @@ export function SnowTerrain({
   deformationField,
   riderPositionRef,
   shapes,
+  run,
 }: SnowTerrainProps) {
   const { camera, gl } = useThree()
   const meshRef = useRef<THREE.Mesh>(null)
@@ -103,6 +106,14 @@ export function SnowTerrain({
     shapes.clear()
     deformationField.centreZ = deformationBuffer.centreZ
   }, [deformationBuffer, deformationField, shapes])
+
+  // The course arrays hold a different mountain now, or the same one with fresh snow.
+  const freshRun = useRef(false)
+  useEffect(() => {
+    courseMap.needsUpdate = true
+    courseGradient.needsUpdate = true
+    freshRun.current = true
+  }, [courseGradient, courseMap, run])
 
   const gameTime = useRef(0)
   useEffect(() => installTestHook({
@@ -146,6 +157,15 @@ export function SnowTerrain({
   useFrame((_, delta) => {
     gameTime.current += Math.min(delta, 0.05)
     const brush = brushRef.current ?? IDLE_BRUSH
+
+    if (freshRun.current) {
+      freshRun.current = false
+      deformationBuffer.clear(gl)
+      deformationField.clear()
+      activity.current = createDeformationActivityState()
+      shadowStale.current = true
+      shadowFrame.current = 1
+    }
 
     // Both copies of the snow slide together, whether or not either is active.
     const centreZ = windowCentreFor(riderPositionRef.current?.z ?? 0, deformationBuffer.centreZ)

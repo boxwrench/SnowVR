@@ -24,7 +24,9 @@
 | **Right Trigger** | Use your power at once. Sweep up as you pull for a bigger ramp |
 | **Right Stick** | Pick a power: up Raise, right Push, down Carve, left Freeze |
 | **Hold Right Trigger** | Paint with Carve or Freeze |
-| **Right A / B** | Next power |
+| **Right A** | Jump |
+| **Right B** | Next power |
+| **Left X / Y** | Menu |
 
 ### Desktop
 | Input | Action |
@@ -36,7 +38,17 @@
 | **Click and drag up** | Cast; a longer drag is bigger. Hold to paint with Carve or Freeze |
 | **E / Shift** | Cast from the keyboard |
 | **M** | Music on or off |
+| **J** | Jump |
+| **Escape** | Menu |
 | **C** | Orbit camera |
+
+---
+
+## 🏔️ Levels and Stars
+
+Powder Bowl teaches Raise and Pillow Woods teaches Freeze. Reach the village to open the next level. **The Big Mountain** is always open, with every power. Three more levels are on the way.
+
+Each level has three stars: bring home all twelve penguins, land its named trick, and find the hidden mixtape. Progress is saved in your browser.
 
 ---
 
@@ -49,7 +61,7 @@
 | 3 | **Carve** | Cuts a banked channel that presses the snow firm | Hold speed in the gully |
 | 4 | **Freeze** | Lays fast ice, up to 34 m/s, that also spans gaps | Cross deep powder, bridge the chasm |
 
-Most obstacles have more than one answer. Three penguins are stranded at each of the four. Go near them and they ride along beside you to the village. Their love makes you faster and lifts your jumps, and leaves a trail of light that grows with each one you save.
+Most obstacles have more than one answer. Twelve penguins are stranded on every level. Go near them and they ride along beside you to the village. Their love makes you faster and lifts your jumps, and leaves a trail of light that grows with each one you save.
 
 ### Tricks
 

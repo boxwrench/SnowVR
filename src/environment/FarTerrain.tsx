@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import type { CourseId } from '../course/courses'
 import { worldNoiseChunk } from '../snow/iceChunk'
 import { rockChunk } from '../snow/rockChunk'
 import { createSnowLightingUniforms, shareAir, snowLightingChunk } from '../snow/snowLightingChunk'
@@ -49,11 +50,12 @@ void main() {
 
 interface FarTerrainProps {
   readonly deformationField: RideableDeformationField
+  readonly course: CourseId
 }
 
 /** The rest of the mountain, out to the foot of the peaks. */
-export function FarTerrain({ deformationField }: FarTerrainProps) {
-  const geometry = useMemo(() => createFarTerrainGeometry(), [])
+export function FarTerrain({ deformationField, course }: FarTerrainProps) {
+  const geometry = useMemo(() => createFarTerrainGeometry(), [course]) // Read again whenever the course changes.
   const material = useMemo(() => shareAir(new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
@@ -67,10 +69,8 @@ export function FarTerrain({ deformationField }: FarTerrainProps) {
     defines: { WINDOW_HALF: (TERRAIN_HALF_SIZE - 0.2).toFixed(2) },
     fog: true,
   })), [])
-  useEffect(() => () => {
-    geometry.dispose()
-    material.dispose()
-  }, [geometry, material])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  useEffect(() => () => material.dispose(), [material])
 
   useFrame(() => {
     material.uniforms.uWindowCentreZ.value = deformationField.centreZ

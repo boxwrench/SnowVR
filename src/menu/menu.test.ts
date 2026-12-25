@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { LEVELS } from '../levels/levels'
+import { createProgress, earnStar, finishLevel } from '../levels/progress'
+import { createMenu, levelCards, characterCards, type MenuState, PAGES, suggestedLevel } from './menu'
+import { buttonAt, layoutPanel, PANEL_HEIGHT, PANEL_WIDTH } from './panelLayout'
+
+const fresh = createProgress()
+const done = earnStar(earnStar(finishLevel(fresh, 'bowl'), 'bowl', 'tape'), 'bowl', 'trick')
+
+describe('the menu', () => {
+  it('offers the first level not finished yet, then the last one', () => {
+    expect(suggestedLevel(fresh)).toBe('bowl')
+    expect(suggestedLevel(done)).toBe('woods')
+    expect(suggestedLevel(finishLevel(done, 'woods'))).toBe('woods')
+  })
+
+  it('says why a level is locked', () => {
+    const why = (progress: typeof fresh) => levelCards(progress).map(({ locked }) => locked)
+    expect(why(fresh)).toEqual([null, 'Finish Powder Bowl first', 'Coming soon', 'Coming soon', 'Coming soon', null])
+    expect(why(done)[1]).toBeNull()
+  })
+
+  it('says how far off each character is, and never promises one that is not made', () => {
+    const [penguin, hare, fox] = characterCards(done)
+    expect(penguin.locked).toBeNull()
+    expect(hare.locked).toBe('Coming soon')
+    expect(fox.locked).toBe('4 stars')
+  })
+})
+
+describe('the panel in the headset', () => {
+  const states: MenuState[] = PAGES.flatMap((page) => [fresh, done].flatMap((progress) => [false, true].map((canResume) => ({
+    ...createMenu(), page, progress, canResume, level: 'bowl' as const,
+    news: page === 'results' ? { power: 'freeze' as const, opened: 'woods' as const, earned: ['tape' as const] } : null,
+  }))))
+
+  it('keeps every button inside, apart, and big enough to point at', () => {
+    for (const state of states) {
+      const buttons = layoutPanel(state)
+      for (const [i, a] of buttons.entries()) {
+        expect(a.x).toBeGreaterThanOrEqual(0)
+        expect(a.y).toBeGreaterThanOrEqual(0)
+        expect(a.x + a.width).toBeLessThanOrEqual(PANEL_WIDTH)
+        expect(a.y + a.height).toBeLessThanOrEqual(PANEL_HEIGHT)
+        expect(Math.min(a.width, a.height)).toBeGreaterThanOrEqual(80)
+        for (const b of buttons.slice(i + 1)) {
+          const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+          expect(apart, `${state.page}: ${a.label} and ${b.label}`).toBe(true)
+        }
+      }
+    }
+  })
+
+  it('always leaves a way on', () => {
+    for (const state of states) {
+      expect(layoutPanel(state).filter(({ action }) => action !== null).length, state.page).toBeGreaterThan(0)
+    }
+  })
+
+  it('starts a level from its card, but not a locked one', () => {
+    const buttons = layoutPanel({ ...createMenu(), page: 'levels', progress: fresh })
+    const card = (name: string) => buttons.find(({ label }) => label === name)!
+    const press = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }) =>
+      buttonAt(buttons, x + width / 2, y + height / 2)?.action
+    expect(press(card('Powder Bowl'))).toEqual({ type: 'play', level: 'bowl' })
+    expect(press(card('Pillow Woods'))).toBeNull()
+    expect(buttonAt(buttons, 1, 1)).toBeNull()
+    expect(LEVELS.every(({ name }) => card(name))).toBe(true)
+  })
+})

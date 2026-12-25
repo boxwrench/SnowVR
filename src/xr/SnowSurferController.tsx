@@ -2,7 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useXR, useXRInputSourceState, XROrigin } from '@react-three/xr'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import type { GameWorld } from '../game/gameWorld'
+import { type GameWorld, resetRun } from '../game/gameWorld'
+import type { Run } from '../levels/run'
 import { POWERS, type Power } from '../powers/powers'
 import type { SprayMotion } from '../environment/SnowSpray'
 import type { BrushState } from '../snow/SnowTerrain'
@@ -26,6 +27,7 @@ import {
   resetMovementKeys,
   sampleQuestInput,
   shouldEmitTelemetry,
+  takeJump,
   updateMovementKey,
   type SurferTelemetry,
 } from './inputState'
@@ -53,6 +55,13 @@ interface SnowSurferControllerProps {
   readonly onTelemetry?: (telemetry: SurferTelemetry) => void
   readonly riderPositionRef: React.RefObject<THREE.Vector3>
   readonly sprayMotionRef: React.RefObject<SprayMotion>
+  /** Each new value starts a run from the top. */
+  readonly run: Run
+  /** False while a menu is open: the hands are busy. */
+  readonly playing: boolean
+  readonly learned: readonly boolean[]
+  readonly onRunOver?: () => void
+  readonly onMenu?: () => void
 }
 
 /** Height of the penguin's middle, which flips turn about. */
@@ -70,6 +79,11 @@ export function SnowSurferController({
   onTelemetry,
   riderPositionRef,
   sprayMotionRef,
+  run,
+  playing,
+  learned,
+  onRunOver,
+  onMenu,
 }: SnowSurferControllerProps) {
   const { camera, pointer, raycaster } = useThree()
   const session = useXR((state) => state.session)
@@ -98,6 +112,9 @@ export function SnowSurferController({
   const xrView = useRef(createView())
   const blink = useRef(0)
 
+  const jumpHeld = useRef(false)
+  const menuHeld = useRef(false)
+  const spentPull = useRef(false)
   const powerChoice = useRef(createPowerChoice())
   const lastVrCasting = useRef(false)
   const lastTelemetry = useRef<SurferTelemetry | undefined>(undefined)
@@ -179,6 +196,15 @@ export function SnowSurferController({
     }
   }, [camera, rider, session, sprayMotionRef, surface])
 
+  const moveRiderRef = useRef(moveRiderTo)
+  moveRiderRef.current = moveRiderTo
+  useEffect(() => {
+    if (run.count === 0) return
+    resetRun(world, run.level)
+    runCycle.current = createRunCycle()
+    moveRiderRef.current(0, 0)
+  }, [run, world])
+
   useEffect(() => installTestHook({
     teleport: moveRiderTo,
     rider: () => ({
@@ -201,13 +227,15 @@ export function SnowSurferController({
     const leftGamepad = leftController?.inputSource?.gamepad as Gamepad | undefined
     const rightGamepad = rightController?.inputSource?.gamepad as Gamepad | undefined
     const questInput = sampleQuestInput(leftGamepad, rightGamepad)
+    if (questInput.menu && !menuHeld.current) onMenu?.()
+    menuHeld.current = questInput.menu
     turnInput = questInput.turn
     forwardInput = questInput.forward
     boostInput ||= questInput.boost
 
     const now = performance.now()
-    const chosen = POWERS[choosePower(powerChoice.current, rightGamepad, POWERS.indexOf(powerRef.current), POWERS.length)]
-    if (chosen !== powerRef.current) {
+    const chosen = POWERS[choosePower(powerChoice.current, rightGamepad, POWERS.indexOf(powerRef.current), learned)]
+    if (playing && chosen !== powerRef.current) {
       onSelectPower?.(chosen)
       void rightGamepad?.hapticActuators?.[0]?.pulse(0.3, 25)
     }
@@ -219,26 +247,39 @@ export function SnowSurferController({
     if (keys.current.backward) forwardInput = -0.5
 
     // The run ends at the village: coast to a stop.
+    const jumped = takeJump(keys.current) || (questInput.jump && !jumpHeld.current)
+    jumpHeld.current = questInput.jump
+    const jump = playing && jumped
+    if (!playing) {
+      turnInput = 0
+      forwardInput = 0
+      boostInput = false
+    }
     const finished = rider.position.z >= COURSE.finishZ
     if (finished) forwardInput = 0
 
-    if (questInput.casting !== lastVrCasting.current) {
-      lastVrCasting.current = questInput.casting
-      onVrCastingChange?.(questInput.casting)
+    // A pull that chose something in the menu is not a cast until it is let go.
+    if (!questInput.casting) spentPull.current = false
+    else if (!playing) spentPull.current = true
+    const vrCasting = playing && questInput.casting && !spentPull.current
+    if (vrCasting !== lastVrCasting.current) {
+      lastVrCasting.current = vrCasting
+      onVrCastingChange?.(vrCasting)
     }
-    const isCasting = desktopCasting || questInput.casting
+    const isCasting = vrCasting || (playing && desktopCasting)
 
     // ─── 2. RIDING ───
     const input = riderInput.current
     input.turn = turnInput
     input.forward = forwardInput
     input.boost = boostInput
-    input.brake = finished ? 3 : 0
+    input.brake = finished || !playing ? 3 : 0
+    input.jump = jump
     stepLove(love, flock.following, dt)
     input.love = love.level
     ribbon.step(dt)
     stepRider(rider, input, surface, dt)
-    stepTricks(tricks, rider, questInput.flip || keys.current.boost, questInput.spin || keys.current.spin, dt)
+    stepTricks(tricks, rider, playing && (questInput.flip || keys.current.boost), playing && (questInput.spin || keys.current.spin), dt)
     if (tricks.landedFlips + tricks.landedSpins > 0) void leftGamepad?.hapticActuators?.[0]?.pulse(0.8, 120)
     const { position, velocity, heading, bank } = rider
     if (rider.event === 'respawn') moveRiderTo(position.x, position.z)
@@ -249,6 +290,7 @@ export function SnowSurferController({
       ribbon.clear()
       caster.release()
       moveRiderTo(0, 0)
+      onRunOver?.()
     }
     blink.current = stepBlink(blink.current, rider.fallen, dt)
     const veil = Math.max(runCycle.current.opacity, blink.current)

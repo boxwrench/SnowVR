@@ -1,0 +1,91 @@
+import { nextLevel, starCount } from '../levels/progress'
+import { levelOf } from '../levels/levels'
+import type { StarId } from '../quests/stars'
+import { characterCards, levelCards, type MenuAction, type MenuState, type Page, suggestedLevel } from './menu'
+
+export const PANEL_WIDTH = 1536
+export const PANEL_HEIGHT = 960
+
+export interface PanelButton {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+  readonly label: string
+  readonly detail?: string
+  /** Null for something locked, which is still worth pointing at. */
+  readonly action: MenuAction | null
+  readonly look: 'main' | 'plain' | 'card'
+  /** Picture file in `public/title`, without its folder. */
+  readonly picture?: string
+  readonly shadow?: boolean
+  readonly locked?: string | null
+  readonly stars?: readonly StarId[]
+}
+
+const GAP = 32
+const ROW_HEIGHT = 116
+
+/** Buttons side by side along the bottom. */
+function bottomRow(buttons: readonly Pick<PanelButton, 'label' | 'detail' | 'action' | 'look'>[]): PanelButton[] {
+  const width = (PANEL_WIDTH - GAP * (buttons.length + 1)) / buttons.length
+  return buttons.map((button, i) => ({
+    ...button, x: GAP + i * (width + GAP), y: PANEL_HEIGHT - ROW_HEIGHT - GAP, width, height: ROW_HEIGHT,
+  }))
+}
+
+/** Six cards in two rows, under a heading. */
+function grid(cards: readonly Omit<PanelButton, 'x' | 'y' | 'width' | 'height' | 'look'>[]): PanelButton[] {
+  const top = 116
+  const width = (PANEL_WIDTH - GAP * 4) / 3
+  const height = (PANEL_HEIGHT - top - ROW_HEIGHT - GAP * 3.5) / 2
+  return cards.map((card, i) => ({
+    ...card, look: 'card', x: GAP + (i % 3) * (width + GAP), y: top + Math.floor(i / 3) * (height + GAP * 0.75), width, height,
+  }))
+}
+
+const to = (label: string, page: Page) => ({ label, look: 'plain' as const, action: { type: 'page' as const, page } })
+
+export function layoutPanel(state: MenuState): PanelButton[] {
+  const { page, progress, canResume, level } = state
+  const resume = canResume ? [{ label: 'Keep riding', look: 'main' as const, action: { type: 'resume' as const } }] : []
+  if (page === 'title') {
+    const next = suggestedLevel(progress)
+    return bottomRow([
+      ...resume,
+      { label: 'Play', detail: levelOf(next).name, look: canResume ? 'plain' : 'main', action: { type: 'play', level: next } },
+      to('Levels', 'levels'),
+      { ...to('Characters', 'characters'), detail: `${starCount(progress)} stars` },
+      to('Controls', 'help'),
+    ])
+  }
+  if (page === 'levels') {
+    return [
+      ...grid(levelCards(progress).map(({ level: one, stars, locked }) => ({
+        label: one.name, detail: one.words, picture: `${one.id}.jpg`, stars, locked,
+        action: locked === null ? { type: 'play' as const, level: one.id } : null,
+      }))),
+      ...bottomRow([...resume, to('Back', 'title')]),
+    ]
+  }
+  if (page === 'characters') {
+    return [
+      ...grid(characterCards(progress).map(({ character, locked }) => ({
+        label: character.name, detail: `${character.style}. ${character.perk}`, picture: `${character.id}.webp`,
+        shadow: character.id !== 'penguin', locked, action: null,
+      }))),
+      ...bottomRow([...resume, to('Back', 'title')]),
+    ]
+  }
+  if (page === 'help') return bottomRow([...resume, to('Back', 'title')])
+  const next = nextLevel(progress, level)
+  return bottomRow([
+    ...(next ? [{ label: 'Next level', detail: next.name, look: 'main' as const, action: { type: 'play' as const, level: next.id } }] : []),
+    { label: 'Ride again', look: next ? 'plain' : 'main', action: { type: 'play', level } },
+    to('Levels', 'levels'),
+  ])
+}
+
+export function buttonAt(buttons: readonly PanelButton[], x: number, y: number): PanelButton | null {
+  return buttons.find((one) => x >= one.x && x < one.x + one.width && y >= one.y && y < one.y + one.height) ?? null
+}

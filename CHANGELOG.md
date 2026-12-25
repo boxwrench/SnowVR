@@ -4,6 +4,14 @@
 
 ### Added
 
+- A title screen, with levels, characters and controls. In a headset it floats in front of
+  you: point and pull the trigger. X, Y or Escape opens it in the middle of a run.
+- Two levels, Powder Bowl and Pillow Woods. Each teaches a power, and finishing one opens
+  the next. The original run is now The Big Mountain: always open, with every power.
+- Three stars on every level: all the penguins, a named trick, and a hidden mixtape.
+  Stars and levels are remembered on the device.
+- Jump, with A on the right controller or J on a keyboard. B still steps through the powers.
+- Six characters to collect, five of them still in the shadows.
 - Rescued penguins give back: each one makes the board faster and jumps higher, and
   adds to a trail of light behind it.
 

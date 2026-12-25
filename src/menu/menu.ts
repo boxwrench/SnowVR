@@ -1,0 +1,85 @@
+import { CHARACTERS, type Character } from '../character/characters'
+import { type Level, type LevelId, LEVELS, levelOf } from '../levels/levels'
+import { createProgress, isOpen, isUnlocked, type Progress } from '../levels/progress'
+import type { StarId } from '../quests/stars'
+import type { PowerId } from '../snow/snowShape'
+
+export const PAGES = ['title', 'levels', 'characters', 'help', 'results'] as const
+export type Page = typeof PAGES[number]
+
+/** What the run just finished brought. */
+export interface News {
+  readonly power: PowerId | null
+  readonly opened: LevelId | null
+  /** Stars held on this level now. */
+  readonly earned: readonly StarId[]
+}
+
+export interface MenuState {
+  readonly page: Page
+  readonly progress: Progress
+  /** The level being ridden, or ridden last. */
+  readonly level: LevelId
+  /** True when a run is waiting behind the menu. */
+  readonly canResume: boolean
+  /** Being prepared. */
+  readonly loading: LevelId | null
+  readonly news: News | null
+}
+
+export type MenuAction =
+  | { readonly type: 'page'; readonly page: Page }
+  | { readonly type: 'play'; readonly level: LevelId }
+  | { readonly type: 'resume' }
+
+export function createMenu(progress: Progress = createProgress()): MenuState {
+  return { page: 'title', progress, level: 'mountain', canResume: false, loading: null, news: null }
+}
+
+/** What the big Play button starts. */
+export function suggestedLevel(progress: Progress): LevelId {
+  const open = LEVELS.filter((level) => level.id !== 'mountain' && isOpen(progress, level))
+  return (open.find(({ id }) => !progress.finished.includes(id)) ?? open[open.length - 1]).id
+}
+
+export interface LevelCard {
+  readonly level: Level
+  readonly stars: readonly StarId[]
+  /** Why it cannot be played, or null. */
+  readonly locked: string | null
+}
+
+export function levelCards(progress: Progress): LevelCard[] {
+  return LEVELS.map((level) => ({
+    level,
+    stars: progress.stars[level.id] ?? [],
+    locked: isOpen(progress, level) ? null
+      : level.course === null ? 'Coming soon'
+        : `Finish ${levelOf(level.after!).name} first`,
+  }))
+}
+
+export interface CharacterCard {
+  readonly character: Character
+  readonly locked: string | null
+}
+
+export function characterCards(progress: Progress): CharacterCard[] {
+  return CHARACTERS.map((character) => ({
+    character,
+    locked: !isUnlocked(progress, character) ? `${character.stars} stars` : character.ready ? null : 'Coming soon',
+  }))
+}
+
+/** What there is to do, for either pair of hands. */
+export const HELP: readonly (readonly [string, string, string])[] = [
+  ['Ride and steer', 'Left stick', 'W A S D or arrows'],
+  ['Jump', 'A button', 'J'],
+  ['Boost', 'Left trigger or grip', 'Space'],
+  ['Flip in the air', 'Left trigger', 'Space'],
+  ['Spin in the air', 'Left grip', 'Q'],
+  ['Use your power', 'Right trigger (sweep up for more)', 'Click, or E'],
+  ['Pick a power', 'Right stick', '1 to 4'],
+  ['Menu', 'X or Y', 'Escape'],
+  ['Music on or off', '', 'M'],
+]

@@ -50,3 +50,9 @@ Escape, or X or Y on the left controller, opens it during a run.
 ## Parts 2 and 3
 
 Characters (one 3D model shown to the owner first), then levels 3 to 5.
+
+## Added while building: jump
+
+The user's daughter asked for a jump. A on the right controller, J on a keyboard; pressing just
+before landing counts. It gives enough air for one flip or spin and works on any level. It
+never clears a chasm meant for Raise or Freeze, not even at full speed with every penguin.

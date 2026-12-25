@@ -2,10 +2,17 @@ import { useFrame } from '@react-three/fiber'
 import { useXR } from '@react-three/xr'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { drawStar } from '../menu/drawPanel'
+import type { Quests } from '../quests/quests'
+import { STARS } from '../quests/stars'
 import { POWERS, type Power } from '../powers/powers'
 
 interface XRStatusPanelProps {
   readonly power: Power
+  readonly learned: readonly boolean[]
+  readonly quests: Quests
+  readonly following: number
+  readonly hidden: boolean
   readonly speed: number
   readonly isCasting: boolean
   readonly riderPositionRef: React.RefObject<THREE.Vector3>
@@ -16,6 +23,9 @@ function drawStatusPanel(
   power: Power,
   speed: number,
   isCasting: boolean,
+  learned: readonly boolean[],
+  earned: string,
+  words: readonly string[],
 ) {
   const context = canvas.getContext('2d')
   if (context === null) return
@@ -49,28 +59,41 @@ function drawStatusPanel(
     context.fillStyle = chosen ? option.color : 'rgba(100, 116, 139, 0.4)'
     context.fillRect(x - 64, y - 24, 128, 48)
     context.fillStyle = chosen ? '#071424' : '#d7e4ec'
-    context.fillText(option.name, x, y)
+    context.fillText(learned[i] ? option.name : '?', x, y)
   })
   if (isCasting) {
     context.fillStyle = power.color
     context.fillRect(577, 88, 16, 16)
   }
+  STARS.forEach((star, i) => {
+    const x = 34 + [0, 215, 520][i]
+    drawStar(context, x + 14, 226, 15, earned.includes(star))
+    context.textAlign = 'left'
+    context.font = '600 25px system-ui, sans-serif'
+    context.fillStyle = '#ffffff'
+    context.fillText(words[i], x + 38, 228)
+  })
   context.textAlign = 'start'
   context.textBaseline = 'alphabetic'
 }
 
 export function XRStatusPanel({
   power,
+  learned,
+  quests,
+  following,
+  hidden,
   speed,
   isCasting,
   riderPositionRef,
 }: XRStatusPanelProps) {
+  const earned = [...quests.earned].join()
   const session = useXR((state) => state.session)
   const spriteRef = useRef<THREE.Sprite>(null)
   const canvas = useMemo(() => {
     const element = document.createElement('canvas')
     element.width = 768
-    element.height = 192
+    element.height = 256
     return element
   }, [])
   const texture = useMemo(() => {
@@ -82,9 +105,9 @@ export function XRStatusPanel({
   }, [canvas])
 
   useEffect(() => {
-    drawStatusPanel(canvas, power, speed, isCasting)
+    drawStatusPanel(canvas, power, speed, isCasting, learned, earned, [`Penguins ${following}`, quests.trick.words, 'Mixtape'])
     texture.needsUpdate = true
-  }, [power, canvas, isCasting, speed, texture])
+  }, [power, canvas, earned, following, isCasting, learned, quests, speed, texture])
 
   useEffect(() => () => texture.dispose(), [texture])
 
@@ -98,10 +121,10 @@ export function XRStatusPanel({
     spriteRef.current.position.y += 0.9
   })
 
-  if (session === undefined) return null
+  if (session === undefined || hidden) return null
 
   return (
-    <sprite ref={spriteRef} scale={[2.8, 0.7, 1]} renderOrder={9000}>
+    <sprite ref={spriteRef} scale={[2.8, 0.933, 1]} renderOrder={9000}>
       <spriteMaterial
         map={texture}
         transparent
