@@ -39,13 +39,13 @@ jobs:
         with:
           path: './dist'
 
-  # The runners have no graphics card, so four of them share the playing.
+  # The runners have no graphics card, so eight of them share the playing.
   browser:
     needs: build
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -74,7 +74,7 @@ jobs:
       - name: Check the built game in a real browser
         run: npm run test:browser
         env:
-          SHARD: ${{ matrix.shard }}/4
+          SHARD: ${{ matrix.shard }}/8
 
   deploy:
     needs: browser
