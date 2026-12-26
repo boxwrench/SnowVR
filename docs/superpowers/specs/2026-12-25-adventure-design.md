@@ -62,6 +62,21 @@ with them. The rolling ones are real: Push sends them flying, and hitting one ha
 speed but never makes them fall. A course may be
 `desert`, which stripes its cliffs orange and purple.
 
+## Added while building: The Snow Monster
+
+The level is a chase, so its rules are about distance (`src/monster/chase.ts`). The monster's
+speed grows with the gap: a steady rider always escapes, and one who stops is caught in about
+five seconds. It lunges now and then, and trips over anything a power has shaped. It goes
+easier on a rider after each catch, and never sets off again until they are moving.
+
+The camera looks downhill and never turns by itself, so the chaser is shown in front: its
+shadow with two glowing eyes creeps past the rider, the arms of the wave curl in at both
+edges, and there is a rumble and a heartbeat in the controllers. Twice it dives, and rises
+behind a snow wall. There it can be blasted with Push, and it does not chase, so there is time to think.
+
+Being caught costs a second and a snowball round the rider, not progress. In the village
+the monster turns out to have wanted company.
+
 ## Added while building: jump
 
 The user's daughter asked for a jump. A on the right controller, J on a keyboard; pressing just

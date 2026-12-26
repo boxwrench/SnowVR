@@ -71,7 +71,7 @@ export function GameAudio({ world, speed, carving }: {
 
   useFrame((_, delta) => {
     listen(listenerRef.current, world, delta, play.current)
-    directorRef.current?.update(world.rider.position.z, speed, carving)
+    directorRef.current?.update(world.rider.position.z, speed, carving, world.chase.danger)
   })
 
   return null

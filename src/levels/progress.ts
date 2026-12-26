@@ -74,10 +74,10 @@ export function nextLevel(progress: Progress, level: LevelId): Level | null {
   return LEVELS.find((one) => one.after === level && isOpen(progress, one)) ?? null
 }
 
-/** Powers to use on a level: those learned so far, or all of them on the free ride. */
+/** Powers to use on a level: those learned so far, or all of them on the free ride and for the finale. */
 export function learnedPowers(progress: Progress, level: LevelId): PowerId[] {
   const all = POWERS.map(({ id }) => id)
-  if (level === 'mountain') return all
+  if (level === 'mountain' || level === 'monster') return all
   const taught = LEVELS.filter((one) => isOpen(progress, one) || one.id === level).map(({ teaches }) => teaches)
   return all.filter((power) => taught.includes(power))
 }

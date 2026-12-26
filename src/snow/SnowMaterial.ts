@@ -77,6 +77,7 @@ uniform float uTerrainWorldSize;
 uniform vec3 uDeepIceColor;
 uniform float uGlintScale;
 uniform float uGlintIntensity;
+uniform vec4 uMonster; // x, z of the shadow's tip, half width, strength
 
 varying vec2 vUv;
 varying vec3 vWorldPosition;
@@ -127,6 +128,20 @@ float riderShadow(vec3 position) {
     * (1.0 - smoothstep(1.6 - softness, 1.72 + softness, rayHeight))
     * smoothstep(-0.3, 0.1, behind);
   return 1.0 - covered;
+}
+
+/** Shadow of the snow monster creeping past the rider: a crown of ice, and in w the light of its eyes. */
+vec2 monsterShadow(vec2 ground) {
+  vec2 p = vec2(ground.x - uMonster.x, uMonster.y - ground.y) / uMonster.z;
+  float across = abs(p.x);
+  float down = p.y / 1.25;
+  float crown = 0.42 * (1.0 - 2.0 * abs(fract(p.x * 1.9 + 0.5) - 0.5)) * (1.0 - across * 0.4);
+  float dome = 0.6 * across * across + 0.42 - crown;
+  float covered = smoothstep(-0.03, 0.05, down - dome) * (1.0 - smoothstep(0.95, 1.12, across));
+  covered *= 1.0 - smoothstep(1.4, 3.6, down);
+  vec2 eye = vec2(across - 0.36, down - 0.95 + (across - 0.36) * 0.55);
+  float lit = 1.0 - smoothstep(0.75, 1.0, length(eye / vec2(0.2, 0.1)));
+  return vec2(covered * (1.0 - lit), lit * covered) * uMonster.w;
 }
 
 void main() {
@@ -186,6 +201,8 @@ void main() {
   vec2 toEdge = min(vUv, 1.0 - vUv);
   float shadow = mix(1.0, texture2D(uShadowMap, vUv).r, smoothstep(0.0, 0.05, min(toEdge.x, toEdge.y)));
   shadow *= riderShadow(vWorldPosition);
+  vec2 monster = uMonster.w > 0.0 ? monsterShadow(ground) * smoothstep(0.55, 0.85, shapeNormal.y) : vec2(0.0);
+  shadow *= 1.0 - (monster.x + monster.y) * 0.92;
 
   vec3 albedo = vec3(0.93, 0.95, 0.98);
   float iceBody = smoothstep(0.35, 0.85, ice);
@@ -227,6 +244,7 @@ void main() {
     color += uSunColor * sparkle * uGlintIntensity * 2.0 * sparkleFade * shadow * (1.0 - gloss);
   }
 
+  color = mix(color, color * vec3(0.5, 0.42, 0.74), monster.x) + vec3(0.0, 0.42, 0.62) * monster.y;
   gl_FragColor = vec4(color, 1.0);
 
   #include <tonemapping_fragment>
@@ -234,6 +252,9 @@ void main() {
   #include <fog_fragment>
 }
 `
+
+/** The snow monster's shadow: x and z of its tip, half its width, and how dark it is. */
+export const MONSTER_SHADOW = { value: new THREE.Vector4(0, -1000, 8, 0) }
 
 export function createSnowMaterial(
   courseMap: THREE.DataTexture,
@@ -259,6 +280,7 @@ export function createSnowMaterial(
         uDeepIceColor: { value: new THREE.Color(DEEP_ICE_COLOR) },
         uGlintScale: { value: 85.0 },
         uGlintIntensity: { value: 2.5 },
+        uMonster: { value: null },
       },
     ]),
     // Opts the terrain into scene fog. Without this the USE_FOG define is
@@ -271,6 +293,7 @@ export function createSnowMaterial(
   // attached after the merge to guarantee identity.
   material.uniforms.uCourseMap.value = courseMap
   material.uniforms.uCourseGradient.value = courseGradient
+  material.uniforms.uMonster = MONSTER_SHADOW
 
   return shareAir(material)
 }

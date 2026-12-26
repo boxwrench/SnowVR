@@ -24,6 +24,8 @@ export interface SnowTestHook {
   stars(): readonly string[]
   /** Rolling boulders: where each is, and how many were blasted or hit the rider. */
   rollers(): { smashed: number; bumps: number; places: { stage: string; at: number[] }[] }
+  /** What the snow monster is up to. */
+  chase(): { stage: string; gap: number; danger: number; catches: number; hits: number }
   /** How much the rescued penguins help, 0 to 1. */
   love(): number
   /** The words popping up right now, if any. */

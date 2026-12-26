@@ -14,7 +14,7 @@ import {
   SUN_POSITION,
   toneMapped,
 } from './atmosphereConfig'
-import { SkyDome } from './SkyDome'
+import { AURORA_UNIFORM, SkyDome } from './SkyDome'
 
 export function Atmosphere({ riderPositionRef }: {
   readonly riderPositionRef: React.RefObject<THREE.Vector3>
@@ -31,6 +31,7 @@ export function Atmosphere({ riderPositionRef }: {
   useFrame(() => {
     airAt(riderPositionRef.current?.z ?? 0, air)
     DESERT_UNIFORM.value = COURSE.desert ? 1 : 0
+    AURORA_UNIFORM.value = COURSE.monster ? 1 : 0
     if (fogRef.current) toneMapped(air.horizon, EXPOSURE, fogRef.current.color)
   })
 

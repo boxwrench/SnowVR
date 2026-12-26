@@ -8,6 +8,9 @@ export interface Listener {
   following: number
   cheers: number
   /** Rolling boulders that came down, and that hit the rider. */
+  /** Roars of the snow monster, and the riders it swallowed. */
+  roars: number
+  catches: number
   thuds: number
   bumps: number
   welcomed: boolean
@@ -20,12 +23,14 @@ const SEALS = [408, 470] as const
 /** Seconds in the air before a landing makes a thump. */
 const SMALL_HOP = 0.25
 
-export function createListener({ callouts, caster, flock, rollers }: GameWorld): Listener {
+export function createListener({ callouts, caster, flock, rollers, chase }: GameWorld): Listener {
   return {
     casts: caster.casts,
     callouts: callouts.count,
     following: flock.following,
     cheers: flock.cheers,
+    roars: chase.roars,
+    catches: chase.catches,
     thuds: rollers.thuds,
     bumps: rollers.bumps,
     welcomed: false,
@@ -37,7 +42,7 @@ export function createListener({ callouts, caster, flock, rollers }: GameWorld):
 /** Turns what happened this frame into sounds. Call after everything has moved. */
 export function listen(
   listener: Listener,
-  { callouts, caster, flock, rider, rollers }: GameWorld,
+  { callouts, caster, flock, rider, rollers, chase }: GameWorld,
   dt: number,
   play: (name: SoundName, volume?: number) => void,
 ): void {
@@ -46,6 +51,10 @@ export function listen(
 
   if (rider.event === 'land' && rider.airTime > SMALL_HOP) play('land', Math.min(1, 0.3 + rider.airTime * 0.6))
   if (rider.event === 'fall') play('fall')
+  if (chase.catches > listener.catches) play('burp')
+  else if (chase.roars > listener.roars) play('roar', chase.stage === 'chasing' ? 0.55 + chase.danger * 0.45 : 1)
+  listener.catches = chase.catches
+  listener.roars = chase.roars
   if (rollers.bumps > listener.bumps) play('land')
   else if (rollers.thuds > listener.thuds) play('land', 0.6)
   listener.bumps = rollers.bumps

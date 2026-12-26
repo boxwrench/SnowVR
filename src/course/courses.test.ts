@@ -10,7 +10,7 @@ import { FollowTrail } from '../penguins/followTrail'
 import { createFlock, recordTrail, stepFlock } from '../penguins/flock'
 import { bakeNow, commitCourse, COURSE_MAP } from './courseMap'
 import { chasmDepth, COURSE, courseHeight, gullyCentre } from './courseProfile'
-import { BOWL, CANYON, type Course, WOODS } from './courses'
+import { BOWL, CANYON, type Course, MONSTER, WOODS } from './courses'
 import { DT, IDLE, ride } from './testRide'
 import { createTricks, stepTricks } from '../tricks/tricks'
 import { levelOf } from '../levels/levels'
@@ -18,7 +18,7 @@ import { CHARACTERS } from '../character/characters'
 
 const height = (x: number, z: number) => courseHeight(x, z)
 
-describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS], ['Boulder Canyon', CANYON]] as const)('%s', (_, course: Course) => {
+describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS], ['Boulder Canyon', CANYON], ['The Snow Monster', MONSTER]] as const)('%s', (_, course: Course) => {
   beforeAll(() => {
     const map = COURSE_MAP
     commitCourse(bakeNow(course))
@@ -173,7 +173,7 @@ describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS], ['Boulder Canyon'
 })
 
 describe('the whole of', () => {
-  it.each([[BOWL, 60], [WOODS, 60], [CANYON, 60]] as const)('a level can be ridden with what was learned so far (%#)', (course, limit) => {
+  it.each([[BOWL, 60], [WOODS, 60], [CANYON, 60], [MONSTER, 60]] as const)('a level can be ridden with what was learned so far (%#)', (course, limit) => {
     commitCourse(bakeNow(course))
     const icy = course === WOODS
     const run = ride({
@@ -192,7 +192,7 @@ describe('the whole of', () => {
 })
 
 describe('the trick star of', () => {
-  it.each([[BOWL, 'bowl'], [WOODS, 'woods'], [CANYON, 'canyon']] as const)('a level can be landed off a ramp (%#)', (course, id) => {
+  it.each([[BOWL, 'bowl'], [WOODS, 'woods'], [CANYON, 'canyon'], [MONSTER, 'monster']] as const)('a level can be landed off a ramp (%#)', (course, id) => {
     commitCourse(bakeNow(course))
     const { flips, spins } = levelOf(id).trick
     const world = createGameWorld()

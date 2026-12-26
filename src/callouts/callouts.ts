@@ -38,6 +38,7 @@ function passing(from: number, to: number): Callout | null {
   const past = (at: number) => from < at && to >= at
   if (COURSE.walls.some(([, end]) => past(end + 2))) return 'BOOYAH!'
   if (COURSE.chasms.some(([, end]) => past(end + 3))) return 'COWABUNGA!'
+  if (COURSE.monster && past(COURSE.monster.friend.z - 26)) return 'BFFs 4EVER!'
   return past(VILLAGE) ? 'AWESOME!' : null
 }
 

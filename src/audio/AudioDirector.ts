@@ -2,7 +2,7 @@ import { COURSE } from '../course/courseProfile'
 
 export type SoundName =
   | 'raise' | 'push' | 'carve' | 'freeze'
-  | 'land' | 'fall' | 'join' | 'sparkle' | 'cheer' | 'eagle' | 'seal'
+  | 'land' | 'fall' | 'join' | 'sparkle' | 'cheer' | 'eagle' | 'seal' | 'roar' | 'burp'
 
 interface Sound {
   /** One is picked each time. */
@@ -24,6 +24,8 @@ export const SOUNDS: Record<SoundName, Sound> = {
   sparkle: { files: ['sparkle'], level: 0.3, gap: 0.5 },
   cheer: { files: ['cheer'], level: 0.4, gap: 1.5 },
   eagle: { files: ['eagle'], level: 0.12, gap: 5 },
+  roar: { files: ['roar'], level: 0.7, gap: 1.5 },
+  burp: { files: ['burp'], level: 0.7, gap: 1 },
   seal: { files: ['seal'], level: 0.25, gap: 3 },
 }
 
@@ -60,6 +62,7 @@ interface Synth {
   readonly windGain: GainNode
   readonly windFilter: BiquadFilterNode
   readonly boardGain: GainNode
+  readonly rumbleGain: GainNode
 }
 
 /** Plays every sound in the game. Silent until `unlock`, and if anything is missing. */
@@ -146,9 +149,18 @@ export class AudioDirector {
     source.connect(boardFilter)
     boardFilter.connect(boardGain)
     boardGain.connect(context.destination)
+    // The avalanche, felt more than heard.
+    const rumbleFilter = context.createBiquadFilter()
+    rumbleFilter.type = 'lowpass'
+    rumbleFilter.frequency.value = 130
+    const rumbleGain = context.createGain()
+    rumbleGain.gain.value = 0
+    source.connect(rumbleFilter)
+    rumbleFilter.connect(rumbleGain)
+    rumbleGain.connect(context.destination)
     source.start()
     this.loops.push(source)
-    this.synth = { windGain, windFilter, boardGain }
+    this.synth = { windGain, windFilter, boardGain, rumbleGain }
   }
 
   private startMusic(context: AudioContext, track: keyof typeof MUSIC, buffer: AudioBuffer): void {
@@ -222,8 +234,8 @@ export class AudioDirector {
     this.startedCount += 1
   }
 
-  /** Call every frame with the distance down the run, speed, and how hard the board cuts. */
-  public update(z: number, speed: number, carving: number): void {
+  /** Call every frame with the distance down the run, speed, how hard the board cuts, and how near an avalanche is. */
+  public update(z: number, speed: number, carving: number, danger = 0): void {
     if (z > villageMusicFrom() !== this.inVillage) {
       this.inVillage = !this.inVillage
       this.fadeMusic(FADE_SECONDS)
@@ -237,6 +249,7 @@ export class AudioDirector {
     const pace = Math.min(1, speed / FASTEST)
     this.synth.windFilter.frequency.setTargetAtTime(250 + pace * 1200, now, 0.1)
     this.synth.windGain.gain.setTargetAtTime(0.03 + pace * 0.2, now, 0.1)
+    this.synth.rumbleGain.gain.setTargetAtTime(danger * 1.1, now, 0.2)
     this.synth.boardGain.gain.setTargetAtTime(
       speed > 1 ? Math.min(1, carving) * (0.04 + pace * 0.18) : 0, now, 0.05,
     )

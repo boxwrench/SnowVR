@@ -32,6 +32,8 @@ import {
 import { uprightPitch } from '../character/riderPose'
 import { CastAura } from '../powers/CastAura'
 import { stepLove } from '../penguins/love'
+import { stepChase } from '../monster/chase'
+import { createRumble, stepRumble } from '../monster/rumble'
 import { stepRollers } from '../scenery/rollers'
 import { stepTricks } from '../tricks/tricks'
 import { clearSightHeight, createView, getXrChaseYaw, stepBlink, stepView } from './chaseCamera'
@@ -114,6 +116,7 @@ export function SnowSurferController({
   const blink = useRef(0)
 
   const jumpHeld = useRef(false)
+  const rumbling = useRef(createRumble())
   const menuHeld = useRef(false)
   const spentPull = useRef(false)
   const powerChoice = useRef(createPowerChoice())
@@ -285,6 +288,9 @@ export function SnowSurferController({
     stepRider(rider, input, surface, dt)
     const bumps = world.rollers.bumps
     stepRollers(world, dt)
+    if (playing) stepChase(world, dt)
+    const rumble = stepRumble(rumbling.current, world.chase, dt)
+    if (rumble > 0) for (const pad of [leftGamepad, rightGamepad]) void pad?.hapticActuators?.[0]?.pulse(rumble, 90)
     if (world.rollers.bumps > bumps) void leftGamepad?.hapticActuators?.[0]?.pulse(1, 160)
     stepTricks(tricks, rider, playing && (questInput.flip || keys.current.boost), playing && (questInput.spin || keys.current.spin), dt)
     if (tricks.landedFlips + tricks.landedSpins > 0) void leftGamepad?.hapticActuators?.[0]?.pulse(0.8, 120)
