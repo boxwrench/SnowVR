@@ -8,6 +8,7 @@
  *   npm run build && npm run test:browser
  *   SNOWVR_GPU=1 npm run test:browser   # hardware GPU instead of SwiftShader
  */
+import { readdirSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { chromium } from 'playwright'
@@ -78,6 +79,8 @@ const IMAGE_CHECKS = {
 
 /** Real time allowed for one wait; GitHub's machines simulate about a tenth of real speed. */
 const SLOWEST = 120000
+/** Every sound the game ships, so that a new one is waited for too. */
+const SOUND_FILES = readdirSync(new URL('../../public/audio', import.meta.url)).filter((file) => file.endsWith('.mp3')).length
 
 /** Waits for simulated time, so a slow software renderer plays the same scene. */
 async function play(page, seconds) {
@@ -733,7 +736,7 @@ const SCENARIOS = {
     const sounds = () => page.evaluate(() => window.__snowvr.sounds())
     assert((await sounds()).state === 'locked', 'nothing may play before the player acts')
     await page.keyboard.press('1')
-    await page.waitForFunction(() => window.__snowvr.sounds().ready === 15, null, { timeout: 30000 })
+    await page.waitForFunction((files) => window.__snowvr.sounds().ready === files, SOUND_FILES, { timeout: 30000 })
     assert((await sounds()).state === 'running', 'sound should be running')
     assert((await sounds()).music.ride > 0, 'music should play')
     await page.keyboard.press('e')
