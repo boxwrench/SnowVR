@@ -22,6 +22,8 @@
 | **Boulder Canyon:** dodge the boulders, or Push them | **Boulder Canyon:** blast through the walls |
 | ![A snow hare rides a pale groove carved in a turquoise river of ice, under the northern lights](docs/stills/glacier-gulch.jpg) | ![A polar bear carves a frozen bend between blue glacier cliffs](docs/stills/glacier-canyon.jpg) |
 | **Glacier Gulch:** the ice is slick, so carve a line | **Glacier Gulch:** down the blue canyon |
+| ![The snow monster looms over a wall of snow, roaring](docs/stills/snow-monster.jpg) | ![Its shadow and glowing eyes slide past the rider as an avalanche curls in from both sides](docs/stills/avalanche.jpg) |
+| **The Snow Monster:** Push it off its wall | **The Snow Monster:** do not stop |
 | ![A snow hare leads twelve penguins under arches of ice](docs/stills/big-mountain.jpg) | ![The character screen, with four riders to choose and two still in shadow](docs/stills/characters.jpg) |
 | **The Big Mountain:** all twelve penguins, and their trail | **Characters:** earned with stars |
 
@@ -67,9 +69,10 @@
 | **Pillow Woods** | Freeze | Deep snow between the trees, winding bends, two rivers to bridge | A 360 spin |
 | **Boulder Canyon** | Push | Walls of snow to blast, then a winding gorge with boulders rolling down it | A double backflip |
 | **Glacier Gulch** | Carve | Winding rivers of slick ice: slide wide, or carve a groove that holds you and speeds you up | A double spin |
+| **The Snow Monster** | | A living avalanche chases you. Every power slows it down, and it waits behind the walls | A flip and a spin together |
 | **The Big Mountain** | | One obstacle for every power. Always open | A flip and a spin together |
 
-Reach the village to open the next level. One more, The Snow Monster, is on the way.
+Reach the village to open the next level.
 
 Each level has three stars: bring home all twelve penguins, land its named trick, and find the hidden mixtape. Progress is saved in your browser.
 

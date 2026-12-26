@@ -14,6 +14,10 @@
 - A fourth level, Glacier Gulch, which teaches Carve: two winding rivers of glacier ice under
   the northern lights. A board barely bites on bare ice and slides wide in the bends; a carved
   groove holds it and is much faster. Sliding off only costs speed.
+- The finale, The Snow Monster: a living avalanche wakes as you pass and chases you to the
+  village. Its shadow and glowing eyes slide past you, snow curls in from both sides, and
+  your hands feel its heartbeat. It trips over whatever your powers leave behind, bursts out
+  behind walls for you to Push, and only rolls you into a snowball if it catches you.
 - Three stars on every level: all the penguins, a named trick, and a hidden mixtape.
   Stars and levels are remembered on the device.
 - Jump, with A on the right controller or J on a keyboard. B still steps through the powers.

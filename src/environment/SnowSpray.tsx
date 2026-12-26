@@ -36,6 +36,7 @@ const FULL_BANK = 0.4
 const vertexShader = `
 attribute float aLife;
 uniform float uViewportHeight;
+uniform float uPuff;
 varying float vLife;
 varying vec3 vToViewer;
 void main() {
@@ -45,7 +46,7 @@ void main() {
   vec4 mvPosition = viewMatrix * world;
   gl_Position = projectionMatrix * mvPosition;
   // Puffs swell as they thin out.
-  float metres = mix(0.85, 0.16, aLife);
+  float metres = mix(0.85, 0.16, aLife) * uPuff;
   gl_PointSize = aLife <= 0.0 ? 0.0
     : min(160.0, metres * projectionMatrix[1][1] * uViewportHeight * 0.5 / max(0.1, -mvPosition.z));
 }
@@ -71,6 +72,33 @@ void main() {
 }
 `
 
+/** Draws a pool of powder as soft puffs lit by the sun, `puff` times the size a board throws. */
+export function createSprayPoints(pool: SprayPool, puff = 1) {
+  const size = new THREE.Vector2()
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(pool.positions, 3))
+  geometry.setAttribute('aLife', new THREE.BufferAttribute(pool.life, 1))
+  const material = new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    uniforms: { ...createSnowLightingUniforms(), uViewportHeight: { value: 1 }, uPuff: { value: puff } },
+    transparent: true,
+    depthWrite: false,
+  })
+  const points = new THREE.Points(geometry, material)
+  points.frustumCulled = false
+  points.renderOrder = 2
+  points.onBeforeRender = (renderer) => {
+    // In VR the active target is the headset layer, not the page canvas.
+    const target = renderer.getRenderTarget()
+    material.uniforms.uViewportHeight.value = target
+      ? target.height
+      : renderer.getDrawingBufferSize(size).y
+    material.uniformsNeedUpdate = true
+  }
+  return { points, geometry, material }
+}
+
 /** Powder thrown by the board: a wisp when gliding, a fan in a hard turn. */
 export function SnowSpray({ riderPositionRef, motionRef, deformationField, shapes }: SnowSprayProps) {
   const pool = useMemo(() => new SprayPool(), [])
@@ -80,33 +108,9 @@ export function SnowSpray({ riderPositionRef, motionRef, deformationField, shape
   const scratch = useMemo(() => ({
     origin: new THREE.Vector3(),
     velocity: new THREE.Vector3(),
-    size: new THREE.Vector2(),
   }), [])
 
-  const { points, geometry, material } = useMemo(() => {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.BufferAttribute(pool.positions, 3))
-    geometry.setAttribute('aLife', new THREE.BufferAttribute(pool.life, 1))
-    const material = new THREE.ShaderMaterial({
-      vertexShader,
-      fragmentShader,
-      uniforms: { ...createSnowLightingUniforms(), uViewportHeight: { value: 1 } },
-      transparent: true,
-      depthWrite: false,
-    })
-    const points = new THREE.Points(geometry, material)
-    points.frustumCulled = false
-    points.renderOrder = 2
-    points.onBeforeRender = (renderer) => {
-      // In VR the active target is the headset layer, not the page canvas.
-      const target = renderer.getRenderTarget()
-      material.uniforms.uViewportHeight.value = target
-        ? target.height
-        : renderer.getDrawingBufferSize(scratch.size).y
-      material.uniformsNeedUpdate = true
-    }
-    return { points, geometry, material }
-  }, [pool, scratch])
+  const { points, geometry, material } = useMemo(() => createSprayPoints(pool), [pool])
 
   useEffect(() => () => {
     geometry.dispose()

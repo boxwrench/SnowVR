@@ -40,6 +40,12 @@ describe('progress', () => {
     expect(learnedPowers(finishLevel(further, 'woods'), 'canyon')).toEqual(['raise', 'push', 'freeze'])
   })
 
+  it('opens the finale after the glacier, with every power', () => {
+    expect(isOpen(createProgress(), level('monster'))).toBe(false)
+    expect(isOpen({ finished: ['glacier'], stars: {} }, level('monster'))).toBe(true)
+    expect(learnedPowers({ finished: ['bowl', 'woods', 'canyon', 'glacier'], stars: {} }, 'monster')).toHaveLength(4)
+  })
+
   it('counts each star once, and leaves the old progress alone', () => {
     const fresh = createProgress()
     const once = earnStar(fresh, 'bowl', 'tape')

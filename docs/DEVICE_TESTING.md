@@ -98,6 +98,7 @@ Ride from the start to the village without help from anyone who knows the game:
 - each obstacle is understood without an explanation, and can be passed;
 - jumps, landings and falls are comfortable;
 - callouts pop up over the way ahead, are easy to read in both eyes, and never block the view;
+- in The Snow Monster, the shadow, the wave at the edges and the controller pulses feel exciting but not frightening or uncomfortable, and the roar is not too loud;
 - in Boulder Canyon, rolling boulders are seen in time to Push or dodge, and being slowed by one is comfortable;
 - in Glacier Gulch, the ice is easy to see, sliding wide and riding a groove are comfortable, and the northern lights do not distract;
 - stranded penguins join when the rider goes near and follow over jumps;
@@ -105,7 +106,7 @@ Ride from the start to the village without help from anyone who knows the game:
 - reaching the end fades out and restarts without a camera snap.
 
 The owner has played The Big Mountain on a Quest 3 in December 2026 and found it smooth.
-The characters after Kelly, Boulder Canyon and Glacier Gulch have not been checked in a headset yet.
+The characters after Kelly, Boulder Canyon, Glacier Gulch and The Snow Monster have not been checked in a headset yet.
 
 ## Desktop measurements
 

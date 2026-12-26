@@ -71,6 +71,21 @@ stuck without it, and speed is lost gradually, for comfort in a headset. Grooves
 full-depth ones threw riders into the air. A chasm for Raise or Freeze and a wall for Push come
 after the ice, each with a straight run-up. Night sky, northern lights, ice blocks for rocks.
 
+## Added while building: The Snow Monster
+
+The level is a chase, so its rules are about distance (`src/monster/chase.ts`). The monster's
+speed grows with the gap: a steady rider always escapes, and one who stops is caught in about
+five seconds. It lunges now and then, and trips over anything a power has shaped. It goes
+easier on a rider after each catch, and never sets off again until they are moving.
+
+The camera looks downhill and never turns by itself, so the chaser is shown in front: its
+shadow with two glowing eyes creeps past the rider, the arms of the wave curl in at both
+edges, and there is a rumble and a heartbeat in the controllers. Twice it dives, and rises
+behind a snow wall. There it can be blasted with Push, and it does not chase, so there is time to think.
+
+Being caught costs a second and a snowball round the rider, not progress. In the village
+the monster turns out to have wanted company.
+
 ## Added while building: jump
 
 The user's daughter asked for a jump. A on the right controller, J on a keyboard; pressing just

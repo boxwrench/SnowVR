@@ -52,6 +52,7 @@
 - `sceneryLayout.ts` places everything from a fixed seed. Solid things are baked into the course map, so they cast shadows and can be bumped into.
 - `zoneAir.ts` gives each place its sky, haze and shade colours. `Atmosphere.tsx` writes them into uniforms that every material shares.
 - `boulders.ts` holds the rocks stuck in snow walls, which are for show. `rollers.ts` holds the great ones that roll down a canyon: a Push throws them, and they slow a rider who hits one. `WallBoulders.tsx` draws both in one call.
+- `src/monster/chase.ts` holds the rules of the snow monster, with no rendering in it: a course with a `monster` has one. `danger`, from 0 to 1, drives all that is seen, heard and felt. `wave.ts` places the lumps of the avalanche, always leaving a clear lane for the rider and camera, `rumble.ts` times the controller pulses, and `SnowMonster.tsx` draws it all in six calls. Its shadow is part of the snow shader, which skips it elsewhere.
 - `herd.ts` never affects the game.
 - `flock.ts` moves the penguins. Rescued ones repeat the rider's path from `FollowTrail`, jumps included.
 

@@ -18,7 +18,7 @@ describe('the menu', () => {
 
   it('says why a level is locked', () => {
     const why = (progress: typeof fresh) => levelCards(progress).map(({ locked }) => locked)
-    expect(why(fresh)).toEqual([null, 'Finish Powder Bowl first', 'Finish Pillow Woods first', 'Finish Boulder Canyon first', 'Coming soon', null])
+    expect(why(fresh)).toEqual([null, 'Finish Powder Bowl first', 'Finish Pillow Woods first', 'Finish Boulder Canyon first', 'Finish Glacier Gulch first', null])
     expect(why(done)[1]).toBeNull()
   })
 

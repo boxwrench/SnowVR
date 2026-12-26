@@ -166,12 +166,14 @@ async function patchColor(page, png, [u, v]) {
 }
 
 /** Scenarios that do not start straight on the big mountain. */
-const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', glacier: '&level=glacier', finish: '&level=bowl' }
+const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', glacier: '&level=glacier', monster: '&level=monster', caught: '&level=monster', finish: '&level=bowl' }
 for (const z of [40, 100, 160, 300, 380]) QUERIES[`bowl${z}`] = '&level=bowl'
 for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woods'
 
 for (const z of [58, 72, 106, 150, 190, 205, 222, 250, 280, 300, 345]) QUERIES[`canyon${z}`] = '&level=canyon'
 for (const z of [8, 60, 100, 135, 185, 240, 285, 350, 385]) QUERIES[`glacier${z}`] = '&level=glacier'
+
+for (const z of [30, 74, 190, 240, 356, 440]) QUERIES[`monster${z}`] = '&level=monster'
 
 const level = (page) => page.evaluate(() => window.__snowvr.level())
 const playing = (page, id) => page.waitForFunction((id) => {
@@ -445,6 +447,39 @@ const SCENARIOS = {
     assert(deepest < -0.5, `Carve should cut the ice, not ${deepest} m`)
     assert(apart < 0.15, `the groove drawn and the groove ridden should match, not differ by ${apart} m`)
     console.log(`  glacier: drawn and ridden ${apart.toFixed(3)} m apart, ${(-deepest).toFixed(1)} m deep`)
+  },
+  /** It wakes, and looms over a wall until a Push hits it. */
+  async monster(page) {
+    await playing(page, 'monster')
+    const stage = (name) => page.waitForFunction((name) => window.__snowvr.chase().stage === name, name, { timeout: SLOWEST })
+    await page.evaluate(() => window.__snowvr.teleport(0, 22))
+    await stage('waking')
+    await play(page, 1)
+    await page.screenshot({ path: `${SHOT_DIR}/monsterWakes.png` })
+    await page.evaluate(() => window.__snowvr.teleport(0, 184))
+    await page.keyboard.down('w')
+    await stage('ahead')
+    await rideUntil(page, 194, 8)
+    await page.keyboard.up('w')
+    await page.screenshot({ path: `${SHOT_DIR}/monsterAhead.png` })
+    await page.keyboard.press('2')
+    await page.keyboard.press('e', { delay: 60 })
+    await page.waitForFunction(() => window.__snowvr.chase().hits === 1, null, { timeout: SLOWEST })
+    await page.waitForFunction(() => window.__snowvr.callout() === 'BOOYAH!', null, { timeout: SLOWEST })
+  },
+  /** Whoever stops is swallowed, put back, and left in peace. */
+  async caught(page) {
+    await playing(page, 'monster')
+    await page.evaluate(() => window.__snowvr.teleport(window.__snowvr.lineAt(222), 222))
+    await hold(page, 'w', 2)
+    await page.keyboard.up('w')
+    await page.waitForFunction(() => window.__snowvr.chase().danger > 0.8, null, { timeout: SLOWEST })
+    await page.screenshot({ path: `${SHOT_DIR}/monsterNear.png` })
+    await page.waitForFunction(() => window.__snowvr.chase().catches === 1, null, { timeout: SLOWEST })
+    await play(page, 1.6)
+    const { z, danger } = await page.evaluate(() => ({ z: window.__snowvr.rider().position[2], danger: window.__snowvr.chase().danger }))
+    assert(z > 215 && z < 270, `the rider should be put back where they were, not at ${z}`)
+    assert(danger < 0.4, `the monster should wait, but its danger is ${danger}`)
   },
   async woods(page) {
     await playing(page, 'woods')

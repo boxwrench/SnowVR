@@ -15,6 +15,7 @@ import { FarTerrain } from './environment/FarTerrain'
 import { SnowSpray, type SprayMotion } from './environment/SnowSpray'
 import { createGameWorld } from './game/gameWorld'
 import { DEV, SHOW_PANEL, useGameFlow } from './game/useGameFlow'
+import { SnowMonster } from './monster/SnowMonster'
 import { MenuPanel } from './menu/MenuPanel'
 import { MenuScreen } from './menu/MenuScreen'
 import { LoveTrail } from './penguins/LoveTrail'
@@ -293,6 +294,7 @@ export function App() {
           <PowerCaster world={world} powerRef={powerRef} hand={hand} playing={playing} />
           <SnowChunks world={world} />
           <WallBoulders world={world} />
+          <SnowMonster world={world} />
           <GameAudio world={world} speed={telemetry.speed} carving={telemetry.carvingIntensity} />
           <IceRibbonMesh ribbon={world.ribbon} />
 

@@ -32,7 +32,7 @@ export function Atmosphere({ riderPositionRef }: {
     airAt(riderPositionRef.current?.z ?? 0, air)
     DESERT_UNIFORM.value = COURSE.desert ? 1 : 0
     GLACIER_UNIFORM.value = COURSE.glacier ? 1 : 0
-    AURORA_UNIFORMS.uAurora.value = GLACIER_UNIFORM.value
+    AURORA_UNIFORMS.uAurora.value = COURSE.glacier || COURSE.monster ? 1 : 0
     AURORA_UNIFORMS.uAuroraTime.value += Math.min(delta, 0.05)
     if (fogRef.current) toneMapped(air.horizon, EXPOSURE, fogRef.current.color)
   })

@@ -41,7 +41,7 @@ export const LEVELS: readonly Level[] = [
     trick: { flips: 0, spins: 2, words: 'Land a double spin' },
   },
   {
-    id: 'monster', name: 'The Snow Monster', words: 'Outrun a living avalanche', teaches: null, after: 'glacier', course: null,
+    id: 'monster', name: 'The Snow Monster', words: 'Outrun a living avalanche', teaches: null, after: 'glacier', course: 'monster',
     trick: { flips: 1, spins: 1, words: 'Land a flip and a spin together' },
   },
   {
