@@ -146,6 +146,12 @@ Physical Meta Quest setup and the native-device test gates are documented in
 
 ---
 
+## 🗺️ What's Next
+
+A playground for trying a line again and again, and penguins that celebrate your tricks: see the [roadmap](docs/ROADMAP.md).
+
+---
+
 ## 🛠️ Tech Stack
 
 * **React 19** & **TypeScript 5.6**
