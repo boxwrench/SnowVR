@@ -15,6 +15,7 @@
 - Six characters to collect, with stars. Kelly the penguin starts. Tiffany the Arctic Fox is
   the fastest, Cody the Snow Hare jumps highest, and Travis the Polar Bear has the strongest
   Push. Chad and Kevin are still in the shadows.
+- Opening the menu brings the rider to a full stop; before, they kept creeping downhill.
 - Rescued penguins give back: each one makes the board faster and jumps higher, and
   adds to a trail of light behind it.
 

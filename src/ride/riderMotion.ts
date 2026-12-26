@@ -69,6 +69,9 @@ const CARVE_RETURN = 0.7
 /** Slower than this on a gentle slope, a board left alone stays put. */
 const STANDING = 0.5
 const LEVEL_ENOUGH = 0.97
+/** Below this speed a braking board digs in, harder than any slope can pull, and stops for good. */
+const DIG_IN_SPEED = 3
+const DIG_IN = 9
 const AIR_TURN = 0.35
 const FULL_BANK = 0.4
 const SIDE_LIMIT = 56
@@ -252,6 +255,10 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
   }
   applySlopeGravity(velocity, normal, h)
   velocity.y = 0
+  const after = velocity.length()
+  if (brake > 0 && input.forward === 0 && after < DIG_IN_SPEED) {
+    velocity.multiplyScalar(after > DIG_IN * h ? 1 - (DIG_IN * h) / after : 0)
+  }
   // Leaving a fast surface bleeds speed off rather than cutting it.
   const limit = Math.max(topSpeed, before * Math.exp(-3 * h))
   if (velocity.length() > limit) velocity.setLength(limit)

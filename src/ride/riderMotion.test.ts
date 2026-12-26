@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { courseHeight } from '../course/courseProfile'
-import { createRider, stepRider, type Ground, type RiderInput, type RiderState } from './riderMotion'
+import { courseHeight, gullyCentre } from '../course/courseProfile'
+import { createGameWorld } from '../game/gameWorld'
+import { createRider, placeRider, stepRider, type Ground, type RiderInput, type RiderState } from './riderMotion'
 
 const COAST: RiderInput = { turn: 0, forward: 0, boost: false }
 const RIDE: RiderInput = { turn: 0, forward: 1, boost: false }
@@ -344,4 +345,23 @@ describe('mishaps', () => {
     for (const dt of [0, 5, 0]) stepRider(state, RIDE, ground(flat), dt)
     expect(new THREE.Vector3().copy(state.position).toArray().every(Number.isFinite)).toBe(true)
   })
+})
+
+describe('waiting behind the menu', () => {
+  const world = createGameWorld()
+
+  it.each([[0, 2], [0, 14], [40, 14], [110, 14], [176, 10], [240, 10], [300, 5], [400, 20]])(
+    'comes to a full stop on the mountain, and stays there (z = %i, %i m/s)', (z, speed) => {
+      const { rider: state, surface } = world
+      placeRider(state, surface, gullyCentre(z), z)
+      state.velocity.z = speed
+      const wait = (seconds: number) => {
+        for (let t = 0; t < seconds; t += 1 / 72) stepRider(state, { ...COAST, brake: 3 }, surface, 1 / 72)
+      }
+      wait(4)
+      const stopped = state.position.z
+      expect(state.velocity.length()).toBe(0)
+      wait(20)
+      expect(state.position.z).toBeCloseTo(stopped, 3)
+    })
 })
