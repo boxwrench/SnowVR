@@ -50,7 +50,7 @@ function onRock(z: number): number {
 export function createAnimals(heightAt: HeightAt): Animal[] {
   return HOMES.map(([kind, homeX, homeZ], i) => {
     // Goats are given only a side: they stand up on the canyon blocks.
-    const sideways = (z: number) => (kind === 'goat' ? gullyCentre(z) + homeX * (canyonHalfWidth(z) + 6) : homeX)
+    const sideways = (z: number) => (kind === 'goat' ? gullyCentre(z) + homeX * (canyonHalfWidth(z) + 6) : homeX + (kind === 'hare' ? gullyCentre(z) : 0))
     let z = kind === 'goat' ? onRock(homeZ) : homeZ
     while (chasmDepth(sideways(z), z) > 0 || chasmDepth(sideways(z), z - 3) > 0) z += 4
     const x = sideways(z)

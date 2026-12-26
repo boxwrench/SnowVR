@@ -81,7 +81,7 @@ uniform float uGlintIntensity;
 varying vec2 vUv;
 varying vec3 vWorldPosition;
 varying vec2 vBaseSlope;
-varying vec2 vDriftPowder; // Metres of removable drift, and depth of loose powder
+varying vec2 vDriftPowder; // Metres of removable drift, and depth of loose powder, or below zero, glacier ice
 
 ${deformationHeightChunk}
 
@@ -150,7 +150,11 @@ void main() {
     + vec2(west - east, north - south) * uDisplacementScale / (2.0 * texelSize);
   vec3 shapeNormal = normalize(vec3(slope.x, 1.0, slope.y));
 
-  float ice = max(0.0, deform.b); // Below zero is packed snow
+  // A river of glacier ice, the grooves carved in it, and shavings heaped beside them.
+  float river = max(0.0, -vDriftPowder.y);
+  float groove = river * clamp(-deform.b * 1.5, 0.0, 1.0);
+  float shaved = smoothstep(0.04, 0.35, deform.g);
+  float ice = max(max(0.0, deform.b), river * (1.0 - groove) * (1.0 - shaved)); // Below zero is packed snow
   float wetness = deform.a;
   float loose = (1.0 - ice) * (1.0 - wetness);
   float disturbed = clamp((abs(center) - 0.02) * 12.0, 0.0, 1.0);
@@ -192,6 +196,12 @@ void main() {
   if (ice > 0.02) {
     albedo = mix(albedo, iceAlbedo(ground, viewDistance), iceBody);
   }
+  if (groove > 0.0) {
+    // Scored by the board: fine lines running down the river, over soft cloudy patches.
+    float scored = valueNoise(vec2(ground.x * 11.0, ground.y * 0.55)) * 0.6 + valueNoise(vec2(ground.x * 27.0, ground.y * 1.1)) * 0.4;
+    scored = mix(0.5, scored, 1.0 - smoothstep(10.0, 38.0, viewDistance)) + 0.5 * (drift - 0.5);
+    albedo = mix(albedo, mix(vec3(0.22, 0.78, 0.86), vec3(0.72, 1.0, 1.0), smoothstep(0.25, 0.75, scored)), groove * 0.85 * (1.0 - shaved));
+  }
   albedo = mix(albedo, uDeepIceColor * 0.9, wetness * 0.45);
   // Rock shows only where the mountain itself is steep, never on snow a power raised.
   float baseSteepness = 1.0 - 1.0 / sqrt(1.0 + dot(vBaseSlope, vBaseSlope));
@@ -201,6 +211,7 @@ void main() {
   vec3 color = shadeSnow(albedo, surfaceNormal, L, V, shadow, cavity, thinness);
 
   color += cliffBounce(albedo) * cliff;
+  if (river > 0.0) color += riverGlow(river, groove, shaved);
 
   // ─── GLOSS: ice and wet snow mirror the sun and the sky ───
   vec3 H = normalize(L + V);

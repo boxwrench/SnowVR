@@ -9,7 +9,7 @@
 | R | Ground height in metres |
 | G | Height of drifts, which powers can clear |
 | B | Height of trees, rocks and igloos |
-| A | Powder depth, 0 to 1 |
+| A | Powder depth, 0 to 1; below zero, glacier ice, down to -1 |
 
 The detailed terrain is a 120 m window centred on `centreZ`:
 
@@ -109,12 +109,15 @@ occlusion, and light passing through thin edges. `SnowMaterial.ts` adds:
 - wind ripples and close-range grain;
 - sparkle from random crystal facets, in cells that double in size with distance;
 - GGX highlights and sky reflection on ice and wet snow;
-- layered rock where the mountain itself is steep, and glacier ice in the chasm (`rockChunk.ts`). `uDesert` turns the rock to orange and purple stripes;
+- layered rock where the mountain itself is steep, and glacier ice in the chasm (`rockChunk.ts`). `uDesert` turns the rock to orange and purple stripes, `uGlacier` to blue ice everywhere;
+- rivers of glacier ice with a bright rim, and pale scored grooves where Carve has cut them (`riverGlow` in `iceChunk.ts`);
 - the rider's long shadow.
 
 Every pattern is a function of world position. Nothing may depend on screen
 position: it would slide as the head turns and differ between the eyes.
 
-`iceChunk.ts` draws ice for both the snow and the bridges: plates, fractures and
+`SkyDome.tsx` draws the northern lights as three slow curtains, only where `uAurora` is on.
+
+`iceChunk.ts` draws ice for the snow, the far ground and the bridges: plates, fractures and
 depth. `propMaterial.ts` lights everything built from simple shapes. All of them
 share one `uShadeColor` uniform, which changes along the run.

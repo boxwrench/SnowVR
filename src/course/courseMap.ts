@@ -1,5 +1,5 @@
 import { createLayout, SCENERY, type SceneryItem, setScenery, solidHeight, solidsOf } from '../scenery/sceneryLayout'
-import { COURSE, courseDrift, courseHeight, coursePowder, setCourse } from './courseProfile'
+import { COURSE, courseDrift, courseHeight, courseIce, coursePowder, setCourse } from './courseProfile'
 import type { Course } from './courses'
 
 /** Metres between grid points, the same spacing as the terrain mesh. */
@@ -10,7 +10,7 @@ export const COURSE_ROWS = (COURSE.endZ - COURSE.startZ) / COURSE_CELL + 1
 
 /**
  * RGBA per grid point: height, removable drift, height of props that cast
- * shadows, and powder depth. Row 0 is the bottom of the run and z falls as rows
+ * shadows, and powder depth, or below zero, natural ice. Row 0 is the bottom of the run and z falls as rows
  * rise, matching the orientation of a plane rotated to lie flat.
  */
 function* bakeRows(course: Course, scenery: readonly SceneryItem[]): Generator<number, Float32Array<ArrayBuffer>> {
@@ -22,7 +22,7 @@ function* bakeRows(course: Course, scenery: readonly SceneryItem[]): Generator<n
       const x = column * COURSE_CELL - COURSE_WIDTH / 2
       map[at] = courseHeight(x, z, course)
       map[at + 1] = courseDrift(x, z, course)
-      map[at + 3] = coursePowder(x, z, course)
+      map[at + 3] = coursePowder(x, z, course) - courseIce(x, z, course)
       at += 4
     }
     yield row / COURSE_ROWS

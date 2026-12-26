@@ -10,7 +10,7 @@ import { FollowTrail } from '../penguins/followTrail'
 import { createFlock, recordTrail, stepFlock } from '../penguins/flock'
 import { bakeNow, commitCourse, COURSE_MAP } from './courseMap'
 import { chasmDepth, COURSE, courseHeight, gullyCentre } from './courseProfile'
-import { BOWL, CANYON, type Course, WOODS } from './courses'
+import { BOWL, CANYON, GLACIER, type Course, WOODS } from './courses'
 import { DT, IDLE, ride } from './testRide'
 import { createTricks, stepTricks } from '../tricks/tricks'
 import { levelOf } from '../levels/levels'
@@ -18,7 +18,7 @@ import { CHARACTERS } from '../character/characters'
 
 const height = (x: number, z: number) => courseHeight(x, z)
 
-describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS], ['Boulder Canyon', CANYON]] as const)('%s', (_, course: Course) => {
+describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS], ['Boulder Canyon', CANYON], ['Glacier Gulch', GLACIER]] as const)('%s', (_, course: Course) => {
   beforeAll(() => {
     const map = COURSE_MAP
     commitCourse(bakeNow(course))
@@ -173,7 +173,7 @@ describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS], ['Boulder Canyon'
 })
 
 describe('the whole of', () => {
-  it.each([[BOWL, 60], [WOODS, 60], [CANYON, 60]] as const)('a level can be ridden with what was learned so far (%#)', (course, limit) => {
+  it.each([[BOWL, 60], [WOODS, 60], [CANYON, 60], [GLACIER, 60]] as const)('a level can be ridden with what was learned so far (%#)', (course, limit) => {
     commitCourse(bakeNow(course))
     const icy = course === WOODS
     const run = ride({
@@ -184,7 +184,7 @@ describe('the whole of', () => {
         ...course.chasms.map(([near]) => ({ at: near - 26, power: 'raise' as const })),
         ...course.walls.map(([near]) => ({ at: near - 14, power: 'push' as const })),
       ].sort((a, b) => a.at - b.at),
-      paint: icy ? [...course.powders, ...course.chasms].map(([from, to]) => ({ power: 'freeze' as const, from: from - 10, to })).sort((a, b) => a.from - b.from) : [],
+      paint: course === GLACIER ? course.gullies.map(([from, to]) => ({ power: 'carve' as const, from: from - 4, to: to - 6 })) : icy ? [...course.powders, ...course.chasms].map(([from, to]) => ({ power: 'freeze' as const, from: from - 10, to })).sort((a, b) => a.from - b.from) : [],
     })
     expect(run).toMatchObject({ arrived: true, falls: 0 })
     console.log(`${course.id}: ${run.seconds.toFixed(0)} s, ${run.airborne.toFixed(1)} s in the air`)
@@ -192,7 +192,7 @@ describe('the whole of', () => {
 })
 
 describe('the trick star of', () => {
-  it.each([[BOWL, 'bowl'], [WOODS, 'woods'], [CANYON, 'canyon']] as const)('a level can be landed off a ramp (%#)', (course, id) => {
+  it.each([[BOWL, 'bowl'], [WOODS, 'woods'], [CANYON, 'canyon'], [GLACIER, 'glacier']] as const)('a level can be landed off a ramp (%#)', (course, id) => {
     commitCourse(bakeNow(course))
     const { flips, spins } = levelOf(id).trick
     const world = createGameWorld()

@@ -99,12 +99,13 @@ Ride from the start to the village without help from anyone who knows the game:
 - jumps, landings and falls are comfortable;
 - callouts pop up over the way ahead, are easy to read in both eyes, and never block the view;
 - in Boulder Canyon, rolling boulders are seen in time to Push or dodge, and being slowed by one is comfortable;
+- in Glacier Gulch, the ice is easy to see, sliding wide and riding a groove are comfortable, and the northern lights do not distract;
 - stranded penguins join when the rider goes near and follow over jumps;
 - music, effects and the village cheer are heard, and none is too loud;
 - reaching the end fades out and restarts without a camera snap.
 
 The owner has played The Big Mountain on a Quest 3 in December 2026 and found it smooth.
-The characters after Kelly and Boulder Canyon have not been checked in a headset yet.
+The characters after Kelly, Boulder Canyon and Glacier Gulch have not been checked in a headset yet.
 
 ## Desktop measurements
 
@@ -123,7 +124,8 @@ a Quest is much slower and draws two eyes.
 | Village | 0.3 ms | 0.6 ms | 40 | 354,101 |
 
 Boulder Canyon (`LEVEL=canyon`) is much the same: 0.4 ms median, 0.9 ms p95, 41 draw
-calls and 362,409 triangles at most.
+calls and 362,409 triangles at most. Glacier Gulch (`LEVEL=glacier`): 0.4 ms median, 1.0 ms p95,
+40 draw calls and 346,021 triangles at most.
 
 Limits: p95 script time 4 ms, 60 draw calls, 450,000 triangles.
 

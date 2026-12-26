@@ -196,7 +196,7 @@ export class RideableDeformationField {
       for (let column = firstColumn; column <= lastColumn; column += 1) {
         const x = (column / (this.resolution - 1) - 0.5) * TERRAIN_SIZE
         const i = row * this.resolution + column
-        evaluateShape(shape, x, z, sampleCourse(1, x, z), sample)
+        evaluateShape(shape, x, z, sampleCourse(1, x, z), sample, Math.max(0, -sampleCourse(3, x, z)))
         if (shape.kind === 'carve') {
           sample.raise *= 1 - smoothstep(BANK_FADE_FROM, BANK_FADE_TO, this.depression[i])
         }

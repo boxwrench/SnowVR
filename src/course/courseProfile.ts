@@ -19,6 +19,9 @@ const GULLY_SWING = 9.5
 const BENDS_FROM = 10
 const BENDS_TO = 8
 const SOFT_GULLY = 0.4
+const ICE_HALF_WIDTH = 5.5
+const ICE_BED = 0.8
+const BANK_POWDER = 0.7
 const KICKER_LENGTH = 9
 const KICKER_BACK = 2.5
 
@@ -76,11 +79,28 @@ export function courseDrift(x: number, z: number, course: Course = COURSE): numb
   return 0
 }
 
+/** Slick natural ice, 0 to 1: a river following the bends. */
+export function courseIce(x: number, z: number, course: Course = COURSE): number {
+  if (!course.ice) return 0
+  const along = inside(course.ice, 5, z)
+  return along === 0 ? 0 : along * ease(ICE_HALF_WIDTH + 0.7, ICE_HALF_WIDTH - 0.5, Math.abs(x - gullyCentre(z, course)))
+}
+
+/** Deep snow heaped along both banks of the ice. */
+function icyBanks(x: number, z: number, course: Course): number {
+  if (!course.ice) return 0
+  const along = inside(course.ice, 5, z, 6, 6)
+  if (along === 0) return 0
+  const off = Math.abs(x - gullyCentre(z, course))
+  return BANK_POWDER * along * ease(ICE_HALF_WIDTH + 0.7, ICE_HALF_WIDTH + 4.5, off) * ease(22, 15, off)
+}
+
 /** Depth of unpacked snow, 0 to 1. Boards sink and crawl where it is 1. */
-export function coursePowder(_x: number, z: number, course: Course = COURSE): number {
+export function coursePowder(x: number, z: number, course: Course = COURSE): number {
   return Math.max(
     inside(course.powders, 4, z),
     course.firm ? 0 : SOFT_GULLY * inside(course.gullies, 8, z, BENDS_FROM, BENDS_TO),
+    icyBanks(x, z, course),
   )
 }
 
@@ -95,7 +115,8 @@ export function canyonAt(z: number, { canyons }: Course = COURSE): Stretch | nul
 /** Metres from the riding line to the foot of the canyon rock. */
 export function canyonHalfWidth(z: number, course: Course = COURSE): number {
   const canyon = canyonAt(z, course)
-  return canyon ? 14 - 5 * ease(canyon[0] + 16, canyon[0] + 36, z) : 14
+  // Beside a river of ice there is room to slide wide into snow, not stone.
+  return canyon ? 14 - (course.ice ? 1 : 5) * ease(canyon[0] + 16, canyon[0] + 36, z) : 14
 }
 
 /** How far into the canyon rock this point is: 0 on the floor, 1 on the plateau. */
@@ -131,14 +152,16 @@ function groundHeight(x: number, z: number, course: Course): number {
   // The riding line only undulates; the land grows wilder away from it.
   const wild = ease(5, 24, offLine)
   const calmNearChasm = 1 - inside(course.chasms, 14, z)
+  // Water froze level here, so a fast board stays on the ice.
+  const even = course.ice ? 1 - inside(course.ice, 16, z) * ease(18, 9, offLine) : 1
   let height = -SLOPE * (z - level)
   if (calmNearChasm > 0) {
     height = height
-      + LAND(x * 0.03, z * 0.035) * 1.6 * calmNearChasm
-      + BUMPS(x * 0.11, z * 0.11) * 0.45 * calmNearChasm
+      + LAND(x * 0.03, z * 0.035) * 1.6 * calmNearChasm * even
+      + BUMPS(x * 0.11, z * 0.11) * 0.45 * calmNearChasm * even
       // Wind-laid dunes, whose shaded sides give open snow its shape.
-      + DUNES(x * 0.05, z * 0.075) * 6 * ease(0, 8, offLine) * calmNearChasm
-      + ROLLS(x * 0.05, z * 0.06) * 1.5 * calmNearChasm
+      + DUNES(x * 0.05, z * 0.075) * 6 * ease(0, 8, offLine) * calmNearChasm * even
+      + ROLLS(x * 0.05, z * 0.06) * 1.5 * calmNearChasm * even
   }
   if (wild > 0 && calmNearChasm > 0) {
     height += wild * Math.pow(Math.abs(PEAKS(x * 0.02, z * 0.02)), 1.4) * 13 * calmNearChasm
@@ -148,6 +171,9 @@ function groundHeight(x: number, z: number, course: Course): number {
 
   const powder = coursePowder(x, z, course)
   if (powder > 0) height += powder * (0.35 + PILLOWS(x * 0.24, z * 0.24) * 0.8)
+
+  // The ice lies in a shallow bed, whose sides are too gentle to be thrown off.
+  if (course.ice) height -= ICE_BED * inside(course.ice, 16, z) * ease(ICE_HALF_WIDTH + 6, ICE_HALF_WIDTH - 2, offLine)
 
   const wall = canyonWall(x, z, course)
   if (wall > 0) {

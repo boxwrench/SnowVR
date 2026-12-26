@@ -47,16 +47,16 @@ varying vec2 vUv;
 
 ${deformationHeightChunk}
 ${snowShapeChunk}
-/** Metres of removable drift, blended by hand: float textures may not filter. */
-float courseDrift(vec2 uv) {
+/** Metres of removable drift, and glacier ice below zero, blended by hand: float textures may not filter. */
+vec2 courseDrift(vec2 uv) {
   vec2 grid = uv * ${TERRAIN_SEGMENTS.toFixed(1)};
   vec2 cell = min(floor(grid), ${(TERRAIN_SEGMENTS - 1).toFixed(1)});
   vec2 f = grid - cell;
   vec2 texel = 1.0 / uCourseSize;
   vec2 origin = (cell + vec2(0.0, uWindowRow) + 0.5) * texel;
   return mix(
-    mix(texture2D(uCourseMap, origin).g, texture2D(uCourseMap, origin + vec2(texel.x, 0.0)).g, f.x),
-    mix(texture2D(uCourseMap, origin + vec2(0.0, texel.y)).g, texture2D(uCourseMap, origin + texel).g, f.x),
+    mix(texture2D(uCourseMap, origin).ga, texture2D(uCourseMap, origin + vec2(texel.x, 0.0)).ga, f.x),
+    mix(texture2D(uCourseMap, origin + vec2(0.0, texel.y)).ga, texture2D(uCourseMap, origin + texel).ga, f.x),
     f.y
   );
 }
@@ -132,7 +132,10 @@ void main() {
   wetness = max(0.0, wetness - uSurfaceSeconds * 0.08);
 
   vec4 state = vec4(depression, berm, ice, wetness);
-  if (uShapeCount > 0) state = applyShapes(state, worldXZ, courseDrift(vUv));
+  if (uShapeCount > 0) {
+    vec2 course = courseDrift(vUv);
+    state = applyShapes(state, worldXZ, course.x, max(0.0, -course.y));
+  }
   gl_FragColor = state;
 }
 `

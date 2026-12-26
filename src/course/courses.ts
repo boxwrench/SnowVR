@@ -1,6 +1,6 @@
 /** Metres along the run: where something begins and ends. */
 export type Stretch = readonly [number, number]
-export type CourseId = 'mountain' | 'bowl' | 'woods' | 'canyon'
+export type CourseId = 'mountain' | 'bowl' | 'woods' | 'canyon' | 'glacier'
 
 export interface StrandedBird {
   /** From the riding line. */
@@ -34,11 +34,15 @@ export interface Course {
   readonly gullies: readonly Stretch[]
   /** The gullies are packed hard, so they are ridden for the bends alone. */
   readonly firm?: boolean
+  /** Rivers of slick ice along the riding line, where a carved groove grips and flies. Banked with deep snow. */
+  readonly ice?: readonly Stretch[]
   readonly chasms: readonly Stretch[]
   /** Rock on both sides. At least 20 m apart, for the rock to end and begin. */
   readonly canyons: readonly Stretch[]
   /** Striped orange and purple cliffs in place of grey ones. */
   readonly desert?: boolean
+  /** Blue ice cliffs and blocks in place of grey ones, under northern lights. */
+  readonly glacier?: boolean
   /** Boulders that drop off a canyon's rim at z and roll on down the run, ending up at x beside the riding line. */
   readonly rollers?: readonly { readonly z: number; readonly x: number }[]
   /** Snow jumps, each with its lip at z. */
@@ -221,4 +225,44 @@ export const CANYON: Course = {
   },
 }
 
-export const COURSES: Record<CourseId, Course> = { mountain: MOUNTAIN, bowl: BOWL, woods: WOODS, canyon: CANYON }
+/** Level 4: two winding rivers of ice, the second between glacier walls. Slide, or carve a groove and fly. */
+export const GLACIER: Course = {
+  ...SIZE,
+  id: 'glacier',
+  powders: [],
+  walls: [[366, 374]],
+  gullies: [[48, 156], [226, 338]],
+  firm: true,
+  ice: [[48, 156], [226, 338]],
+  chasms: [[196, 208]],
+  canyons: [[226, 336], [362, 400]],
+  glacier: true,
+  kickers: [{ z: 28, height: 1.5 }, { z: 412, height: 2 }],
+  birds: [
+    bird(3.5, 44, 2.8, 0.12, 60), bird(-3.8, 45, 2.6, 0, 60), bird(8, 88, -0.8, 0.12, 110),
+    bird(32, 108, -1.8, 0.12, 'lost'), bird(-33, 130, 1.7, 0.12, 'lost'),
+    bird(-5, 191.5, 0.1, 0, 208), bird(5.4, 191, -0.2, 0, 208),
+    bird(31, 164, -1.6, 0.12, 'lost'),
+    bird(7, 262, -0.4, 0, 286), bird(-7, 300, 0.4, 0, 338),
+    bird(-5, 359.5, 0.1, 0, 374), bird(5.4, 359, -0.2, 0, 374),
+  ],
+  tape: { x: -37, z: 166 },
+  air: [
+    [40, '#3d62a8', '#130d42', '#6f93e0'],
+    [200, '#4a55a4', '#150b40', '#7b8ce0'],
+    [320, '#2f689c', '#0e0b38', '#6a92dc'],
+    [440, '#8a62b4', '#1c1250', '#8a8ae0'],
+  ],
+  scenery: {
+    seed: 71,
+    pines: 170,
+    thicket: 0,
+    bare: null,
+    tidy: null,
+    arches: [[54, 1.6], [102, 1.75], [150, 1.6], [347, 1.4]],
+    lanterns: [],
+    bunting: [10, 402],
+  },
+}
+
+export const COURSES: Record<CourseId, Course> = { mountain: MOUNTAIN, bowl: BOWL, woods: WOODS, canyon: CANYON, glacier: GLACIER }

@@ -166,11 +166,12 @@ async function patchColor(page, png, [u, v]) {
 }
 
 /** Scenarios that do not start straight on the big mountain. */
-const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', finish: '&level=bowl' }
+const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', glacier: '&level=glacier', finish: '&level=bowl' }
 for (const z of [40, 100, 160, 300, 380]) QUERIES[`bowl${z}`] = '&level=bowl'
 for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woods'
 
 for (const z of [58, 72, 106, 150, 190, 205, 222, 250, 280, 300, 345]) QUERIES[`canyon${z}`] = '&level=canyon'
+for (const z of [8, 60, 100, 135, 185, 240, 285, 350, 385]) QUERIES[`glacier${z}`] = '&level=glacier'
 
 const level = (page) => page.evaluate(() => window.__snowvr.level())
 const playing = (page, id) => page.waitForFunction((id) => {
@@ -386,6 +387,64 @@ const SCENARIOS = {
     await play(page, 0.25)
     const callout = await page.evaluate(() => window.__snowvr.callout())
     assert(callout === 'BOOYAH!', `blasting a boulder should be called out, not ${callout}`)
+  },
+  /** On the river of ice a board barely bites, until Carve cuts it a groove. */
+  async glacier(page) {
+    await playing(page, 'glacier')
+    await page.keyboard.press('3')
+    const run = async (carve) => {
+      const seconds = await page.evaluate((carve) => new Promise((resolve) => {
+        const game = window.__snowvr
+        game.teleport(game.lineAt(76), 76)
+        const started = game.gameTime()
+        const down = {}
+        const key = (key, code, on) => {
+          if (Boolean(down[key]) === on) return
+          down[key] = on
+          window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { key, code }))
+        }
+        const steer = () => {
+          const { position: [x, , z], heading, speed } = game.rider()
+          const seconds = game.gameTime() - started
+          const on = z < 112 && seconds < 12
+          const ahead = 8 + speed * 0.35
+          const off = Math.atan2(game.lineAt(z + ahead) - x, ahead) - heading
+          key('w', 'KeyW', on)
+          key('a', 'KeyA', on && off > 0.06)
+          key('d', 'KeyD', on && off < -0.06)
+          key('e', 'KeyE', on && carve)
+          if (on) requestAnimationFrame(steer)
+          else resolve(seconds)
+        }
+        steer()
+      }), carve)
+      await page.screenshot({ path: `${SHOT_DIR}/${carve ? 'glacierCarved' : 'glacierPlain'}.png` })
+      return seconds
+    }
+    const plain = await run(false)
+    const carved = await run(true)
+    console.log(`  glacier: ${plain.toFixed(1)} s plain, ${carved.toFixed(1)} s carved`)
+    assert(carved < plain * 0.85, `a groove should be faster: ${carved} s, not ${plain}`)
+    // On ice nobody has ridden: the board's own trail is drawn but not felt.
+    await page.evaluate(() => window.__snowvr.teleport(window.__snowvr.lineAt(270), 262))
+    await play(page, 0.3)
+    await page.evaluate(() => window.__snowvr.cast('carve', window.__snowvr.lineAt(272), 272, 0, 1))
+    await play(page, 1.2)
+    const { apart, deepest } = await page.evaluate(() => {
+      const gaps = []
+      let deepest = 0
+      for (let z = 274; z < 286; z += 1) {
+        for (let side = -5; side <= 5; side += 1) {
+          const { gpu, cpu } = window.__snowvr.sampleSnow(window.__snowvr.lineAt(272) + side, z)
+          gaps.push(Math.abs(gpu - cpu))
+          deepest = Math.min(deepest, cpu)
+        }
+      }
+      return { apart: gaps.sort((a, b) => a - b)[Math.floor(gaps.length * 0.9)], deepest }
+    })
+    assert(deepest < -0.5, `Carve should cut the ice, not ${deepest} m`)
+    assert(apart < 0.15, `the groove drawn and the groove ridden should match, not differ by ${apart} m`)
+    console.log(`  glacier: drawn and ridden ${apart.toFixed(3)} m apart, ${(-deepest).toFixed(1)} m deep`)
   },
   async woods(page) {
     await playing(page, 'woods')

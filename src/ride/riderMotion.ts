@@ -18,6 +18,9 @@ export interface Ground {
   getIce(x: number, z: number, y: number): number
   getWetness(x: number, z: number): number
   getPowder(x: number, z: number): number
+  /** Bare glacier ice, and grooves carved in it, 0 to 1. Absent where there is none. */
+  getSlick?(x: number, z: number): number
+  getGroove?(x: number, z: number): number
 }
 
 export interface RiderInput {
@@ -107,6 +110,15 @@ const JUMP_MEMORY = 0.15
 const POWDER_SPEED = 8
 const POWDER_BOOST_SPEED = 10.5
 const POWDER_DRAG = 1.2
+/** Bare ice barely holds an edge or a push, so the board goes wide in a bend. */
+const SLICK_GRIP = 0.35
+const SLICK_DRAG = 0.9
+const SLICK_PUSH = 0.42
+/** A carved groove holds the board hard, speeds it up, and lets it go this fast. */
+const GROOVE_GRIP = 7
+const GROOVE_DRAG = 1.3
+const GROOVE_PULL = 8
+const GROOVE_SPEED = 25
 const FALL_DEPTH = 6
 const FALL_SECONDS = 0.9
 /** Hitting ground this far above the board is hitting a wall, not landing. */
@@ -213,11 +225,18 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
   const ice = getIceBoostFactor(iceAmount)
   const powder = ground.getPowder(position.x, position.z)
     * (1 - THREE.MathUtils.smoothstep(iceAmount, 0.15, 0.5))
-  const friction = getSurfaceFriction(ice, ground.getWetness(position.x, position.z)) + powder * POWDER_DRAG
+  const slick = (ground.getSlick?.(position.x, position.z) ?? 0) * (1 - ice)
+  const groove = ground.getGroove?.(position.x, position.z) ?? 0
+  let friction = getSurfaceFriction(ice, ground.getWetness(position.x, position.z)) + powder * POWDER_DRAG
+  let grip = friction
+  if (slick > 0 || groove > 0) {
+    friction = THREE.MathUtils.lerp(THREE.MathUtils.lerp(friction, SLICK_DRAG, slick), GROOVE_DRAG, groove)
+    grip = THREE.MathUtils.lerp(THREE.MathUtils.lerp(grip, SLICK_GRIP, slick), GROOVE_GRIP, groove)
+  }
   const brake = input.brake ?? 0
   const eager = (input.pace ?? 1) * (1 + (input.love ?? 0) * LOVE_SPEED)
   const topSpeed = eager * THREE.MathUtils.lerp(
-    getSurfaceMaxSpeed(input.boost, ice),
+    Math.max(getSurfaceMaxSpeed(input.boost, ice), GROOVE_SPEED * groove),
     input.boost ? POWDER_BOOST_SPEED : POWDER_SPEED,
     powder,
   )
@@ -232,8 +251,9 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
   }
   direction.set(Math.sin(state.heading), 0, Math.cos(state.heading))
   const along = velocity.dot(direction)
-  const push = input.forward * (input.boost ? 40 : 25) * eager
+  const push = input.forward * (input.boost ? 40 : 25) * eager * (1 - slick * (1 - SLICK_PUSH))
   let pull = push - (friction + brake) * along
+  if (input.forward > 0) pull += groove * GROOVE_PULL
   if (input.forward >= 0 && along > 0) {
     // The stick sets the pace, but easing off rolls out instead of stopping dead.
     pull += Math.max(0, friction * Math.min(along, SNOW_PACE) - push) * (1 - ROLL_OUT)
@@ -241,7 +261,7 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
 
   sideways.copy(velocity).addScaledVector(direction, -along)
   const skid = sideways.length()
-  sideways.multiplyScalar(Math.exp(-(friction + brake) * h))
+  sideways.multiplyScalar(Math.exp(-(grip + brake) * h))
   // Carving turns part of the sideways slide into speed along the board.
   const speed = Math.abs(along)
   const carved = before > 0.01 ? (skid - sideways.length()) * (speed / before) * CARVE_RETURN : 0

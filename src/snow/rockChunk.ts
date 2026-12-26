@@ -23,8 +23,8 @@ vec3 cliffAlbedo(vec3 world) {
   float ribs = 1.0 - abs(valueNoise(hung * vec2(1.1, 0.5)) * 2.0 - 1.0);
   vec3 glacier = mix(vec3(0.01, 0.17, 0.24), vec3(0.16, 0.62, 0.62), cold * 0.55 + upright * 0.45);
   glacier = mix(glacier, vec3(0.72, 0.94, 0.95), pow(ribs, 5.0) * 0.6);
-  glacier *= smoothstep(-58.0, -38.0, world.y) * 0.75 + 0.25;
-  return mix(stone, glacier, smoothstep(306.0, 316.0, world.z) * smoothstep(356.0, 346.0, world.z));
+  glacier *= max(uGlacier, smoothstep(-58.0, -38.0, world.y)) * 0.75 + 0.25;
+  return mix(stone, glacier, max(uGlacier, smoothstep(306.0, 316.0, world.z) * smoothstep(356.0, 346.0, world.z)));
 }
 
 /** Light thrown back by the snow all around, without which shaded cliffs go black. */

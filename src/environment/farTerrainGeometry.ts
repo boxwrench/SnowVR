@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { COURSE, courseHeight } from '../course/courseProfile'
+import { COURSE, courseHeight, courseIce } from '../course/courseProfile'
 import { TERRAIN_HALF_SIZE } from '../snow/terrainMath'
 
 export const FAR_TERRAIN_HALF_WIDTH = 480
@@ -31,12 +31,14 @@ export function createFarTerrainGeometry(): THREE.BufferGeometry {
   )
   const zs = gridLines(COURSE.startZ, COURSE.endZ, BEYOND_ENDS)
   const positions = new Float32Array(xs.length * zs.length * 3)
+  const ice = new Float32Array(xs.length * zs.length)
   let at = 0
   for (const z of zs) {
     for (const x of xs) {
       positions[at] = x
       positions[at + 1] = courseHeight(x, z)
       positions[at + 2] = z
+      ice[at / 3] = courseIce(x, z)
       at += 3
     }
   }
@@ -50,6 +52,7 @@ export function createFarTerrainGeometry(): THREE.BufferGeometry {
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geometry.setAttribute('aIce', new THREE.BufferAttribute(ice, 1))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   return geometry

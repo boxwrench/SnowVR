@@ -39,6 +39,8 @@ export function growth(age: number): number {
 const LIP_DROP = 1.2
 const MARGIN = 5
 const CHANNEL_EXIT = 4.2
+/** Metres a channel is dug for each metre its banks rise. */
+const DIG_FOR_BANK = 1.125
 /** Existing depth, in depression units, over which a new bank gives way to an old channel. */
 export const BANK_FADE_FROM = 0.3
 export const BANK_FADE_TO = 0.8
@@ -95,7 +97,8 @@ function ease(from: number, to: number, value: number): number {
 }
 
 /**
- * Evaluates a shape at a point whose removable drift is `drift` metres deep.
+ * Evaluates a shape at a point whose removable drift is `drift` metres deep, and
+ * which is glacier ice as far as `river` says, 0 to 1.
  * The GLSL below is the same formula: change both together. Shapes describe a
  * target rather than an amount to add, so applying one repeatedly never piles up.
  */
@@ -105,6 +108,7 @@ export function evaluateShape(
   z: number,
   drift: number,
   out: ShapeSample,
+  river = 0,
 ): void {
   const sin = Math.sin(shape.heading)
   const cos = Math.cos(shape.heading)
@@ -134,14 +138,15 @@ export function evaluateShape(
     const inside = (1 - ease(half - 0.2, half + 0.7, v)) * ease(-0.8, 0.2, u) * (1 - ease(front - 1, front, u))
     out.clear = inside
     out.dig = Math.max(drift, 0.2) * inside
-    out.packed = inside
+    // Only a carved edge bites into ice.
+    out.packed = river > 0.5 ? 0 : inside
   } else if (shape.kind === 'carve') {
     // The far end rises gently, or whoever rides in could never ride out.
     const along = ease(-1.4, 0, u) * (1 - ease(length, length + CHANNEL_EXIT, u)) * grown
     out.clear = (1 - ease(1.5, 2.5, v)) * along
-    out.dig = 1.8 * out.clear
+    out.dig = height * DIG_FOR_BANK * out.clear
     out.raise = height * ease(2, half, v) * (1 - ease(half + 0.2, half + 1.5, v)) * along
-    out.packed = v < half + 1.5 && along > 0.02 ? 1 : 0
+    out.packed = v < (river > 0.5 ? half : half + 1.5) && along > 0.02 ? 1 : 0
   } else {
     out.ice = (1 - ease(half - 0.4, half + 0.2, v)) * ease(-0.6, 0, u) * (1 - ease(length, length + 0.6, u)) * grown
   }
@@ -156,7 +161,7 @@ uniform vec4 uShapePlace[${MAX_SHAPES}]; // x, z, sin and cos of heading
 uniform vec4 uShapeSize[${MAX_SHAPES}];  // length, half width, height, growth
 uniform int uShapeKind[${MAX_SHAPES}];
 
-vec4 applyShape(vec4 state, vec4 place, vec4 size, int kind, vec2 ground, float drift) {
+vec4 applyShape(vec4 state, vec4 place, vec4 size, int kind, vec2 ground, float drift, float river) {
   vec2 d = ground - place.xy;
   float u = d.x * place.z + d.y * place.w;
   float v = abs(d.x * place.w - d.y * place.z);
@@ -184,14 +189,14 @@ vec4 applyShape(vec4 state, vec4 place, vec4 size, int kind, vec2 ground, float 
       * smoothstep(-0.8, 0.2, u) * (1.0 - smoothstep(front - 1.0, front, u));
     sweep = inside;
     dig = max(drift, 0.2) * inside;
-    packed = inside;
+    packed = river > 0.5 ? 0.0 : inside;
   } else if (kind == 2) {
     float along = smoothstep(-1.4, 0.0, u) * (1.0 - smoothstep(len, len + ${CHANNEL_EXIT.toFixed(1)}, u)) * grown;
     sweep = (1.0 - smoothstep(1.5, 2.5, v)) * along;
-    dig = 1.8 * sweep;
+    dig = size.z * ${DIG_FOR_BANK.toFixed(3)} * sweep;
     raise = size.z * smoothstep(2.0, halfWidth, v) * (1.0 - smoothstep(halfWidth + 0.2, halfWidth + 1.5, v)) * along
       * (1.0 - smoothstep(${BANK_FADE_FROM.toFixed(1)}, ${BANK_FADE_TO.toFixed(1)}, state.r));
-    packed = v < halfWidth + 1.5 && along > 0.02 ? 1.0 : 0.0;
+    packed = v < (river > 0.5 ? halfWidth : halfWidth + 1.5) && along > 0.02 ? 1.0 : 0.0;
   } else {
     ice = (1.0 - smoothstep(halfWidth - 0.4, halfWidth + 0.2, v))
       * smoothstep(-0.6, 0.0, u) * (1.0 - smoothstep(len, len + 0.6, u)) * grown;
@@ -202,10 +207,10 @@ vec4 applyShape(vec4 state, vec4 place, vec4 size, int kind, vec2 ground, float 
   return state;
 }
 
-vec4 applyShapes(vec4 state, vec2 ground, float drift) {
+vec4 applyShapes(vec4 state, vec2 ground, float drift, float river) {
   for (int i = 0; i < ${MAX_SHAPES}; i++) {
     if (i >= uShapeCount) break;
-    state = applyShape(state, uShapePlace[i], uShapeSize[i], uShapeKind[i], ground, drift);
+    state = applyShape(state, uShapePlace[i], uShapeSize[i], uShapeKind[i], ground, drift, river);
   }
   return state;
 }

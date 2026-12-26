@@ -58,7 +58,23 @@ export class RideSurface implements Ground {
 
   public getPowder(x: number, z: number): number {
     // Pressed snow is firm enough to ride however deep it was.
-    return sampleCourse(3, x, z) * (1 - Math.min(1, this.snow.getPacked(x, z) * 1.5))
+    return Math.max(0, sampleCourse(3, x, z)) * (1 - Math.min(1, this.snow.getPacked(x, z) * 1.5))
+  }
+
+  private naturalIce(x: number, z: number): number {
+    return Math.max(0, -sampleCourse(3, x, z))
+  }
+
+  /** Glacier ice nobody has carved, 0 to 1: the board slides where it will. */
+  public getSlick(x: number, z: number): number {
+    const ice = this.naturalIce(x, z)
+    return ice === 0 ? 0 : ice * (1 - Math.min(1, this.snow.getPacked(x, z) * 1.5))
+  }
+
+  /** A groove carved in glacier ice, 0 to 1: it holds the board, and lets it fly. */
+  public getGroove(x: number, z: number): number {
+    const ice = this.naturalIce(x, z)
+    return ice === 0 ? 0 : Math.min(1, ice * 1.5) * Math.min(1, this.snow.getPacked(x, z) * 1.5)
   }
 
   /** The snow alone, ignoring any bridge. */

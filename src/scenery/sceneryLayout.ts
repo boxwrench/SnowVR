@@ -3,7 +3,7 @@ import type { Course, Stretch } from '../course/courses'
 import { gradientNoise3D } from '../snow/terrainMath'
 import { createRandom } from './lowPoly'
 
-export type SceneryKind = 'pine' | 'rock' | 'mesa' | 'hoodoo' | 'arch' | 'igloo' | 'flag' | 'lantern'
+export type SceneryKind = 'pine' | 'rock' | 'mesa' | 'serac' | 'hoodoo' | 'arch' | 'igloo' | 'flag' | 'lantern'
 
 export interface SceneryItem {
   readonly kind: SceneryKind
@@ -30,7 +30,7 @@ export const PINE_HEIGHT = 5.4
 export function solidsOf({ kind, x, z, scale, turn }: SceneryItem): Solid[] {
   if (kind === 'pine') return [{ x, z, radius: 1.5 * scale, height: PINE_HEIGHT * scale, shape: 'cone' }]
   if (kind === 'hoodoo') return [{ x, z, radius: 1.9 * scale, height: 7.5 * scale, shape: 'block' }]
-  if (kind === 'rock' || kind === 'mesa') return [{ x, z, radius: 0.62 * scale, height: 0.8 * scale, shape: 'block' }]
+  if (kind === 'rock' || kind === 'mesa' || kind === 'serac') return [{ x, z, radius: 0.62 * scale, height: 0.8 * scale, shape: 'block' }]
   if (kind === 'igloo') return [{ x, z, radius: 3 * scale, height: 2.7 * scale, shape: 'dome' }]
   if (kind === 'flag') {
     return [z, z + FLAG_GAP].map((at) => ({ x, z: at, radius: 0.15, height: 3.6, shape: 'block' as const }))
@@ -55,12 +55,14 @@ const inside = (stretch: Stretch | null, z: number, margin = 0) =>
 
 /** A chasm's edges wander this far. */
 const CHASM_MARGIN = 12
+/** Nothing solid stands where a rider may slide off the ice. */
+const SLIDE_ROOM = 18
 /** Room kept around whatever the player should find. */
 const FINDABLE = 5
 
 export function createLayout(course: Course = COURSE): SceneryItem[] {
   const { canyons, chasms, scenery } = course
-  const stone = course.desert ? 'mesa' : 'rock'
+  const stone = course.desert ? 'mesa' : course.glacier ? 'serac' : 'rock'
   const random = createRandom(scenery.seed)
   const items: SceneryItem[] = []
   const between = (low: number, high: number) => low + (high - low) * random()
@@ -68,6 +70,9 @@ export function createLayout(course: Course = COURSE): SceneryItem[] {
   const lost = [...course.birds.filter(({ joinsAt }) => joinsAt === 'lost'), course.tape]
   const hides = (x: number, z: number, radius: number) =>
     lost.some((thing) => Math.hypot(thing.x + gullyCentre(thing.z, course) - x, thing.z - z) < FINDABLE + radius)
+
+  const besideIce = (x: number, z: number) =>
+    (course.ice ?? []).some((river) => inside(river, z, 8)) && Math.abs(x - gullyCentre(z, course)) < SLIDE_ROOM
 
   // Canyon walls of stacked blocks, larger as they climb.
   for (const canyon of canyons) {
@@ -90,12 +95,12 @@ export function createLayout(course: Course = COURSE): SceneryItem[] {
     const scale = between(1, 2.6)
     const x = (random() < 0.5 ? -1 : 1) * between(10, 40)
     const turn = between(0, 6.28)
-    if (hides(x, z, scale)) continue
+    if (hides(x, z, scale) || besideIce(x, z)) continue
     items.push({ kind: stone, x, z, scale, turn })
     placed += 1
   }
 
-  for (const [z, scale] of scenery.arches) items.push({ kind: 'arch', x: 0, z, scale, turn: between(-0.12, 0.12) })
+  for (const [z, scale] of scenery.arches) items.push({ kind: 'arch', x: gullyCentre(z, course), z, scale, turn: between(-0.12, 0.12) })
 
   for (const [x, z, scale] of scenery.hoodoos ?? []) items.push({ kind: 'hoodoo', x, z, scale, turn: between(0, 6.28) })
 
@@ -131,7 +136,7 @@ export function createLayout(course: Course = COURSE): SceneryItem[] {
     if (z >= 412 && z < 480 && Math.abs(x) < 26) continue
     if (gradientNoise3D(x * 0.045, 5.2, z * 0.045) < scenery.thicket) continue
     if (steepness(x, z, course) > 0.75) continue
-    if (hides(x, z, 1.5 * scale)) continue
+    if (hides(x, z, 1.5 * scale) || besideIce(x, z)) continue
     if (lights.some((light) => Math.hypot(light.x - x, light.z - z) < 1.5 * scale + (light.kind === 'hoodoo' ? 3 : 0.6))) continue
     if (pines.some((other) => Math.hypot(other.x - x, other.z - z) < 1.5 * (other.scale + scale))) continue
     pines.push({ kind: 'pine', x, z, scale, turn: between(0, 6.28) })

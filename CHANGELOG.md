@@ -11,6 +11,9 @@
 - A third level, Boulder Canyon, which teaches Push: a striped gorge closed by walls of snow
   and boulders, then one that winds, where great boulders drop off the rims and roll down the
   run. Push them away or steer round them; running into one only costs speed.
+- A fourth level, Glacier Gulch, which teaches Carve: two winding rivers of glacier ice under
+  the northern lights. A board barely bites on bare ice and slides wide in the bends; a carved
+  groove holds it and is much faster. Sliding off only costs speed.
 - Three stars on every level: all the penguins, a named trick, and a hidden mixtape.
   Stars and levels are remembered on the device.
 - Jump, with A on the right controller or J on a keyboard. B still steps through the powers.

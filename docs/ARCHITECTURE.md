@@ -27,9 +27,10 @@
 ## The course
 
 - `courses.ts` lists each course as data: where the powder, walls, gullies, chasms, jumps, penguins and tape are. All are the same length, so changing course only refills the same arrays and textures, without leaving VR.
-- `courseProfile.ts` turns a course into functions of x and z. `courseMap.ts` bakes them into a texture with a 0.47 m cell: ground height, drift, height of trees and rocks, and powder depth. The shaders and the rider read the same numbers. `bakeGently.ts` does it in short slices, so the headset keeps drawing.
+- `courseProfile.ts` turns a course into functions of x and z. `courseMap.ts` bakes them into a texture with a 0.47 m cell: ground height, drift, height of trees and rocks, and powder depth, which is below zero on glacier ice. The shaders and the rider read the same numbers. `bakeGently.ts` does it in short slices, so the headset keeps drawing.
 - `snowWindow.ts` moves the detailed 120 m window along with the rider. Moved snow scrolls with it, on the GPU and the CPU alike.
 - `riderMotion.ts` is the rider's physics, with no rendering in it. It steps at 120 Hz whatever the frame rate. Faces steeper than 46 degrees are walls, but at walking pace a rider can always climb out of snow they moved themselves.
+- A course's `ice` stretches are rivers of glacier ice. `RideSurface` tells the rider how `slick` the ground is and how much of a carved `groove` it holds: slick ice grips and pushes weakly, a groove grips hard and speeds the board along it. `Caster.ts` cuts Carve shallow there, so grooves are never ramps.
 - `boardPose.ts` lays the drawn board across the snow under its nose and tail.
 - `characters.ts` lists the riders as data: name, stars, model and perk. Perks change speed, jump or Push a little, never enough to pass an obstacle without a power.
 - `RideSurface.ts` joins the snow, the solid scenery, and `IceRibbon.ts`, the ice pieces that hang over gaps.

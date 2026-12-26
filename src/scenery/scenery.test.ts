@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { canyonHalfWidth, courseHeight, gullyCentre } from '../course/courseProfile'
+import { COURSES } from '../course/courses'
 import { airAt, createAir } from './zoneAir'
 import { createSceneryGeometry, SCENERY_KINDS } from './sceneryGeometry'
 import { createLayout, SCENERY, solidsOf } from './sceneryLayout'
@@ -33,7 +34,10 @@ describe('scenery', () => {
     let total = 0
     for (const kind of SCENERY_KINDS) total += count(kind) * triangles(createSceneryGeometry(kind))
     expect(total).toBeLessThan(120000)
-    expect(SCENERY_KINDS.length).toBeLessThanOrEqual(8)
+    // One draw call for each kind that stands on a course.
+    for (const course of Object.values(COURSES)) {
+      expect(new Set(createLayout(course).map(({ kind }) => kind)).size, course.id).toBeLessThanOrEqual(8)
+    }
   })
 })
 

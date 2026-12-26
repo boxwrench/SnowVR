@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import { sampleCourse } from '../course/courseMap'
+import { COURSE } from '../course/courseProfile'
 import { type IceRibbon, RIBBON_PIECE } from '../ride/IceRibbon'
 import type { RiderState } from '../ride/riderMotion'
 import type { RideSurface } from '../ride/RideSurface'
@@ -18,6 +19,9 @@ const RIBBON_STEP = RIBBON_PIECE - 0.4
 const CHASM_DROP = 8
 /** Ground this far below the ice's level counts as a gap to bridge. */
 const GAP = 2
+/** Along a river of ice a groove is shallow, so it is seen over with ease and never a ramp out of the snow. */
+const GROOVE_DEPTH = 0.14
+const GROOVE_FROM = 16
 const FAR_SIDE = 40
 const STEEPEST_ICE = 0.15
 
@@ -183,7 +187,12 @@ export class Caster {
         )
         this.level += slope * step
       } else {
-        this.shapes.add(createShape(power, this.lastX, this.lastZ, heading, 1))
+        const shape = createShape(power, this.lastX, this.lastZ, heading, 1)
+        const { lastZ } = this
+        if (power === 'carve' && COURSE.ice?.some(([from, to]) => lastZ > from - GROOVE_FROM && lastZ < to + GROOVE_FROM)) {
+          shape.height *= GROOVE_DEPTH
+        }
+        this.shapes.add(shape)
         if (rider.grounded || ground > this.level - GAP) this.level = ground
         // The next stretch may open over a gap: begin the bridge on solid ground.
         if (power === 'freeze' && this.surface.getSnowHeight(nextX, nextZ) < ground - GAP) {

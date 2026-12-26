@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { COURSE } from '../course/courseProfile'
 import { airAt } from '../scenery/zoneAir'
-import { DESERT_UNIFORM, SHADE_UNIFORM } from '../snow/snowLightingChunk'
+import { DESERT_UNIFORM, GLACIER_UNIFORM, SHADE_UNIFORM } from '../snow/snowLightingChunk'
 import {
   EXPOSURE,
   FOG_FAR,
@@ -14,7 +14,7 @@ import {
   SUN_POSITION,
   toneMapped,
 } from './atmosphereConfig'
-import { SkyDome } from './SkyDome'
+import { AURORA_UNIFORMS, SkyDome } from './SkyDome'
 
 export function Atmosphere({ riderPositionRef }: {
   readonly riderPositionRef: React.RefObject<THREE.Vector3>
@@ -28,9 +28,12 @@ export function Atmosphere({ riderPositionRef }: {
   }), [])
 
   // Each place has its own air. Everything that fades into the distance shares it.
-  useFrame(() => {
+  useFrame((_, delta) => {
     airAt(riderPositionRef.current?.z ?? 0, air)
     DESERT_UNIFORM.value = COURSE.desert ? 1 : 0
+    GLACIER_UNIFORM.value = COURSE.glacier ? 1 : 0
+    AURORA_UNIFORMS.uAurora.value = GLACIER_UNIFORM.value
+    AURORA_UNIFORMS.uAuroraTime.value += Math.min(delta, 0.05)
     if (fogRef.current) toneMapped(air.horizon, EXPOSURE, fogRef.current.color)
   })
 

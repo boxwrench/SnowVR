@@ -15,6 +15,7 @@ uniform vec3 uSunDirection;
 uniform vec3 uSunColor;
 uniform vec3 uShadeColor;
 uniform float uDesert;
+uniform float uGlacier;
 
 vec3 shadeSnow(vec3 albedo, vec3 N, vec3 L, vec3 V, float shadow, float cavity, float thinness) {
   // Light entering snow leaves a little beyond the terminator, so it wraps.
@@ -31,11 +32,14 @@ vec3 shadeSnow(vec3 albedo, vec3 N, vec3 L, vec3 V, float shadow, float cavity, 
 export const SHADE_UNIFORM: THREE.IUniform<THREE.Color> = { value: new THREE.Color(SHADE_COLOR) }
 /** 1 where the cliffs are striped orange and purple. */
 export const DESERT_UNIFORM = { value: 0 }
+/** 1 where the cliffs are blue ice. */
+export const GLACIER_UNIFORM = { value: 0 }
 
 /** Merging uniforms copies them; this puts the shared one back. */
 export function shareAir<T extends THREE.ShaderMaterial>(material: T): T {
   material.uniforms.uShadeColor = SHADE_UNIFORM
   material.uniforms.uDesert = DESERT_UNIFORM
+  material.uniforms.uGlacier = GLACIER_UNIFORM
   return material
 }
 
@@ -45,5 +49,6 @@ export function createSnowLightingUniforms(): Record<string, THREE.IUniform> {
     uSunColor: { value: new THREE.Color(SUN_COLOR) },
     uShadeColor: SHADE_UNIFORM,
     uDesert: DESERT_UNIFORM,
+    uGlacier: GLACIER_UNIFORM,
   }
 }

@@ -62,6 +62,15 @@ with them. The rolling ones are real: Push sends them flying, and hitting one ha
 speed but never makes them fall. A course may be
 `desert`, which stripes its cliffs orange and purple.
 
+## Added while building: Glacier Gulch
+
+Its own way of riding is the ice itself. Two winding rivers of it, the second between glacier
+cliffs, grip and push so weakly that a board slides wide in every bend. Carve cuts a groove that
+holds the board and pulls it along: almost half the time through each river. Nobody is ever
+stuck without it, and speed is lost gradually, for comfort in a headset. Grooves are shallow here;
+full-depth ones threw riders into the air. A chasm for Raise or Freeze and a wall for Push come
+after the ice, each with a straight run-up. Night sky, northern lights, ice blocks for rocks.
+
 ## Added while building: jump
 
 The user's daughter asked for a jump. A on the right controller, J on a keyboard; pressing just

@@ -60,6 +60,13 @@ vec3 iceAlbedo(vec2 ground, float viewDistance) {
     iceFractures(ground) * 0.75 * (1.0 - smoothstep(14.0, 40.0, viewDistance)));
 }
 
+/** Light held inside a glacier river: soft in the middle, a bright line at its rim, brightest in a groove. */
+vec3 riverGlow(float river, float groove, float shaved) {
+  float rim = smoothstep(0.02, 0.35, river) * (1.0 - smoothstep(0.35, 0.95, river));
+  return (vec3(0.01, 0.11, 0.14) * river + vec3(0.12, 0.62, 0.66) * rim + vec3(0.04, 0.34, 0.36) * groove)
+    * (1.0 - shaved * 0.8);
+}
+
 float D_GGX(float NdotH, float roughness) {
   float a = roughness * roughness;
   float a2 = a * a;

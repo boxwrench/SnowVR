@@ -24,8 +24,9 @@ describe('progress', () => {
     const further = finishLevel(progress, 'woods')
     expect(nextLevel(further, 'woods')?.id).toBe('canyon')
     const furthest = finishLevel(further, 'canyon')
-    expect(isOpen(furthest, level('glacier'))).toBe(false)
-    expect(nextLevel(furthest, 'canyon')).toBeNull()
+    expect(nextLevel(furthest, 'canyon')?.id).toBe('glacier')
+    const unbuilt = LEVELS.filter(({ course }) => course === null)
+    for (const one of unbuilt) expect(isOpen(finishLevel(furthest, one.after!), one)).toBe(false)
     expect(nextLevel(further, 'mountain')).toBeNull()
   })
 

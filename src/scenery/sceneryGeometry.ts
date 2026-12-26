@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { ARCH_SPAN, FLAG_GAP, type SceneryKind } from './sceneryLayout'
 import { LowPoly, roughen } from './lowPoly'
 
-export const SCENERY_KINDS: readonly SceneryKind[] = ['pine', 'rock', 'mesa', 'hoodoo', 'arch', 'igloo', 'flag', 'lantern']
+export const SCENERY_KINDS: readonly SceneryKind[] = ['pine', 'rock', 'mesa', 'serac', 'hoodoo', 'arch', 'igloo', 'flag', 'lantern']
 
 const BUNTING = ['#ff7a3d', '#ffc83d', '#f0468a', '#8f5bd6', '#4fbf6b']
 
@@ -44,6 +44,16 @@ function mesa(): THREE.BufferGeometry {
     .add(roughen(new THREE.BoxGeometry(0.66, 0.42, 0.6), 0.16, 81), { color: STRIPES[2], snow: 1 }, [0.36, 0.02, 0.32], [0, 0.5, 0.06])
     .add(roughen(new THREE.BoxGeometry(0.58, 0.46, 0.56), 0.16, 82), { color: STRIPES[5], snow: 1 }, [-0.38, 0.02, 0.28], [0, 0.9, -0.05])
     .add(roughen(new THREE.BoxGeometry(1.01, 0.14, 1.01, 2, 1, 2), 0.1, 83), { color: '#eef3fa' }, [0, y + 0.03, 0])
+    .build()
+}
+
+/** A block broken off a glacier, with crystals grown out of its shoulders. */
+function serac(): THREE.BufferGeometry {
+  return new LowPoly()
+    .add(roughen(new THREE.CylinderGeometry(0.46, 0.66, 1.25, 6), 0.2, 121), { color: '#2fa8c4', snow: 0.9, glow: 0.16 }, [0, 0.24, 0])
+    .add(roughen(new THREE.ConeGeometry(0.24, 1.35, 5), 0.07, 122), { color: '#5fe0e2', glow: 0.3 }, [0.44, 0.42, 0.3], [0.22, 0.4, -0.3])
+    .add(roughen(new THREE.ConeGeometry(0.19, 0.95, 5), 0.06, 123), { color: '#7a8cf0', glow: 0.26 }, [-0.45, 0.28, 0.26], [0.2, 0.9, 0.36])
+    .add(roughen(new THREE.CylinderGeometry(0.44, 0.52, 0.14, 6), 0.08, 124), { color: '#eef3fa' }, [0, 0.88, 0])
     .build()
 }
 
@@ -142,7 +152,7 @@ function lantern(): THREE.BufferGeometry {
   return model.build()
 }
 
-const BUILDERS: Record<SceneryKind, () => THREE.BufferGeometry> = { pine, rock, mesa, hoodoo, arch, igloo, flag, lantern }
+const BUILDERS: Record<SceneryKind, () => THREE.BufferGeometry> = { pine, rock, mesa, serac, hoodoo, arch, igloo, flag, lantern }
 
 export function createSceneryGeometry(kind: SceneryKind): THREE.BufferGeometry {
   return BUILDERS[kind]()

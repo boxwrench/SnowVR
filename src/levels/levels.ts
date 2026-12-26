@@ -1,7 +1,7 @@
 import { type CourseId } from '../course/courses'
 import type { PowerId } from '../snow/snowShape'
 
-export type LevelId = CourseId | 'glacier' | 'monster'
+export type LevelId = CourseId | 'monster'
 
 /** What a level's trick star asks for, landed in one jump. */
 export interface TrickQuest {
@@ -37,7 +37,7 @@ export const LEVELS: readonly Level[] = [
     trick: { flips: 2, spins: 0, words: 'Land a double backflip' },
   },
   {
-    id: 'glacier', name: 'Glacier Gulch', words: 'Carve the ice bends', teaches: 'carve', after: 'canyon', course: null,
+    id: 'glacier', name: 'Glacier Gulch', words: 'Carve the ice bends', teaches: 'carve', after: 'canyon', course: 'glacier',
     trick: { flips: 0, spins: 2, words: 'Land a double spin' },
   },
   {
