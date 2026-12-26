@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CHARACTERS } from '../character/characters'
 import { LEVELS } from '../levels/levels'
 import { createProgress, earnStar, finishLevel } from '../levels/progress'
+import { everything, SPOTS } from '../levels/spots'
 import { createMenu, levelCards, characterCards, type MenuState, PAGES, suggestedLevel } from './menu'
 import { buttonAt, layoutPanel, PANEL_HEIGHT, PANEL_WIDTH } from './panelLayout'
 
@@ -58,6 +59,17 @@ describe('the panel in the headset', () => {
   it('always leaves a way on', () => {
     for (const state of states) {
       expect(layoutPanel(state).filter(({ action }) => action !== null).length, state.page).toBeGreaterThan(0)
+    }
+  })
+
+  it('goes to any place in a level, but only in playtest mode', () => {
+    const first = (state: MenuState) => layoutPanel(state)[0].action
+    const levels = { ...createMenu(everything()), page: 'levels' as const }
+    expect(first(levels)).toEqual({ type: 'play', level: 'bowl' })
+    expect(first({ ...levels, testing: true })).toEqual({ type: 'spots', level: 'bowl' })
+    for (const { id } of LEVELS) {
+      const buttons = layoutPanel({ ...createMenu(everything(), true), page: 'spots', level: id, canResume: true })
+      for (const spot of SPOTS[id]) expect(buttons.map(({ action }) => action)).toContainEqual({ type: 'play', level: id, from: spot })
     }
   })
 

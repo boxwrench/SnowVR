@@ -19,6 +19,7 @@ frame, so a brief stall goes unseen.
 ### 2. Ride 0.4.0 in the headset
 
 A baseline, before anything new is added. Use the table in the playtest notes.
+[Playtest mode](DEVICE_TESTING.md#playtest-mode) goes straight to each part.
 
 - [ ] Boulder Canyon, Glacier Gulch and The Snow Monster, which have not been checked on a Quest.
 - [ ] The Big Mountain with all twelve penguins.

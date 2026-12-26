@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Playtest mode: open the game with `?test` on the end of its address. Every level, character
+  and power is open, each level lists places to go straight to, and nothing is saved.
+
 ## [0.4.0] - 2026-12-25
 
 SnowVR becomes an adventure: five levels that each ride differently, stars to earn, and

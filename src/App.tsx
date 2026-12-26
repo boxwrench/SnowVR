@@ -103,7 +103,7 @@ export function App() {
     powerRef.current = first
     showPower(first)
   }, [])
-  const { menu, character, run, course, playing, learned, act, toggleMenu, keepStar, runOver } = useGameFlow(teach)
+  const { menu, numbers, character, run, course, playing, learned, act, toggleMenu, keepStar, runOver } = useGameFlow(teach)
   const learnedRef = useRef(learned)
   learnedRef.current = learned
   const world = useMemo(createGameWorld, [])
@@ -314,7 +314,7 @@ export function App() {
           />
 
           <XRPerformanceMonitor
-            showInHeadset={DEV && playing}
+            showInHeadset={numbers && playing}
             onStats={publishPerformanceStats}
           />
 

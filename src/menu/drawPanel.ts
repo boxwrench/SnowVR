@@ -13,7 +13,7 @@ const NIGHT = '#1a0b45'
 const TEAL = '#0fb5ae'
 const PINK = '#ff2fa8'
 const SUN = '#ffe45c'
-const TITLES = { title: '', levels: 'Levels', characters: 'Characters', help: 'Controls', results: '' }
+const TITLES = { title: '', levels: 'Levels', characters: 'Characters', help: 'Controls', results: '', spots: '' }
 const WORDS = 'Outfit, system-ui, sans-serif'
 
 function drawCover(pen: Pen, image: HTMLImageElement, x: number, y: number, width: number, height: number, across = 0.5): void {
@@ -180,7 +180,7 @@ export function drawPanel(
     pen.textAlign = 'left'
     pen.fillStyle = '#ffffff'
     pen.font = `56px ${CALLOUT_FONT}`
-    pen.fillText(TITLES[state.page], 32, 62)
+    pen.fillText(state.page === 'spots' ? levelOf(state.level).name : TITLES[state.page], 32, 62)
     drawStar(pen, PANEL_WIDTH - 130, 58, 28, true)
     pen.fillStyle = '#ffffff'
     pen.fillText(String(starCount(state.progress)), PANEL_WIDTH - 90, 62)

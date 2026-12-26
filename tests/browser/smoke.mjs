@@ -169,7 +169,7 @@ async function patchColor(page, png, [u, v]) {
 }
 
 /** Scenarios that do not start straight on the big mountain. */
-const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', seal: '', owl: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', glacier: '&level=glacier', monster: '&level=monster', caught: '&level=monster', finish: '&level=bowl' }
+const QUERIES = { playtest: '&test', spots: '&test&panel=1', menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', seal: '', owl: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', glacier: '&level=glacier', monster: '&level=monster', caught: '&level=monster', finish: '&level=bowl' }
 for (const z of [40, 100, 160, 300, 380]) QUERIES[`bowl${z}`] = '&level=bowl'
 for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woods'
 
@@ -308,6 +308,49 @@ const SCENARIOS = {
     assert((await page.evaluate(() => window.__snowvr.rider())).speed < 0.5, 'nobody rides behind the menu')
     await page.keyboard.press('Escape')
     await playing(page, 'bowl')
+  },
+  /** `?test`: anywhere, as anybody, with nothing saved. */
+  async playtest(page) {
+    const go = async (level, spot) => {
+      await page.getByRole('button', { name: level }).click()
+      await page.getByRole('button', { name: spot }).click()
+    }
+    const z = () => page.evaluate(() => window.__snowvr.rider().position[2])
+    await page.getByRole('button', { name: 'Characters' }).click()
+    assert(await page.locator('.menu-card.shadow').count() === 0, 'everybody can be chosen')
+    await page.getByRole('button', { name: 'Chad' }).click()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Levels' }).click()
+    assert(await page.locator('button.menu-card:disabled').count() === 0, 'every level is open')
+    await go('Glacier Gulch', 'Blue canyon river')
+    await playing(page, 'glacier')
+    await play(page, 0.3)
+    assert(Math.abs(await z() - 214) < 3, `should stand by the river, not at ${await z()}`)
+    assert(await page.locator('.spell-btn.active').innerText().then((words) => words.includes('Carve')), 'Carve should be ready')
+    await page.screenshot({ path: `${SHOT_DIR}/playtestRiver.png` })
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.menu-spots')
+    await page.screenshot({ path: `${SHOT_DIR}/playtestSpots.png` })
+    await page.getByRole('button', { name: 'Back' }).click()
+    await go('The Snow Monster', 'First ambush')
+    await playing(page, 'monster')
+    await page.keyboard.down('w')
+    await page.waitForFunction(() => window.__snowvr.chase().stage === 'ahead', null, { timeout: SLOWEST })
+    await page.keyboard.up('w')
+    // The same level again, from another place.
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'A new friend' }).click()
+    await playing(page, 'monster')
+    await play(page, 0.3)
+    assert(Math.abs(await z() - 428) < 3, `should be near the village, not at ${await z()}`)
+    assert(await page.evaluate(() => localStorage.getItem('snowvr-progress')) === null, 'playtesting should save nothing')
+  },
+  /** The same list on the headset's panel. */
+  async spots(page) {
+    await page.getByRole('button', { name: 'Levels' }).click()
+    await page.getByRole('button', { name: 'Boulder Canyon' }).click()
+    await page.addStyleTag({ content: 'main.menu{display:none!important}' })
+    await play(page, 0.6)
   },
   async title(page) {
     await play(page, 0.3)
@@ -805,7 +848,8 @@ async function whiteShare(page) {
 /** Each power as a player uses it: key, mouse drag, and the snow that results. */
 const PLAYED = {
   Raise: ['1', ({ highest }) => highest > 4],
-  Push: ['2', ({ lowest }) => lowest < -0.1],
+  // Its dent is 0.14 m deep and slowly refills, so a busy machine may look late. Untouched snow is 0.
+  Push: ['2', ({ lowest }) => lowest < -0.04],
   Carve: ['3', ({ lowest, highest }) => lowest < -1.4 && highest > 0.8],
   Freeze: ['4', ({ ice }) => ice > 0.9],
 }

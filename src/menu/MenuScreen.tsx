@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { levelOf } from '../levels/levels'
+import { SPOTS } from '../levels/spots'
 import { nextLevel, starCount } from '../levels/progress'
 import { POWERS } from '../powers/powers'
 import { STARS, type StarId } from '../quests/stars'
-import { characterCards, HELP, levelCards, type MenuAction, type MenuState, suggestedLevel } from './menu'
+import { characterCards, HELP, levelCards, type MenuAction, type MenuState, openLevel, suggestedLevel } from './menu'
 
 const picture = (file: string) => `${import.meta.env.BASE_URL}title/${file}`
 
@@ -59,10 +60,10 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
         </>
       )}
 
-      {(page === 'levels' || page === 'characters' || page === 'help') && (
+      {(page === 'levels' || page === 'characters' || page === 'help' || page === 'spots') && (
         <header className="menu-head">
-          <button ref={firstRef} type="button" className="menu-btn" onClick={go('title')}>Back</button>
-          <h1>{{ levels: 'Levels', characters: 'Characters', help: 'Controls' }[page]}</h1>
+          <button ref={firstRef} type="button" className="menu-btn" onClick={go(page === 'spots' ? 'levels' : 'title')}>Back</button>
+          <h1>{{ levels: 'Levels', characters: 'Characters', help: 'Controls', spots: levelOf(menu.level).name }[page]}</h1>
           <span className="menu-total"><span className="stars"><span className="lit">★</span></span> {starCount(progress)}</span>
           {resume}
         </header>
@@ -76,7 +77,7 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
               type="button"
               className="menu-card"
               disabled={locked !== null}
-              onClick={() => onAct({ type: 'play', level: one.id })}
+              onClick={() => onAct(openLevel(menu, one.id))}
             >
               <img src={picture(`${one.id}.jpg`)} alt="" />
               <b>{one.name}</b>
@@ -84,6 +85,19 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
               <span>{locked ?? one.words}</span>
             </button>
           ))}
+        </div>
+      )}
+
+      {page === 'spots' && (
+        <div className="menu-row">
+          {SPOTS[menu.level].map((spot) => (
+            <button key={spot.name} type="button" className="menu-btn" onClick={() => onAct({ type: 'play', level: menu.level, from: spot })}>
+              {spot.name}<small>{POWERS.find(({ id }) => id === spot.power)?.name}</small>
+            </button>
+          ))}
+          <button type="button" className="menu-btn vr" aria-pressed={menu.numbers} onClick={() => onAct({ type: 'numbers' })}>
+            {menu.numbers ? 'Hide numbers' : 'Show numbers'}
+          </button>
         </div>
       )}
 

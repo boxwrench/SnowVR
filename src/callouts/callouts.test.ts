@@ -25,7 +25,14 @@ function game() {
     Object.assign(rider, { event: 'land', airTime, landingQuality })
     return step()
   }
-  return { rider, flock, callouts, tricks, step, land }
+  /** Rides the last few metres to a place, having been carried to just before it. */
+  const reach = (z: number): Callout | null => {
+    rider.position.z = z - 4
+    step(3)
+    rider.position.z = z
+    return step()
+  }
+  return { rider, flock, callouts, tricks, step, land, reach }
 }
 
 describe('callouts', () => {
@@ -46,7 +53,7 @@ describe('callouts', () => {
   })
 
   it('mark a fall, new friends, the wall, the chasm and the village', () => {
-    const { rider, flock, step } = game()
+    const { rider, flock, step, reach } = game()
     rider.event = 'fall'
     expect(step()).toBe('WIPEOUT!')
     step(3)
@@ -55,9 +62,7 @@ describe('callouts', () => {
     for (const [z, callout] of [
       [COURSE.walls[0][1] + 3, 'BOOYAH!'], [COURSE.chasms[0][1] + 4, 'COWABUNGA!'], [420, 'AWESOME!'],
     ] as const) {
-      step(3)
-      rider.position.z = z
-      expect(step()).toBe(callout)
+      expect(reach(z)).toBe(callout)
     }
   })
 
@@ -109,14 +114,19 @@ describe('callouts', () => {
   })
 
   it('come round again on the next run, but not for being carried to the top', () => {
-    const { rider, callouts, step } = game()
-    rider.position.z = COURSE.walls[0][1] + 3
+    const { rider, callouts, step, reach } = game()
+    reach(COURSE.walls[0][1] + 3)
     step(3)
     const { count } = callouts
     rider.position.z = 0
     step(3)
     expect(callouts.count).toBe(count)
-    rider.position.z = COURSE.walls[0][1] + 3
-    expect(step()).toBe('BOOYAH!')
+    expect(reach(COURSE.walls[0][1] + 3)).toBe('BOOYAH!')
+  })
+
+  it('do not praise a rider for being set down past a chasm', () => {
+    const { rider, step } = game()
+    rider.position.z = COURSE.chasms[0][1] + 8
+    expect(step()).toBeNull()
   })
 })

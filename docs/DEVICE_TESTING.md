@@ -47,6 +47,20 @@ adb reverse tcp:5174 tcp:5174
 
 `adb reverse --list` should include `tcp:5174 tcp:5174`.
 
+## Playtest mode
+
+Open <https://boxwrench.github.io/SnowVR/?test> and bookmark it in the headset. Every level,
+character and power is open, and nothing is saved, so the stars earned in the ordinary game are safe.
+
+- **Levels**, then a level, lists the places in it: each jump, gap, wall, bend and river, the hidden
+  mixtape and the village. Choosing one sets the rider down a short run-up before it, with the power
+  it needs in hand.
+- X or Y while riding opens that list again, without leaving VR.
+- **Show numbers** turns the frame-time panel on and off while riding.
+
+The places are listed in `src/levels/spots.ts`. A test fails if a course gains a feature that no
+place leads to.
+
 ## Controller gate
 
 Verify these interactions with both controllers awake:

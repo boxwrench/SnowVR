@@ -1,7 +1,9 @@
 import { nextLevel, starCount } from '../levels/progress'
 import { levelOf } from '../levels/levels'
 import type { StarId } from '../quests/stars'
-import { characterCards, levelCards, type MenuAction, type MenuState, type Page, suggestedLevel } from './menu'
+import { SPOTS } from '../levels/spots'
+import { POWERS } from '../powers/powers'
+import { characterCards, levelCards, type MenuAction, type MenuState, openLevel, type Page, suggestedLevel } from './menu'
 
 export const PANEL_WIDTH = 1536
 export const PANEL_HEIGHT = 960
@@ -46,6 +48,16 @@ function grid(cards: readonly Omit<PanelButton, 'x' | 'y' | 'width' | 'height' |
   }))
 }
 
+/** Up to eight wide buttons in two columns, under a heading. */
+function list(buttons: readonly Pick<PanelButton, 'label' | 'detail' | 'action'>[]): PanelButton[] {
+  const top = 116
+  const width = (PANEL_WIDTH - GAP * 3) / 2
+  const height = (PANEL_HEIGHT - top - ROW_HEIGHT - GAP * 5) / 4
+  return buttons.map((button, i) => ({
+    ...button, look: 'plain', x: GAP + (i % 2) * (width + GAP), y: top + Math.floor(i / 2) * (height + GAP), width, height,
+  }))
+}
+
 const to = (label: string, page: Page) => ({ label, look: 'plain' as const, action: { type: 'page' as const, page } })
 
 export function layoutPanel(state: MenuState): PanelButton[] {
@@ -65,7 +77,7 @@ export function layoutPanel(state: MenuState): PanelButton[] {
     return [
       ...grid(levelCards(progress).map(({ level: one, stars, locked }) => ({
         label: one.name, detail: one.words, picture: `${one.id}.jpg`, stars, locked,
-        action: locked === null ? { type: 'play' as const, level: one.id } : null,
+        action: locked === null ? openLevel(state, one.id) : null,
       }))),
       ...bottomRow([...resume, to('Back', 'title')]),
     ]
@@ -78,6 +90,17 @@ export function layoutPanel(state: MenuState): PanelButton[] {
         action: locked === null ? { type: 'ride' as const, character: character.id } : null,
       }))),
       ...bottomRow([...resume, to('Back', 'title')]),
+    ]
+  }
+  if (page === 'spots') {
+    return [
+      ...list(SPOTS[level].map((spot) => ({
+        label: spot.name, detail: POWERS.find(({ id }) => id === spot.power)?.name, action: { type: 'play' as const, level, from: spot },
+      }))),
+      ...bottomRow([
+        ...resume, to('Levels', 'levels'), to('Characters', 'characters'),
+        { label: state.numbers ? 'Hide numbers' : 'Show numbers', look: 'plain', action: { type: 'numbers' } },
+      ]),
     ]
   }
   if (page === 'help') return bottomRow([...resume, to('Back', 'title')])

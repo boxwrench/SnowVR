@@ -32,9 +32,12 @@ const JUMPS: readonly Callout[] = ['RADICAL!', 'GNARLY!', 'TUBULAR!']
 const BIG_AIR = 0.6
 const CLEAN = 0.55
 const VILLAGE = 418
+/** Further than anyone rides in one frame: they were set down there. */
+const CARRIED = 6
 
 /** What is called the first time a rider passes from one z to another on a run. */
 function passing(from: number, to: number): Callout | null {
+  if (to - from > CARRIED) return null
   const past = (at: number) => from < at && to >= at
   if (COURSE.walls.some(([, end]) => past(end + 2))) return 'BOOYAH!'
   if (COURSE.chasms.some(([, end]) => past(end + 3))) return 'COWABUNGA!'

@@ -1,10 +1,11 @@
 import { CHARACTERS, type Character } from '../character/characters'
 import { type Level, type LevelId, LEVELS, levelOf } from '../levels/levels'
 import { createProgress, isOpen, isUnlocked, type Progress, riderOf } from '../levels/progress'
+import type { Spot } from '../levels/spots'
 import type { StarId } from '../quests/stars'
 import type { PowerId } from '../snow/snowShape'
 
-export const PAGES = ['title', 'levels', 'characters', 'help', 'results'] as const
+export const PAGES = ['title', 'levels', 'characters', 'help', 'results', 'spots'] as const
 export type Page = typeof PAGES[number]
 
 /** What the run just finished brought. */
@@ -27,16 +28,22 @@ export interface MenuState {
   /** Being prepared. */
   readonly loading: LevelId | null
   readonly news: News | null
+  /** Playtest mode: a level opens a list of places in it to go straight to. */
+  readonly testing: boolean
+  /** Frame times are shown while riding. */
+  readonly numbers: boolean
 }
 
 export type MenuAction =
   | { readonly type: 'page'; readonly page: Page }
-  | { readonly type: 'play'; readonly level: LevelId }
+  | { readonly type: 'play'; readonly level: LevelId; readonly from?: Spot }
+  | { readonly type: 'spots'; readonly level: LevelId }
+  | { readonly type: 'numbers' }
   | { readonly type: 'ride'; readonly character: string }
   | { readonly type: 'resume' }
 
-export function createMenu(progress: Progress = createProgress()): MenuState {
-  return { page: 'title', progress, level: 'mountain', canResume: false, loading: null, news: null }
+export function createMenu(progress: Progress = createProgress(), testing = false): MenuState {
+  return { page: 'title', progress, level: 'mountain', canResume: false, loading: null, news: null, testing, numbers: false }
 }
 
 /** What the big Play button starts. */
@@ -60,6 +67,11 @@ export function levelCards(progress: Progress): LevelCard[] {
       : level.course === null ? 'Coming soon'
         : `Finish ${levelOf(level.after!).name} first`,
   }))
+}
+
+/** What choosing a level does. */
+export function openLevel({ testing }: Pick<MenuState, 'testing'>, level: LevelId): MenuAction {
+  return testing ? { type: 'spots', level } : { type: 'play', level }
 }
 
 export interface CharacterCard {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type GameWorld, resetRun } from '../game/gameWorld'
 import type { Run } from '../levels/run'
+import { placeOf } from '../levels/spots'
 import { POWERS, type Power } from '../powers/powers'
 import type { SprayMotion } from '../environment/SnowSpray'
 import type { BrushState } from '../snow/SnowTerrain'
@@ -206,7 +207,8 @@ export function SnowSurferController({
     if (run.count === 0) return
     resetRun(world, run.level)
     runCycle.current = createRunCycle()
-    moveRiderRef.current(0, 0)
+    const { x, z } = run.from ? placeOf(run.from) : { x: 0, z: 0 }
+    moveRiderRef.current(x, z)
   }, [run, world])
 
   useEffect(() => installTestHook({
