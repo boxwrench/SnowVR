@@ -109,7 +109,7 @@ occlusion, and light passing through thin edges. `SnowMaterial.ts` adds:
 - wind ripples and close-range grain;
 - sparkle from random crystal facets, in cells that double in size with distance;
 - GGX highlights and sky reflection on ice and wet snow;
-- layered rock where the mountain itself is steep, and glacier ice in the chasm (`rockChunk.ts`);
+- layered rock where the mountain itself is steep, and glacier ice in the chasm (`rockChunk.ts`). `uDesert` turns the rock to orange and purple stripes;
 - the rider's long shadow.
 
 Every pattern is a function of world position. Nothing may depend on screen

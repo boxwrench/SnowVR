@@ -58,7 +58,9 @@ Verify these interactions with both controllers awake:
   held makes the ramp bigger. Riding alone never casts.
 - Holding the right trigger paints with Carve and Freeze.
 - Flicking the right stick picks a power: up Raise, right Push, down Carve, left
-  Freeze. A steps to the next one and B to the one before.
+  Freeze. B steps to the next one. Powers not learned yet are skipped.
+- A jumps. Pressing just before landing counts.
+- X or Y opens the menu, which floats in front: point and pull the right trigger.
 - The view turns gently behind the rider, stays still while weaving, and fades
   briefly when a fallen rider is put back.
 - The outline on the snow shows where the cast will land.
@@ -82,7 +84,7 @@ and the run existed:
 - immersive stereo rendering enters without a black frame;
 - board movement produces persistent snow carving and raised berms;
 - the right controller aims the ground reticle and casts elemental effects;
-- A and B change the active spell;
+- A and B changed the active spell (A has since become jump);
 - the normal play URL does not show the FPS diagnostics panel.
 
 These behaviors specifically exercise the offscreen snow-deformation and
@@ -96,27 +98,32 @@ Ride from the start to the village without help from anyone who knows the game:
 - each obstacle is understood without an explanation, and can be passed;
 - jumps, landings and falls are comfortable;
 - callouts pop up over the way ahead, are easy to read in both eyes, and never block the view;
+- in Boulder Canyon, rolling boulders are seen in time to Push or dodge, and being slowed by one is comfortable;
 - stranded penguins join when the rider goes near and follow over jumps;
 - music, effects and the village cheer are heard, and none is too loud;
 - reaching the end fades out and restarts without a camera snap.
 
-None of this has been checked in a headset yet.
+The owner has played The Big Mountain on a Quest 3 in December 2026 and found it smooth.
+The characters after Kelly and Boulder Canyon have not been checked in a headset yet.
 
 ## Desktop measurements
 
-`node tests/browser/perf.mjs`, December 24, 2026, hardware GPU at 1280 x 720,
+`node tests/browser/perf.mjs`, December 25, 2026, on The Big Mountain, hardware GPU at 1280 x 720,
 one eye, casting while riding. These numbers do not replace a headset check:
 a Quest is much slower and draws two eyes.
 
 | Place | Script time, median | p95 | Draw calls | Triangles |
 | --- | ---: | ---: | ---: | ---: |
-| Bowl | 0.3 ms | 0.7 ms | 34 | 353,809 |
-| Powder | 0.3 ms | 0.7 ms | 34 | 353,827 |
-| Wall | 0.3 ms | 0.6 ms | 34 | 353,869 |
-| Canyon | 0.2 ms | 0.6 ms | 34 | 353,889 |
-| Chasm | 0.2 ms | 0.5 ms | 34 | 353,827 |
-| Glacier | 0.3 ms | 0.5 ms | 34 | 353,809 |
-| Village | 0.2 ms | 0.5 ms | 34 | 353,889 |
+| Bowl | 0.3 ms | 0.8 ms | 39 | 354,009 |
+| Powder | 0.3 ms | 0.6 ms | 40 | 354,123 |
+| Wall | 0.3 ms | 0.6 ms | 39 | 354,121 |
+| Canyon | 0.3 ms | 0.6 ms | 40 | 354,123 |
+| Chasm | 0.3 ms | 0.6 ms | 40 | 354,153 |
+| Glacier | 0.3 ms | 0.6 ms | 40 | 354,123 |
+| Village | 0.3 ms | 0.6 ms | 40 | 354,101 |
+
+Boulder Canyon (`LEVEL=canyon`) is much the same: 0.4 ms median, 0.9 ms p95, 41 draw
+calls and 362,409 triangles at most.
 
 Limits: p95 script time 4 ms, 60 draw calls, 450,000 triangles.
 

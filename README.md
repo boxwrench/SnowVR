@@ -2,13 +2,26 @@
 
 # SnowVR ❄️🏂
 
-**SnowVR** is a WebXR snowboarding game about snow you can move. You ride a penguin down a mountain that keeps getting in the way, and you have four powers that reshape it. The snow is simulated on the GPU, and what you see is what you ride. It targets 72 FPS on Meta Quest 3 and also plays in a desktop browser.
+**SnowVR** is a WebXR snowboarding game about snow you can move. Pick a rider, from a neon penguin to a grunge polar bear, and head down mountains that keep getting in the way, with four powers that reshape them. The snow is simulated on the GPU, and what you see is what you ride. It targets 72 FPS on Meta Quest 3 and also plays in a desktop browser.
 
 **🌐 Play it now:** [`https://boxwrench.github.io/SnowVR/`](https://boxwrench.github.io/SnowVR/)
 
 [![A penguin raises a ramp, freezes powder, blasts a snow wall, carves a gully and flips over a chasm](docs/demo-preview.webp)](https://boxwrench.github.io/SnowVR/demo.mp4)
 
 **▶️ [Watch the 60-second demo](https://boxwrench.github.io/SnowVR/demo.mp4)**, with sound: one run from the summit to the village, using all four powers.
+
+---
+
+## 📸 Stills
+
+| | |
+|---|---|
+| ![A penguin sails over a chasm on a rainbow while an eagle passes](docs/stills/powder-bowl.jpg) | ![An arctic fox crosses a chasm on a bridge of ice she has just frozen](docs/stills/pillow-woods.jpg) |
+| **Powder Bowl:** off a ramp and over the gap | **Pillow Woods:** freeze a bridge and ride it |
+| ![A polar bear rides a winding orange gorge as a boulder rolls past](docs/stills/boulder-canyon.jpg) | ![A Push blasts a path through a wall of snow full of boulders](docs/stills/canyon-wall.jpg) |
+| **Boulder Canyon:** dodge the boulders, or Push them | **Boulder Canyon:** blast through the walls |
+| ![A snow hare leads twelve penguins under arches of ice](docs/stills/big-mountain.jpg) | ![The character screen, with four riders to choose and two still in shadow](docs/stills/characters.jpg) |
+| **The Big Mountain:** all twelve penguins, and their trail | **Characters:** earned with stars |
 
 ---
 
@@ -46,11 +59,26 @@
 
 ## 🏔️ Levels and Stars
 
-Powder Bowl teaches Raise, Pillow Woods teaches Freeze, and Boulder Canyon teaches Push. Reach the village to open the next level. **The Big Mountain** is always open, with every power. Two more levels are on the way.
+| Level | Teaches | What is there | Trick star |
+|-------|---------|---------------|------------|
+| **Powder Bowl** | Raise | Snow jumps, and two gaps to clear | A backflip |
+| **Pillow Woods** | Freeze | Deep snow between the trees, winding bends, two rivers to bridge | A 360 spin |
+| **Boulder Canyon** | Push | Walls of snow to blast, then a winding gorge with boulders rolling down it | A double backflip |
+| **The Big Mountain** | | One obstacle for every power. Always open | A flip and a spin together |
+
+Reach the village to open the next level. Two more, Glacier Gulch and The Snow Monster, are on the way.
 
 Each level has three stars: bring home all twelve penguins, land its named trick, and find the hidden mixtape. Progress is saved in your browser.
 
-Stars unlock characters: Tiffany the Arctic Fox (2 stars, fastest), Cody the Snow Hare (4 stars, jumps highest) and Travis the Polar Bear (6 stars, strongest Push), with more to come.
+### Characters
+
+| Rider | Stars | Best at |
+|-------|:-----:|---------|
+| **Kelly** the Penguin, neon ski star | 0 | Everything |
+| **Tiffany** the Arctic Fox, mall pop star | 2 | Fastest |
+| **Cody** the Snow Hare, skater kid | 4 | Jumps highest |
+| **Travis** the Polar Bear, grunge rocker | 6 | Strongest Push |
+| **Chad** the Seal and **Kevin** the Snowy Owl | 8, 10 | Coming soon |
 
 ---
 
@@ -59,7 +87,7 @@ Stars unlock characters: Tiffany the Arctic Fox (2 stars, fastest), Cody the Sno
 | Key | Power | What it does | Where you need it |
 |-----|-------|--------------|-------------------|
 | 1 | **Raise** | Heaves up a ramp | Jump the chasm |
-| 2 | **Push** | Blasts a path 24 m long through standing snow | Break the wall |
+| 2 | **Push** | Blasts a path 24 m long through standing snow | Break a wall, or send a rolling boulder flying |
 | 3 | **Carve** | Cuts a banked channel that presses the snow firm | Hold speed in the gully |
 | 4 | **Freeze** | Lays fast ice, up to 34 m/s, that also spans gaps | Cross deep powder, bridge the chasm |
 
@@ -78,7 +106,7 @@ Get off a ramp and turn over: a flip, a spin, or both at once. Hold the button t
 - **Rideable Snow:** A CPU copy runs the same rules, so ramps launch you, channels hold you and ice speeds you up.
 - **One Baked Course:** A 600 m heightmap holds the ground, drifts, powder depth, and the trees and rocks, for both drawing and riding.
 - **3rd-Person VR Chase Rig:** Trailing horizon-stable camera tracking (`<XROrigin>`) following rider position and heading smoothly while preserving free 360° VR head-look.
-- **Scenery in Code:** Pines, canyon rock, ice arches, igloos, animals and penguins are built from simple shapes, one draw call for each kind.
+- **Scenery in Code:** Pines, canyon rock, ice arches, igloos, animals and rescued penguins are built from simple shapes, one draw call for each kind. The riders are 3D models.
 - **Sound:** Recorded music and effects, with wind and board noise synthesised from your speed (`src/audio`).
 - **Low Sun and Long Shadows:** An 18° sun, blue shade, sunlit peaks, and a heightfield shadow pass that includes everything you carve or raise. All of it resolves from `atmosphereConfig.ts`.
 - **Snow That Behaves Like Snow:** Loose piles slide to a natural angle, powder flies off the outside of a turn, and ripples, grain, and sparkle are fixed to the ground.

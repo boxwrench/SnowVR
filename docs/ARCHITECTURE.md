@@ -6,7 +6,7 @@
 
 1. **Standalone-first:** Target Meta Quest 3 at 72 Hz without desktop tethering or cloud rendering.
 2. **Snow you can move:** The player's powers change the snow, and the change is what they ride.
-3. **Every power is needed:** Each obstacle stops a rider who has no answer to it. `obstacles.test.ts` proves this with a simulated player.
+3. **Every power is needed:** Walls and chasms stop a rider who has no answer to them. `obstacles.test.ts` and `courses.test.ts` prove this with a simulated player, for every character.
 4. **Third-person VR:** Ride with one hand and cast with the other, behind a horizon-stable chase camera.
 
 ## Entry points and state flow
@@ -14,7 +14,7 @@
 - `src/main.tsx` mounts the React tree.
 - `src/App.tsx` owns power selection, dev controls, and WebXR canvas setup.
 - `src/game/useGameFlow.ts` owns which level is ridden, which menu is open, and what has been earned.
-- `src/game/gameWorld.ts` creates the one object that holds the snow, growing shapes, ice bridges, rider, caster and penguins. Components move and draw it.
+- `src/game/gameWorld.ts` creates the one object that holds the snow, growing shapes, ice bridges, rider, caster, boulders and penguins. Components move and draw it.
 - `src/xr/store.ts` configures the `@react-three/xr` session store, enabling 72 Hz mode and fixed foveation when supported.
 
 ## Scene structure and WebXR integration
@@ -31,6 +31,7 @@
 - `snowWindow.ts` moves the detailed 120 m window along with the rider. Moved snow scrolls with it, on the GPU and the CPU alike.
 - `riderMotion.ts` is the rider's physics, with no rendering in it. It steps at 120 Hz whatever the frame rate. Faces steeper than 46 degrees are walls, but at walking pace a rider can always climb out of snow they moved themselves.
 - `boardPose.ts` lays the drawn board across the snow under its nose and tail.
+- `characters.ts` lists the riders as data: name, stars, model and perk. Perks change speed, jump or Push a little, never enough to pass an obstacle without a power.
 - `RideSurface.ts` joins the snow, the solid scenery, and `IceRibbon.ts`, the ice pieces that hang over gaps.
 
 ## Levels, stars and menus
@@ -49,6 +50,7 @@
 
 - `sceneryLayout.ts` places everything from a fixed seed. Solid things are baked into the course map, so they cast shadows and can be bumped into.
 - `zoneAir.ts` gives each place its sky, haze and shade colours. `Atmosphere.tsx` writes them into uniforms that every material shares.
+- `boulders.ts` holds the rocks stuck in snow walls, which are for show. `rollers.ts` holds the great ones that roll down a canyon: a Push throws them, and they slow a rider who hits one. `WallBoulders.tsx` draws both in one call.
 - `herd.ts` never affects the game.
 - `flock.ts` moves the penguins. Rescued ones repeat the rider's path from `FollowTrail`, jumps included.
 

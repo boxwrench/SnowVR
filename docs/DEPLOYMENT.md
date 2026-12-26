@@ -17,7 +17,7 @@ SnowVR includes a pre-configured GitHub Actions workflow in [`.github/workflows/
    ```
 2. On GitHub, navigate to your repository **Settings** -> **Pages**.
 3. Under **Build and deployment** -> **Source**, select **GitHub Actions**.
-4. Every push to `main` will automatically build the WebXR demo and publish it to:
+4. Every push to `main` runs the unit tests, builds the game, plays it in a real browser on four machines at once, and only then publishes it to:
    `https://<YOUR_GITHUB_USERNAME>.github.io/SnowVR/`
 
 ---

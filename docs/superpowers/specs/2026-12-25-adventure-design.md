@@ -54,8 +54,12 @@ Characters (one 3D model shown to the owner first), then levels 3 to 5.
 ## Added while building: Boulder Canyon
 
 Three gorges with open bowls between them, so lost penguins still have somewhere to be lost.
-Six snow walls for Push, one chasm for Raise or Freeze. Boulders stuck in the walls fly off
-when their snow goes; they are for show and nobody collides with them. A course may be
+The owner asked for levels that play differently, not only look different, so each gorge does
+its own thing: the first is closed by two snow walls, the second winds and has boulders rolling
+down it, the last has one of each. One chasm for Raise or Freeze, with a straight run-up.
+Boulders stuck in the walls fly off when their snow goes; they are for show and nobody collides
+with them. The rolling ones are real: Push sends them flying, and hitting one halves the rider's
+speed but never makes them fall. A course may be
 `desert`, which stripes its cliffs orange and purple.
 
 ## Added while building: jump
