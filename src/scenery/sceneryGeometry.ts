@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { ARCH_SPAN, FLAG_GAP, type SceneryKind } from './sceneryLayout'
 import { LowPoly, roughen } from './lowPoly'
 
-export const SCENERY_KINDS: readonly SceneryKind[] = ['pine', 'rock', 'arch', 'igloo', 'flag', 'lantern']
+export const SCENERY_KINDS: readonly SceneryKind[] = ['pine', 'rock', 'mesa', 'hoodoo', 'arch', 'igloo', 'flag', 'lantern']
 
 const BUNTING = ['#ff7a3d', '#ffc83d', '#f0468a', '#8f5bd6', '#4fbf6b']
 
@@ -26,6 +26,47 @@ function rock(): THREE.BufferGeometry {
     .add(roughen(new THREE.BoxGeometry(0.6, 0.7, 0.6), 0.2, 15), { color: '#6b625f', snow: 1 }, [-0.36, -0.02, 0.26], [0, 0.9, -0.05])
     // Snow lies thick on top and overhangs the edge a little.
     .add(roughen(new THREE.BoxGeometry(1.03, 0.16, 1.03, 2, 1, 2), 0.12, 21), { color: '#eef3fa' }, [0, 0.86, 0])
+    .build()
+}
+
+/** Sandstone in stripes, each layer a little in or out of line with the last. */
+const STRIPES = ['#9561ab', '#c8562c', '#e8893c', '#a8443a', '#f0a75a', '#a468b4']
+
+function mesa(): THREE.BufferGeometry {
+  const model = new LowPoly()
+  const layers = [[1.04, 0.3], [0.94, 0.22], [1.02, 0.3], [0.9, 0.16], [0.98, 0.26]] as const
+  let y = -0.36
+  layers.forEach(([width, height], i) => {
+    model.add(roughen(new THREE.BoxGeometry(width, height + 0.03, width * 0.96), 0.1, 70 + i), { color: STRIPES[i], snow: 0.7 }, [0, y + height / 2, 0], [0, i * 0.11, 0])
+    y += height
+  })
+  return model
+    .add(roughen(new THREE.BoxGeometry(0.66, 0.42, 0.6), 0.16, 81), { color: STRIPES[2], snow: 1 }, [0.36, 0.02, 0.32], [0, 0.5, 0.06])
+    .add(roughen(new THREE.BoxGeometry(0.58, 0.46, 0.56), 0.16, 82), { color: STRIPES[5], snow: 1 }, [-0.38, 0.02, 0.28], [0, 0.9, -0.05])
+    .add(roughen(new THREE.BoxGeometry(1.01, 0.14, 1.01, 2, 1, 2), 0.1, 83), { color: '#eef3fa' }, [0, y + 0.03, 0])
+    .build()
+}
+
+/** Loose in a wall of snow: warm stone, to stand out against the blue. */
+export function createBoulderGeometry(): THREE.BufferGeometry {
+  return new LowPoly()
+    .add(roughen(new THREE.IcosahedronGeometry(1, 1), 0.34, 101), { color: '#d9702f' })
+    .add(roughen(new THREE.IcosahedronGeometry(0.62, 0), 0.2, 102), { color: '#9a5aa6' }, [0.5, 0.2, 0.42])
+    .build()
+}
+
+/** A great boulder that has balanced on its pillar for longer than anyone remembers. */
+function hoodoo(): THREE.BufferGeometry {
+  const model = new LowPoly()
+  const layers = [[1.75, 1.3], [1.4, 0.9], [1.5, 0.8], [1.12, 1], [0.86, 0.7]] as const
+  let y = -0.5
+  layers.forEach(([radius, height], i) => {
+    model.add(roughen(new THREE.CylinderGeometry(radius * 0.93, radius, height + 0.08, 7), 0.22, 90 + i), { color: STRIPES[(i + 1) % 6], snow: 0.8 }, [0, y + height / 2, 0], [0, i * 0.5, 0])
+    y += height
+  })
+  return model
+    .add(roughen(new THREE.IcosahedronGeometry(1.9, 1), 0.5, 97), { color: '#8a5a92', snow: 0.5 }, [0.12, y + 1.25, 0], [0.2, 0.4, 0.16], [1.12, 0.84, 1])
+    .add(roughen(new THREE.SphereGeometry(1.5, 8, 3, 0, Math.PI * 2, 0, 0.95), 0.16, 98), { color: '#eef3fa' }, [0.1, y + 1.48, 0], [0, 0, -0.12], [1.15, 0.9, 1.05])
     .build()
 }
 
@@ -101,7 +142,7 @@ function lantern(): THREE.BufferGeometry {
   return model.build()
 }
 
-const BUILDERS: Record<SceneryKind, () => THREE.BufferGeometry> = { pine, rock, arch, igloo, flag, lantern }
+const BUILDERS: Record<SceneryKind, () => THREE.BufferGeometry> = { pine, rock, mesa, hoodoo, arch, igloo, flag, lantern }
 
 export function createSceneryGeometry(kind: SceneryKind): THREE.BufferGeometry {
   return BUILDERS[kind]()

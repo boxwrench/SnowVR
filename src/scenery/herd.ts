@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { canyonHalfWidth, chasmDepth, gullyCentre } from '../course/courseProfile'
+import { canyonHalfWidth, chasmDepth, COURSE, gullyCentre } from '../course/courseProfile'
 
 export type AnimalKind = 'reindeer' | 'hare' | 'goat' | 'seal' | 'eagle'
 export const ANIMAL_KINDS: readonly AnimalKind[] = ['reindeer', 'hare', 'goat', 'seal', 'eagle']
@@ -36,11 +36,22 @@ const HOMES: readonly (readonly [AnimalKind, number, number])[] = [
   ['eagle', 0, 0],
 ]
 
+/** The nearest place with a canyon to climb, if this course has one. */
+function onRock(z: number): number {
+  let nearest = z
+  let distance = Infinity
+  for (const [from, to] of COURSE.canyons) {
+    const at = THREE.MathUtils.clamp(z, from + 6, to - 6)
+    if (Math.abs(at - z) < distance) [nearest, distance] = [at, Math.abs(at - z)]
+  }
+  return nearest
+}
+
 export function createAnimals(heightAt: HeightAt): Animal[] {
   return HOMES.map(([kind, homeX, homeZ], i) => {
     // Goats are given only a side: they stand up on the canyon blocks.
     const sideways = (z: number) => (kind === 'goat' ? gullyCentre(z) + homeX * (canyonHalfWidth(z) + 6) : homeX)
-    let z = homeZ
+    let z = kind === 'goat' ? onRock(homeZ) : homeZ
     while (chasmDepth(sideways(z), z) > 0 || chasmDepth(sideways(z), z - 3) > 0) z += 4
     const x = sideways(z)
     const position = new THREE.Vector3(x, kind === 'eagle' ? 0 : heightAt(x, z), z)

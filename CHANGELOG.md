@@ -8,6 +8,8 @@
   you: point and pull the trigger. X, Y or Escape opens it in the middle of a run.
 - Two levels, Powder Bowl and Pillow Woods. Each teaches a power, and finishing one opens
   the next. The original run is now The Big Mountain: always open, with every power.
+- A third level, Boulder Canyon, which teaches Push: striped gorges closed by six walls of
+  snow, full of boulders that fly when you blast them open.
 - Three stars on every level: all the penguins, a named trick, and a hidden mixtape.
   Stars and levels are remembered on the device.
 - Jump, with A on the right controller or J on a keyboard. B still steps through the powers.

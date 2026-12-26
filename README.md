@@ -46,7 +46,7 @@
 
 ## 🏔️ Levels and Stars
 
-Powder Bowl teaches Raise and Pillow Woods teaches Freeze. Reach the village to open the next level. **The Big Mountain** is always open, with every power. Three more levels are on the way.
+Powder Bowl teaches Raise, Pillow Woods teaches Freeze, and Boulder Canyon teaches Push. Reach the village to open the next level. **The Big Mountain** is always open, with every power. Two more levels are on the way.
 
 Each level has three stars: bring home all twelve penguins, land its named trick, and find the hidden mixtape. Progress is saved in your browser.
 

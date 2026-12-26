@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { COURSE } from '../course/courseProfile'
 import { airAt } from '../scenery/zoneAir'
-import { SHADE_UNIFORM } from '../snow/snowLightingChunk'
+import { DESERT_UNIFORM, SHADE_UNIFORM } from '../snow/snowLightingChunk'
 import {
   EXPOSURE,
   FOG_FAR,
@@ -29,6 +30,7 @@ export function Atmosphere({ riderPositionRef }: {
   // Each place has its own air. Everything that fades into the distance shares it.
   useFrame(() => {
     airAt(riderPositionRef.current?.z ?? 0, air)
+    DESERT_UNIFORM.value = COURSE.desert ? 1 : 0
     if (fogRef.current) toneMapped(air.horizon, EXPOSURE, fogRef.current.color)
   })
 

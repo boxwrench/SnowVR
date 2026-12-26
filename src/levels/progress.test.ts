@@ -22,8 +22,10 @@ describe('progress', () => {
     expect(isOpen(progress, level('woods'))).toBe(true)
     expect(nextLevel(progress, 'bowl')?.id).toBe('woods')
     const further = finishLevel(progress, 'woods')
-    expect(isOpen(further, level('canyon'))).toBe(false)
-    expect(nextLevel(further, 'woods')).toBeNull()
+    expect(nextLevel(further, 'woods')?.id).toBe('canyon')
+    const furthest = finishLevel(further, 'canyon')
+    expect(isOpen(furthest, level('glacier'))).toBe(false)
+    expect(nextLevel(furthest, 'canyon')).toBeNull()
     expect(nextLevel(further, 'mountain')).toBeNull()
   })
 
@@ -34,6 +36,7 @@ describe('progress', () => {
     const further = finishLevel(fresh, 'bowl')
     expect(learnedPowers(further, 'woods')).toEqual(['raise', 'freeze'])
     expect(learnedPowers(further, 'bowl')).toEqual(['raise', 'freeze'])
+    expect(learnedPowers(finishLevel(further, 'woods'), 'canyon')).toEqual(['raise', 'push', 'freeze'])
   })
 
   it('counts each star once, and leaves the old progress alone', () => {

@@ -3,6 +3,7 @@
  * costs: script time per frame, draw calls and triangles. About a minute.
  *
  *   npm run build && node tests/browser/perf.mjs
+ *   LEVEL=canyon node tests/browser/perf.mjs
  */
 import { chromium } from 'playwright'
 import { preview } from 'vite'
@@ -48,9 +49,9 @@ try {
     count('drawArraysInstanced', 2, 3)
     count('drawElementsInstanced', 1, 4)
   })
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/SnowVR/?dev=1&level=mountain`)
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/SnowVR/?dev=1&level=${process.env.LEVEL ?? 'mountain'}`)
   await page.waitForLoadState('networkidle')
-  await page.waitForFunction(() => window.__snowvr?.gameTime() > 1)
+  await page.waitForFunction(() => window.__snowvr?.gameTime?.() > 1)
   await page.keyboard.down('w')
   console.log('place     frames  script ms: median   p95   max   draws  triangles')
   for (const [place, z] of Object.entries(PLACES)) {

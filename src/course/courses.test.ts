@@ -10,12 +10,15 @@ import { FollowTrail } from '../penguins/followTrail'
 import { createFlock, recordTrail, stepFlock } from '../penguins/flock'
 import { bakeNow, commitCourse, COURSE_MAP } from './courseMap'
 import { chasmDepth, COURSE, courseHeight, gullyCentre } from './courseProfile'
-import { BOWL, type Course, WOODS } from './courses'
-import { DT, ride } from './testRide'
+import { BOWL, CANYON, type Course, WOODS } from './courses'
+import { DT, IDLE, ride } from './testRide'
+import { createTricks, stepTricks } from '../tricks/tricks'
+import { levelOf } from '../levels/levels'
+import { CHARACTERS } from '../character/characters'
 
 const height = (x: number, z: number) => courseHeight(x, z)
 
-describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS]] as const)('%s', (_, course: Course) => {
+describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS], ['Boulder Canyon', CANYON]] as const)('%s', (_, course: Course) => {
   beforeAll(() => {
     const map = COURSE_MAP
     commitCourse(bakeNow(course))
@@ -47,6 +50,30 @@ describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS]] as const)('%s', (
       }
       const again = ride({ from: near - 6.5, to: far + 6, boost: true, casts: [{ at: near - 6.5, power: 'raise' }] })
       expect(again, `z ${near} from the brink`).toMatchObject({ arrived: true, falls: 0 })
+    }
+  })
+
+  it('has walls that stop everyone without a power, however fast or eager', () => {
+    for (const [i, [near, far]] of course.walls.entries()) {
+      // On the ground behind the last wall, not on top of it.
+      const from = Math.max(near - 26, (course.walls[i - 1]?.[1] ?? -Infinity) + 6)
+      for (const { kind, spring, pace } of CHARACTERS.filter((one) => one.spring || one.pace || one.stars === 0)) {
+        for (const x of [-8, 0, 8]) {
+          const jumps = Array.from({ length: 80 }, (_, i) => near - 40 + i * 0.5)
+          const { furthest } = ride({ from, to: far + 8, x, speed: 18, boost: true, love: 1, spring, pace, jumps, seconds: 5 })
+          expect(furthest, `${kind} at the wall at ${near}, x ${x}`).toBeLessThan(far)
+        }
+      }
+    }
+  }, 60000)
+
+  it('has walls that one Push opens, with a run-up or from a standstill, and that a ramp clears', () => {
+    for (const [near, far] of course.walls) {
+      const push = (from: number, speed: number) =>
+        ride({ from, to: far + 10, speed, casts: [{ at: from + 1, power: 'push' }] }).arrived
+      expect(push(near - 22, 11), `run at ${near}`).toBe(true)
+      expect(push(near - 6, 0), `standing at ${near}`).toBe(true)
+      expect(ride({ from: near - 22, to: far + 10, speed: 3, casts: [{ at: near - 21, power: 'raise' }] }).arrived, `ramp at ${near}`).toBe(true)
     }
   })
 
@@ -146,17 +173,47 @@ describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS]] as const)('%s', (
 })
 
 describe('the whole of', () => {
-  it.each([[BOWL, 60], [WOODS, 60]] as const)('a level can be ridden with what was learned so far (%#)', (course, limit) => {
+  it.each([[BOWL, 60], [WOODS, 60], [CANYON, 60]] as const)('a level can be ridden with what was learned so far (%#)', (course, limit) => {
     commitCourse(bakeNow(course))
     const icy = course === WOODS
     const run = ride({
       from: 0,
       to: course.finishZ,
       seconds: limit,
-      casts: icy ? [] : course.chasms.map(([near]) => ({ at: near - 26, power: 'raise' as const })),
+      casts: icy ? [] : [
+        ...course.chasms.map(([near]) => ({ at: near - 26, power: 'raise' as const })),
+        ...course.walls.map(([near]) => ({ at: near - 14, power: 'push' as const })),
+      ].sort((a, b) => a.at - b.at),
       paint: icy ? [...course.powders, ...course.chasms].map(([from, to]) => ({ power: 'freeze' as const, from: from - 10, to })).sort((a, b) => a.from - b.from) : [],
     })
     expect(run).toMatchObject({ arrived: true, falls: 0 })
     console.log(`${course.id}: ${run.seconds.toFixed(0)} s, ${run.airborne.toFixed(1)} s in the air`)
+  })
+})
+
+describe('the trick star of', () => {
+  it.each([[BOWL, 'bowl'], [WOODS, 'woods'], [CANYON, 'canyon']] as const)('a level can be landed off a ramp (%#)', (course, id) => {
+    commitCourse(bakeNow(course))
+    const { flips, spins } = levelOf(id).trick
+    const world = createGameWorld()
+    const { rider, surface, shapes, snow, caster, aim } = world
+    const tricks = createTricks()
+    placeRider(rider, surface, 0, 0)
+    rider.velocity.z = 11
+    aim.set(0, 0, 14)
+    caster.fire('raise', 1, rider, aim)
+    const landed = { flips: 0, spins: 0 }
+    for (let t = 0; t < 6; t += DT) {
+      shapes.step(DT)
+      snow.update(DT, IDLE, 0.15, shapes.active)
+      stepRider(rider, { turn: 0, forward: 1, boost: false }, surface, DT)
+      // A press soon after take-off, held.
+      const held = !rider.grounded && rider.airTime > 0.1
+      stepTricks(tricks, rider, held && flips > 0, held && spins > 0, DT)
+      landed.flips = Math.max(landed.flips, tricks.landedFlips)
+      landed.spins = Math.max(landed.spins, tricks.landedSpins)
+    }
+    expect(landed.flips).toBeGreaterThanOrEqual(flips)
+    expect(landed.spins).toBeGreaterThanOrEqual(spins)
   })
 })

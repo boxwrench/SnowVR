@@ -22,6 +22,7 @@ import { Penguins } from './penguins/Penguins'
 import { DesktopHand } from './powers/desktopHand'
 import { PowerCaster } from './powers/PowerCaster'
 import { POWERS, type Power } from './powers/powers'
+import { WallBoulders } from './scenery/WallBoulders'
 import { SnowChunks } from './powers/SnowChunks'
 import { QuestBar } from './quests/QuestBar'
 import { QuestKeeper } from './quests/QuestKeeper'
@@ -291,6 +292,7 @@ export function App() {
           <PraiseBurst world={world} />
           <PowerCaster world={world} powerRef={powerRef} hand={hand} playing={playing} />
           <SnowChunks world={world} />
+          <WallBoulders world={world} />
           <GameAudio world={world} speed={telemetry.speed} carving={telemetry.carvingIntensity} />
           <IceRibbonMesh ribbon={world.ribbon} />
 

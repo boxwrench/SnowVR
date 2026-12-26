@@ -51,6 +51,13 @@ Escape, or X or Y on the left controller, opens it during a run.
 
 Characters (one 3D model shown to the owner first), then levels 3 to 5.
 
+## Added while building: Boulder Canyon
+
+Three gorges with open bowls between them, so lost penguins still have somewhere to be lost.
+Six snow walls for Push, one chasm for Raise or Freeze. Boulders stuck in the walls fly off
+when their snow goes; they are for show and nobody collides with them. A course may be
+`desert`, which stripes its cliffs orange and purple.
+
 ## Added while building: jump
 
 The user's daughter asked for a jump. A on the right controller, J on a keyboard; pressing just

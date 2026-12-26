@@ -84,14 +84,23 @@ export function coursePowder(_x: number, z: number, course: Course = COURSE): nu
   )
 }
 
+/** The canyon whose rock reaches here, if any. It rises over 8 m and sinks away over 10. */
+export function canyonAt(z: number, { canyons }: Course = COURSE): Stretch | null {
+  for (let i = 0; i < canyons.length; i += 1) {
+    if (z > canyons[i][0] - 8 && z < canyons[i][1] + 10) return canyons[i]
+  }
+  return null
+}
+
 /** Metres from the riding line to the foot of the canyon rock. */
-export function canyonHalfWidth(z: number, { canyon }: Course = COURSE): number {
+export function canyonHalfWidth(z: number, course: Course = COURSE): number {
+  const canyon = canyonAt(z, course)
   return canyon ? 14 - 5 * ease(canyon[0] + 16, canyon[0] + 36, z) : 14
 }
 
 /** How far into the canyon rock this point is: 0 on the floor, 1 on the plateau. */
 export function canyonWall(x: number, z: number, course: Course = COURSE): number {
-  const { canyon } = course
+  const canyon = canyonAt(z, course)
   if (!canyon) return 0
   const present = ease(canyon[0] - 8, canyon[0], z) * ease(canyon[1] + 10, canyon[1], z)
   if (present === 0) return 0

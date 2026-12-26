@@ -1,6 +1,6 @@
 /** Metres along the run: where something begins and ends. */
 export type Stretch = readonly [number, number]
-export type CourseId = 'mountain' | 'bowl' | 'woods'
+export type CourseId = 'mountain' | 'bowl' | 'woods' | 'canyon'
 
 export interface StrandedBird {
   /** From the riding line. */
@@ -33,8 +33,10 @@ export interface Course {
   /** Winding stretches of softer snow. */
   readonly gullies: readonly Stretch[]
   readonly chasms: readonly Stretch[]
-  /** Rock on both sides. */
-  readonly canyon: Stretch | null
+  /** Rock on both sides. At least 20 m apart, for the rock to end and begin. */
+  readonly canyons: readonly Stretch[]
+  /** Striped orange and purple cliffs in place of grey ones. */
+  readonly desert?: boolean
   /** Snow jumps, each with its lip at z. */
   readonly kickers: readonly { readonly z: number; readonly height: number }[]
   readonly birds: readonly StrandedBird[]
@@ -52,6 +54,8 @@ export interface Course {
     readonly tidy: Stretch | null
     /** z and size of ice arches over the run. */
     readonly arches: readonly (readonly [number, number])[]
+    /** Boulders balancing on pillars: from the riding line, z and size. */
+    readonly hoodoos?: readonly (readonly [number, number, number])[]
     /** z of lanterns, in pairs beside the run. */
     readonly lanterns: readonly number[]
     /** z of bunting, in pairs beside the run. */
@@ -73,7 +77,7 @@ export const MOUNTAIN: Course = {
   walls: [[150, 158]],
   gullies: [[180, 290]],
   chasms: [[320, 342]],
-  canyon: [146, 298],
+  canyons: [[146, 298]],
   kickers: [],
   birds: [
     bird(3.6, 92, 2.6, 0.42, 125), bird(-4.2, 104, 2.9, 0.12, 125), bird(4.6, 113, 0.3, 0.12, 125),
@@ -109,7 +113,7 @@ export const BOWL: Course = {
   walls: [],
   gullies: [],
   chasms: [[172, 184], [322, 334]],
-  canyon: null,
+  canyons: [],
   kickers: [{ z: 48, height: 1.5 }, { z: 104, height: 2 }, { z: 232, height: 2 }, { z: 276, height: 2.2 }, { z: 386, height: 2.2 }],
   birds: [
     bird(4.4, 70, 2.8, 0.12, 95), bird(-4.6, 78, 2.6, 0, 95), bird(29, 122, -1.8, 0.12, 'lost'),
@@ -143,7 +147,7 @@ export const WOODS: Course = {
   walls: [],
   gullies: [[196, 296]],
   chasms: [[150, 172], [318, 340]],
-  canyon: null,
+  canyons: [],
   kickers: [{ z: 28, height: 1.3 }],
   birds: [
     bird(3.8, 72, 2.6, 0.42, 118), bird(-4.4, 88, 2.9, 0.42, 118), bird(-30, 104, 1.6, 0.12, 'lost'),
@@ -170,4 +174,45 @@ export const WOODS: Course = {
   },
 }
 
-export const COURSES: Record<CourseId, Course> = { mountain: MOUNTAIN, bowl: BOWL, woods: WOODS }
+/** Level 3: gorges closed by walls of snow, with open bowls between them. */
+export const CANYON: Course = {
+  ...SIZE,
+  id: 'canyon',
+  powders: [],
+  walls: [[82, 90], [114, 122], [218, 226], [250, 258], [280, 288], [366, 374]],
+  gullies: [],
+  chasms: [[322, 334]],
+  canyons: [[78, 134], [214, 296], [362, 402]],
+  desert: true,
+  kickers: [{ z: 32, height: 1.5 }, { z: 170, height: 2.2 }],
+  birds: [
+    bird(30, 50, -1.8, 0.12, 'lost'),
+    bird(-5, 76.5, 0.1, 0, 90), bird(5.6, 76, -0.2, 0, 90), bird(5, 108, -0.3, 0, 122),
+    bird(-31, 176, 1.7, 0.12, 'lost'), bird(31, 192, -1.6, 0.12, 'lost'),
+    bird(-5.4, 212.5, 0.1, 0, 226), bird(5.4, 212, -0.2, 0, 226), bird(5, 244, -0.3, 0, 258), bird(-5, 274, 0.3, 0, 288),
+    bird(5.4, 317.6, -0.2, 0, 334), bird(-5, 360, 0.1, 0, 374),
+  ],
+  tape: { x: 38, z: 170 },
+  air: [
+    [40, '#ffc98a', '#3a70cc', '#8f9ce4'],
+    [170, '#ffb980', '#3f63c4', '#9695e0'],
+    [300, '#ff9f86', '#4a4fb0', '#9a8cdc'],
+    [440, '#ff8f8a', '#5a449f', '#a08fdc'],
+  ],
+  scenery: {
+    seed: 53,
+    pines: 160,
+    thicket: 0,
+    bare: null,
+    tidy: null,
+    arches: [],
+    hoodoos: [
+      [-15, 66, 1.25], [17, 70, 1], [-18, 156, 1.1], [16, 204, 1.3], [-17, 203, 0.95],
+      [18, 308, 1.05], [-17, 309, 1.25], [16, 350, 1.15], [-18, 351, 0.95],
+    ],
+    lanterns: [],
+    bunting: [14, 412],
+  },
+}
+
+export const COURSES: Record<CourseId, Course> = { mountain: MOUNTAIN, bowl: BOWL, woods: WOODS, canyon: CANYON }
