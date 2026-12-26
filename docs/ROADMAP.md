@@ -54,6 +54,7 @@ Keep it if players retry without being asked, and find a second route.
 - A much larger, optional gap in the playground.
 - Penguins that duck as a boulder passes, then ones that hunker down near the Snow Monster. One at a
   time, and never at the cost of the monster's warning cues.
+- New music, which the project's owner will generate personally. Play feedback comes first.
 - A new demo video. The current one shows the single run from 0.3.0.
 
 ## Upkeep
