@@ -3,6 +3,7 @@ import { createGameWorld, type GameWorld } from '../game/gameWorld'
 import { placeRider, stepRider } from '../ride/riderMotion'
 import type { PowerId } from '../snow/snowShape'
 import { windowCentreFor } from '../snow/snowWindow'
+import { stepRollers } from '../scenery/rollers'
 import { gullyCentre } from './courseProfile'
 
 /** A player for the tests: holds forward, steers for a line, and casts where told. */
@@ -78,6 +79,7 @@ export function ride(plan: Plan, world: GameWorld = createGameWorld()): Outcome 
     const jump = jumps.length > 0 && position.z >= jumps[0]
     if (jump) jumps.shift()
     stepRider(rider, { turn, forward: 1, boost: plan.boost ?? false, love: plan.love, spring: plan.spring, pace: plan.pace, jump }, surface, DT)
+    stepRollers(world, DT)
     if (!rider.grounded) outcome.airborne += DT
     if (rider.event === 'fall') outcome.falls += 1
     outcome.furthest = Math.max(outcome.furthest, position.z)

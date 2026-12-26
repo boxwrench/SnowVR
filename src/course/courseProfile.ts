@@ -80,7 +80,7 @@ export function courseDrift(x: number, z: number, course: Course = COURSE): numb
 export function coursePowder(_x: number, z: number, course: Course = COURSE): number {
   return Math.max(
     inside(course.powders, 4, z),
-    SOFT_GULLY * inside(course.gullies, 8, z, BENDS_FROM, BENDS_TO),
+    course.firm ? 0 : SOFT_GULLY * inside(course.gullies, 8, z, BENDS_FROM, BENDS_TO),
   )
 }
 

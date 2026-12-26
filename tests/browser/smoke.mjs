@@ -166,11 +166,11 @@ async function patchColor(page, png, [u, v]) {
 }
 
 /** Scenarios that do not start straight on the big mountain. */
-const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', finish: '&level=bowl' }
+const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', finish: '&level=bowl' }
 for (const z of [40, 100, 160, 300, 380]) QUERIES[`bowl${z}`] = '&level=bowl'
 for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woods'
 
-for (const z of [58, 72, 106, 150, 190, 205, 270, 300, 345]) QUERIES[`canyon${z}`] = '&level=canyon'
+for (const z of [58, 72, 106, 150, 190, 205, 222, 250, 280, 300, 345]) QUERIES[`canyon${z}`] = '&level=canyon'
 
 const level = (page) => page.evaluate(() => window.__snowvr.level())
 const playing = (page, id) => page.waitForFunction((id) => {
@@ -373,6 +373,19 @@ const SCENARIOS = {
     await play(page, 0.4)
     const after = await snowAhead(page)
     assert(before.lowest > -1 && after.lowest < -4, `Push should open the wall: ${before.lowest} m, then ${after.lowest}`)
+  },
+  /** Great boulders come down the winding gorge, and a Push sends one flying. */
+  async rollers(page) {
+    await playing(page, 'canyon')
+    await page.keyboard.press('2')
+    await page.evaluate(() => window.__snowvr.teleport(window.__snowvr.lineAt(205), 205))
+    await page.waitForFunction(() => window.__snowvr.rollers().places[0].stage === 'rolling', null, { timeout: SLOWEST })
+    await page.screenshot({ path: `${SHOT_DIR}/rollersComing.png` })
+    await page.keyboard.press('e', { delay: 60 })
+    await page.waitForFunction(() => window.__snowvr.rollers().smashed > 0, null, { timeout: SLOWEST })
+    await play(page, 0.25)
+    const callout = await page.evaluate(() => window.__snowvr.callout())
+    assert(callout === 'BOOYAH!', `blasting a boulder should be called out, not ${callout}`)
   },
   async woods(page) {
     await playing(page, 'woods')

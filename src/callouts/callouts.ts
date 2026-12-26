@@ -22,6 +22,8 @@ export interface Callouts {
   /** Whether the latest was earned by a trick. */
   forTrick: boolean
   following: number
+  /** Rolling boulders blasted so far. */
+  smashed: number
   lastZ: number
 }
 
@@ -40,7 +42,7 @@ function passing(from: number, to: number): Callout | null {
 }
 
 export function createCallouts(): Callouts {
-  return { showing: null, age: 0, count: 0, jumps: 0, tricks: 0, forTrick: false, following: 0, lastZ: 0 }
+  return { showing: null, age: 0, count: 0, jumps: 0, tricks: 0, forTrick: false, following: 0, smashed: 0, lastZ: 0 }
 }
 
 /** The trick's own name one time, plain praise the next. */
@@ -69,12 +71,14 @@ function choose(state: Callouts, rider: RiderState, flock: Flock): Callout | nul
 }
 
 /** Call once per frame, after the rider, the tricks and the penguins have moved. */
-export function stepCallouts(state: Callouts, rider: RiderState, flock: Flock, tricks: Tricks, dt: number, star: StarId | null = null): void {
+export function stepCallouts(state: Callouts, rider: RiderState, flock: Flock, tricks: Tricks, dt: number, star: StarId | null = null, smashed = 0): void {
   state.age += dt
   if (state.showing && state.age > SHOW_SECONDS) state.showing = null
   const trick = praiseTrick(state, tricks)
   const found = star === 'tape' ? 'MIXTAPE!' : star === 'penguins' ? 'ALL STARS!' : null
-  const next = trick ?? found ?? choose(state, rider, flock)
+  const blast = smashed > state.smashed ? 'BOOYAH!' : null
+  const next = trick ?? found ?? blast ?? choose(state, rider, flock)
+  state.smashed = smashed
   state.lastZ = rider.position.z
   state.following = flock.following
   // One at a time: a pile of words is just noise. A trick or a star is always worth a word.

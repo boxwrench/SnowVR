@@ -172,6 +172,11 @@ describe('listening to the game', () => {
     return sounds
   }
 
+  it('hears boulders land, and hit', () => {
+    expect(heard(({ rollers }) => { rollers.thuds += 1 })).toEqual(['land'])
+    expect(heard(({ rollers }) => { rollers.bumps += 1 })).toEqual(['land'])
+  })
+
   it('hears each power', () => {
     for (const power of ['raise', 'push'] as const) {
       expect(heard(({ caster, rider, aim }) => caster.fire(power, 1, rider, aim))).toContain(power)

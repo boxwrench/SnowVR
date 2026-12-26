@@ -32,11 +32,15 @@ export interface Course {
   readonly walls: readonly Stretch[]
   /** Winding stretches of softer snow. */
   readonly gullies: readonly Stretch[]
+  /** The gullies are packed hard, so they are ridden for the bends alone. */
+  readonly firm?: boolean
   readonly chasms: readonly Stretch[]
   /** Rock on both sides. At least 20 m apart, for the rock to end and begin. */
   readonly canyons: readonly Stretch[]
   /** Striped orange and purple cliffs in place of grey ones. */
   readonly desert?: boolean
+  /** Boulders that drop off a canyon's rim at z and roll on down the run, ending up at x beside the riding line. */
+  readonly rollers?: readonly { readonly z: number; readonly x: number }[]
   /** Snow jumps, each with its lip at z. */
   readonly kickers: readonly { readonly z: number; readonly height: number }[]
   readonly birds: readonly StrandedBird[]
@@ -174,22 +178,24 @@ export const WOODS: Course = {
   },
 }
 
-/** Level 3: gorges closed by walls of snow, with open bowls between them. */
+/** Level 3: a gorge closed by walls of snow, a sunny bowl, then a winding gorge with boulders rolling down it. */
 export const CANYON: Course = {
   ...SIZE,
   id: 'canyon',
   powders: [],
-  walls: [[82, 90], [114, 122], [218, 226], [250, 258], [280, 288], [366, 374]],
-  gullies: [],
+  walls: [[82, 90], [114, 122], [366, 374]],
+  gullies: [[200, 290]],
+  firm: true,
   chasms: [[322, 334]],
-  canyons: [[78, 134], [214, 296], [362, 402]],
+  canyons: [[78, 134], [200, 290], [362, 402]],
+  rollers: [{ z: 220, x: -1.6 }, { z: 235, x: 1.8 }, { z: 249, x: -0.6 }, { z: 263, x: 1.4 }, { z: 392, x: -1 }],
   desert: true,
   kickers: [{ z: 32, height: 1.5 }, { z: 170, height: 2.2 }],
   birds: [
     bird(30, 50, -1.8, 0.12, 'lost'),
     bird(-5, 76.5, 0.1, 0, 90), bird(5.6, 76, -0.2, 0, 90), bird(5, 108, -0.3, 0, 122),
-    bird(-31, 176, 1.7, 0.12, 'lost'), bird(31, 192, -1.6, 0.12, 'lost'),
-    bird(-5.4, 212.5, 0.1, 0, 226), bird(5.4, 212, -0.2, 0, 226), bird(5, 244, -0.3, 0, 258), bird(-5, 274, 0.3, 0, 288),
+    bird(-31, 176, 1.7, 0.12, 'lost'), bird(31, 184, -1.6, 0.12, 'lost'),
+    bird(-5.4, 196.5, 0.1, 0, 216), bird(5.4, 196, -0.2, 0, 216), bird(5, 232, -0.3, 0, 256), bird(-5, 268, 0.3, 0, 290),
     bird(5.4, 317.6, -0.2, 0, 334), bird(-5, 360, 0.1, 0, 374),
   ],
   tape: { x: 38, z: 170 },
@@ -207,7 +213,7 @@ export const CANYON: Course = {
     tidy: null,
     arches: [],
     hoodoos: [
-      [-15, 66, 1.25], [17, 70, 1], [-18, 156, 1.1], [16, 204, 1.3], [-17, 203, 0.95],
+      [-15, 66, 1.25], [17, 70, 1], [-18, 156, 1.1], [17, 191, 1.3], [-17, 190, 0.95],
       [18, 308, 1.05], [-17, 309, 1.25], [16, 350, 1.15], [-18, 351, 0.95],
     ],
     lanterns: [],

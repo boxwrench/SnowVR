@@ -7,6 +7,9 @@ export interface Listener {
   callouts: number
   following: number
   cheers: number
+  /** Rolling boulders that came down, and that hit the rider. */
+  thuds: number
+  bumps: number
   welcomed: boolean
   eagleIn: number
   sealIn: number
@@ -17,12 +20,14 @@ const SEALS = [408, 470] as const
 /** Seconds in the air before a landing makes a thump. */
 const SMALL_HOP = 0.25
 
-export function createListener({ callouts, caster, flock }: GameWorld): Listener {
+export function createListener({ callouts, caster, flock, rollers }: GameWorld): Listener {
   return {
     casts: caster.casts,
     callouts: callouts.count,
     following: flock.following,
     cheers: flock.cheers,
+    thuds: rollers.thuds,
+    bumps: rollers.bumps,
     welcomed: false,
     eagleIn: 14,
     sealIn: 1,
@@ -32,7 +37,7 @@ export function createListener({ callouts, caster, flock }: GameWorld): Listener
 /** Turns what happened this frame into sounds. Call after everything has moved. */
 export function listen(
   listener: Listener,
-  { callouts, caster, flock, rider }: GameWorld,
+  { callouts, caster, flock, rider, rollers }: GameWorld,
   dt: number,
   play: (name: SoundName, volume?: number) => void,
 ): void {
@@ -41,6 +46,10 @@ export function listen(
 
   if (rider.event === 'land' && rider.airTime > SMALL_HOP) play('land', Math.min(1, 0.3 + rider.airTime * 0.6))
   if (rider.event === 'fall') play('fall')
+  if (rollers.bumps > listener.bumps) play('land')
+  else if (rollers.thuds > listener.thuds) play('land', 0.6)
+  listener.bumps = rollers.bumps
+  listener.thuds = rollers.thuds
   if (callouts.count !== listener.callouts) play('sparkle')
   listener.callouts = callouts.count
 

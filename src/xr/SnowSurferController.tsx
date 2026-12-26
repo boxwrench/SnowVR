@@ -32,6 +32,7 @@ import {
 import { uprightPitch } from '../character/riderPose'
 import { CastAura } from '../powers/CastAura'
 import { stepLove } from '../penguins/love'
+import { stepRollers } from '../scenery/rollers'
 import { stepTricks } from '../tricks/tricks'
 import { clearSightHeight, createView, getXrChaseYaw, stepBlink, stepView } from './chaseCamera'
 import { createContactShadowMaterial } from './contactShadowMaterial'
@@ -282,6 +283,9 @@ export function SnowSurferController({
     input.love = love.level
     ribbon.step(dt)
     stepRider(rider, input, surface, dt)
+    const bumps = world.rollers.bumps
+    stepRollers(world, dt)
+    if (world.rollers.bumps > bumps) void leftGamepad?.hapticActuators?.[0]?.pulse(1, 160)
     stepTricks(tricks, rider, playing && (questInput.flip || keys.current.boost), playing && (questInput.spin || keys.current.spin), dt)
     if (tricks.landedFlips + tricks.landedSpins > 0) void leftGamepad?.hapticActuators?.[0]?.pulse(0.8, 120)
     const { position, velocity, heading, bank } = rider

@@ -88,6 +88,15 @@ describe('callouts', () => {
     expect(say('penguins')).toBe('ALL STARS!')
   })
 
+  it('cheer for a rolling boulder that was blasted', () => {
+    const { rider, flock, callouts, tricks } = game()
+    stepCallouts(callouts, rider, flock, tricks, DT, null, 1)
+    expect(callouts.showing).toBe('BOOYAH!')
+    const { count } = callouts
+    for (let t = 0; t < 3; t += DT) stepCallouts(callouts, rider, flock, tricks, DT, null, 1)
+    expect(callouts.count).toBe(count)
+  })
+
   it('do not pile up, and go away', () => {
     const { rider, flock, callouts, step } = game()
     flock.following = 1

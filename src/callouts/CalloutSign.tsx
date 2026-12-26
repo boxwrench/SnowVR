@@ -52,7 +52,7 @@ export function CalloutSign({ world }: { readonly world: GameWorld }) {
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
-    stepCallouts(callouts, rider, flock, tricks, dt, quests.fresh)
+    stepCallouts(callouts, rider, flock, tricks, dt, quests.fresh, world.rollers.smashed)
     const { showing, age } = callouts
     // Kept in the scene at no size from the start, so its first showing does not stutter.
     if (showing === null) {

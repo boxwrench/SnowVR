@@ -10,6 +10,7 @@ import { RideSurface } from '../ride/RideSurface'
 import { RideableDeformationField } from '../snow/RideableDeformationField'
 import { ShapeQueue } from '../snow/ShapeQueue'
 import { type Boulder, createBoulders } from '../scenery/boulders'
+import { createRollers, type Rollers, resetRollers } from '../scenery/rollers'
 import { createQuests, type Quests, resetQuests } from '../quests/quests'
 import type { LevelId } from '../levels/levels'
 import { createTricks, type Tricks } from '../tricks/tricks'
@@ -29,6 +30,7 @@ export interface GameWorld {
   readonly tricks: Tricks
   readonly quests: Quests
   readonly boulders: Boulder[]
+  readonly rollers: Rollers
   /** Where the player points, on the snow. */
   readonly aim: THREE.Vector3
 }
@@ -44,11 +46,11 @@ export function createGameWorld(): GameWorld {
   const flock = createFlock(surface.getStandingHeight)
   const trail = new FollowTrail()
   const callouts = createCallouts()
-  return { snow, shapes, ribbon, surface, rider, caster, flock, trail, love: createLove(), callouts, tricks: createTricks(), quests: createQuests(), boulders: createBoulders(), aim: new THREE.Vector3(0, 0, 8) }
+  return { snow, shapes, ribbon, surface, rider, caster, flock, trail, love: createLove(), callouts, tricks: createTricks(), quests: createQuests(), boulders: createBoulders(), rollers: createRollers(), aim: new THREE.Vector3(0, 0, 8) }
 }
 
 /** Untouched snow, everybody back in their places, and no stars yet. The rider is placed separately. */
-export function resetRun({ snow, shapes, ribbon, surface, caster, flock, trail, love, quests, boulders }: GameWorld, level: LevelId): void {
+export function resetRun({ snow, shapes, ribbon, surface, caster, flock, trail, love, quests, boulders, rollers }: GameWorld, level: LevelId): void {
   shapes.clear()
   snow.clear()
   ribbon.clear()
@@ -58,4 +60,5 @@ export function resetRun({ snow, shapes, ribbon, surface, caster, flock, trail, 
   Object.assign(love, createLove())
   resetQuests(quests, level)
   boulders.splice(0, boulders.length, ...createBoulders())
+  resetRollers(rollers)
 }
