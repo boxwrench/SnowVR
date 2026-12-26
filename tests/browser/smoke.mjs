@@ -81,8 +81,15 @@ const SLOWEST = 120000
 
 /** Waits for simulated time, so a slow software renderer plays the same scene. */
 async function play(page, seconds) {
+  await loaded(page)
   const end = await page.evaluate((s) => window.__snowvr.gameTime() + s, seconds)
-  await page.waitForFunction((t) => window.__snowvr.gameTime() >= t, end, { timeout: SLOWEST })
+  await page.waitForFunction((t) => window.__snowvr.gameTime?.() >= t, end, { timeout: SLOWEST })
+}
+
+/** Everything, the rider model included, is there and has drawn a frame. The clock is gone while a model loads. */
+async function loaded(page) {
+  await page.waitForLoadState('networkidle')
+  await page.waitForFunction(() => window.__snowvr?.gameTime?.() > 0.2, null, { timeout: SLOWEST })
 }
 
 /**
@@ -165,8 +172,8 @@ for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woo
 
 const level = (page) => page.evaluate(() => window.__snowvr.level())
 const playing = (page, id) => page.waitForFunction((id) => {
-  const now = window.__snowvr.level()
-  return now.playing && now.level === id
+  const now = window.__snowvr?.level?.()
+  return now?.playing && now.level === id
 }, id, { timeout: SLOWEST })
 
 const earned = (page) => page.addInitScript(() => {
@@ -252,8 +259,11 @@ const SCENARIOS = {
     await trigger(0)
     assert(await page.evaluate(() => Boolean(window.__headset.activeSession)), 'changing level should not leave VR')
     await play(page, 0.5)
+    assert((await page.evaluate(() => window.__snowvr.rider())).grounded, 'the ride should start on the snow')
+    // Watched from before the press: on a busy machine the jump is over by the time it is let go.
+    const jumped = page.waitForFunction(() => !window.__snowvr.rider().grounded, null, { timeout: 30000 }).then(() => true, () => false)
     await press('right', 'a-button')
-    assert(!(await page.evaluate(() => window.__snowvr.rider())).grounded, 'A should jump')
+    assert(await jumped, 'A should jump')
     await press('left', 'x-button')
     assert(!(await level(page)).playing, 'X should open the menu')
     await press('left', 'y-button')
@@ -303,7 +313,6 @@ const SCENARIOS = {
     const sides = async () => {
       await page.goto(`${url}&level=mountain`)
       await playing(page, 'mountain')
-      await page.waitForLoadState('networkidle')
       await play(page, 0.3)
       await page.keyboard.press('1')
       await hold(page, 'e', 0.5)
@@ -738,9 +747,7 @@ async function runScenario(browser, baseUrl, name, act) {
 
   try {
     await page.goto(`${baseUrl}?dev=1${QUERIES[name] ?? '&level=mountain'}`)
-    // Everything, the rider model included, is loaded and has drawn a frame.
-    await page.waitForLoadState('networkidle')
-    await page.waitForFunction(() => window.__snowvr?.gameTime?.() > 0.2, null, { timeout: 30000 })
+    await loaded(page)
     await act(page)
     await page.addStyleTag({ content: '.overlay-panel{opacity:0!important}' })
     const png = await page.screenshot({ path: `${SHOT_DIR}/${name}.png` })
