@@ -24,8 +24,8 @@ export const SOUNDS: Record<SoundName, Sound> = {
   sparkle: { files: ['sparkle'], level: 0.3, gap: 0.5 },
   cheer: { files: ['cheer'], level: 0.4, gap: 1.5 },
   eagle: { files: ['eagle'], level: 0.12, gap: 5 },
-  roar: { files: ['roar'], level: 0.7, gap: 1.5 },
-  burp: { files: ['burp'], level: 0.7, gap: 1 },
+  roar: { files: ['roar'], level: 0.45, gap: 1.5 },
+  burp: { files: ['burp'], level: 0.4, gap: 1 },
   seal: { files: ['seal'], level: 0.25, gap: 3 },
 }
 
