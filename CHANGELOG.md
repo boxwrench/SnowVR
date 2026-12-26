@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## [0.4.0] - 2026-12-25
+
+SnowVR becomes an adventure: five levels that each ride differently, stars to earn, and
+six characters to collect.
 
 ### Added
 
@@ -29,6 +32,11 @@
 - Opening the menu brings the rider to a full stop; before, they kept creeping downhill.
 - Rescued penguins give back: each one makes the board faster and jumps higher, and
   adds to a trail of light behind it.
+
+### Security
+
+- The development server answers only this computer, and Vite is updated past a flaw that
+  let anyone on the same network run code through it. The published game was not affected.
 
 ## [0.3.0] - 2026-12-25
 
@@ -165,5 +173,6 @@ browsers.
   collision, surface physics, XR session policy, input, aiming, camera
   behavior, loop transitions, performance statistics, and production builds.
 
+[0.4.0]: https://github.com/boxwrench/SnowVR/releases/tag/v0.4.0
 [0.3.0]: https://github.com/boxwrench/SnowVR/releases/tag/v0.3.0
 [0.1.0]: https://github.com/boxwrench/SnowVR/releases/tag/v0.1.0

@@ -7,7 +7,9 @@ export default defineConfig({
   base: '/SnowVR/',
   server: {
     port: 5174,
-    host: true,
+    // This computer only: a dev server open to the network can be attacked through it.
+    // A Quest reaches it over USB with `adb reverse` (docs/DEVICE_TESTING.md).
+    host: '127.0.0.1',
   },
   test: {
     setupFiles: ['tests/breathe.ts'],
