@@ -34,6 +34,8 @@ export interface RiderInput {
   spring?: number
   /** How fast this character rides; 1 is as usual. */
   pace?: number
+  /** How fast this character is on ice; 1 is as usual. */
+  glide?: number
 }
 
 export interface RiderState {
@@ -66,6 +68,8 @@ const ROLL_OUT = 0.35
 const SNOW_PACE = 21
 /** Share of a skid that a carved turn gives back as speed. */
 const CARVE_RETURN = 0.7
+/** Nobody rides faster, on any surface or with any help: much more, and a jump would carry over a chasm. */
+const FASTEST = 46.75
 /** Slower than this on a gentle slope, a board left alone stays put. */
 const STANDING = 0.5
 const LEVEL_ENOUGH = 0.97
@@ -215,12 +219,12 @@ function drive(state: RiderState, input: RiderInput, ground: Ground, h: number):
     * (1 - THREE.MathUtils.smoothstep(iceAmount, 0.15, 0.5))
   const friction = getSurfaceFriction(ice, ground.getWetness(position.x, position.z)) + powder * POWDER_DRAG
   const brake = input.brake ?? 0
-  const eager = (input.pace ?? 1) * (1 + (input.love ?? 0) * LOVE_SPEED)
-  const topSpeed = eager * THREE.MathUtils.lerp(
+  const eager = (input.pace ?? 1) * (1 + ((input.glide ?? 1) - 1) * ice) * (1 + (input.love ?? 0) * LOVE_SPEED)
+  const topSpeed = Math.min(FASTEST, eager * THREE.MathUtils.lerp(
     getSurfaceMaxSpeed(input.boost, ice),
     input.boost ? POWDER_BOOST_SPEED : POWDER_SPEED,
     powder,
-  )
+  ))
 
   state.heading += input.turn * TURN_RATE * h
   velocity.y = 0

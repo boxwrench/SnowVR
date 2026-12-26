@@ -166,7 +166,7 @@ async function patchColor(page, png, [u, v]) {
 }
 
 /** Scenarios that do not start straight on the big mountain. */
-const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', finish: '&level=bowl' }
+const QUERIES = { menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', seal: '', owl: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', finish: '&level=bowl' }
 for (const z of [40, 100, 160, 300, 380]) QUERIES[`bowl${z}`] = '&level=bowl'
 for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woods'
 
@@ -184,12 +184,22 @@ const earned = (page) => page.addInitScript(() => {
   }
 })
 
+/** Enough stars for everybody there is. */
+const earnedAll = (page) => page.addInitScript(() => {
+  if (!localStorage.getItem('snowvr-progress')) {
+    const all = ['penguins', 'trick', 'tape']
+    localStorage.setItem('snowvr-progress', JSON.stringify({ finished: ['bowl'], stars: { bowl: all, woods: all, canyon: all, mountain: all } }))
+  }
+})
+
 /** Before the page loads. */
 const SETUPS = {
   /** Enough stars for everybody who has been made. */
   fox: earned,
   hare: earned,
   bear: earned,
+  seal: earnedAll,
+  owl: earnedAll,
   /** An emulated Quest 3 in place of the browser's own VR support, which has no headset. */
   async vr(page) {
     await page.addInitScript(() => {
@@ -308,6 +318,42 @@ const SCENARIOS = {
   },
   fox: (page) => rideAs(page, 'fox', 'Tiffany'),
   hare: (page) => rideAs(page, 'hare', 'Cody'),
+  /** Faster on ice than anybody else. */
+  async seal(page) {
+    await rideAs(page, 'seal', 'Chad')
+    // Ice from the board on, held for a while: faster than anybody else can go on it alone.
+    await page.evaluate(() => window.__snowvr.teleport(0, 10))
+    await page.keyboard.press('4')
+    await page.keyboard.down('w')
+    await page.keyboard.down('e')
+    await page.waitForFunction(() => window.__snowvr.rider().speed > 38.5, null, { timeout: SLOWEST })
+    await page.screenshot({ path: `${SHOT_DIR}/sealIce.png` })
+    await page.keyboard.up('e')
+    await page.keyboard.up('w')
+  },
+  /** An arrow shows the way to the tape until it is found. */
+  async owl(page) {
+    await rideAs(page, 'owl', 'Kevin')
+    const { x, z } = { x: 38, z: 196 }
+    const tapeX = await page.evaluate(([x, z]) => window.__snowvr.lineAt(z) + x, [x, z])
+    const wrong = async () => {
+      const [{ yaw, size }, { position }] = await page.evaluate(() => [window.__snowvr.pointer(), window.__snowvr.rider()])
+      assert(size > 0.9, `the arrow should show, not at ${size}`)
+      const off = Math.atan2(tapeX - position[0], z - position[2]) - yaw
+      return Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))
+    }
+    for (const at of [182, 215]) {
+      await page.evaluate((at) => window.__snowvr.teleport(window.__snowvr.lineAt(at), at), at)
+      await play(page, 1.2)
+      const off = await wrong()
+      assert(off < 0.1, `from ${at} the arrow is off by ${off}`)
+      await page.screenshot({ path: `${SHOT_DIR}/owlArrow${at}.png` })
+    }
+    await page.evaluate(([x, z]) => window.__snowvr.teleport(x, z), [tapeX, z])
+    await play(page, 1.2)
+    const { size } = await page.evaluate(() => window.__snowvr.pointer())
+    assert(size < 0.05, `the arrow should go once the tape is found, not stay at ${size}`)
+  },
   /** His Push takes the whole ramp away; anybody else's leaves its sides standing. */
   async bear(page) {
     await rideAs(page, 'bear', 'Travis')

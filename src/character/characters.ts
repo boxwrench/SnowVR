@@ -20,6 +20,10 @@ export interface Character {
   readonly pace?: number
   /** How far and wide their Push goes; 1 is as usual. */
   readonly muscle?: number
+  /** How fast they ride on ice; 1 is as usual. */
+  readonly glide?: number
+  /** Whether an arrow shows them the way to the hidden tape. */
+  readonly finder?: boolean
 }
 
 export const CHARACTERS: readonly Character[] = [
@@ -41,10 +45,10 @@ export const CHARACTERS: readonly Character[] = [
   },
   {
     id: 'seal', name: 'Chad', kind: 'Seal', style: 'Surfer dude', perk: 'Best on ice', stars: 8,
-    model: null, height: 1.6, board: ['#12324a', '#ff7a4d', '#ffd23f', '#3fd6d0'],
+    model: 'seal.glb', height: 1.75, board: ['#12324a', '#ff6a1f', '#ffd23f', '#18b4f5'], glide: 1.25,
   },
   {
     id: 'owl', name: 'Kevin', kind: 'Snowy Owl', style: 'Computer whiz', perk: 'Points to the tape', stars: 10,
-    model: null, height: 1.6, board: ['#14286b', '#2f5be0', '#e0322f', '#ffd93b'],
+    model: 'owl.glb', height: 1.7, board: ['#14286b', '#2f5be0', '#e0322f', '#ffd93b'], finder: true,
   },
 ]

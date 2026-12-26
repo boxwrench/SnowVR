@@ -20,7 +20,7 @@
 | **Powder Bowl:** off a ramp and over the gap | **Pillow Woods:** freeze a bridge and ride it |
 | ![A polar bear rides a winding orange gorge as a boulder rolls past](docs/stills/boulder-canyon.jpg) | ![A Push blasts a path through a wall of snow full of boulders](docs/stills/canyon-wall.jpg) |
 | **Boulder Canyon:** dodge the boulders, or Push them | **Boulder Canyon:** blast through the walls |
-| ![A snow hare leads twelve penguins under arches of ice](docs/stills/big-mountain.jpg) | ![The character screen, with four riders to choose and two still in shadow](docs/stills/characters.jpg) |
+| ![A snow hare leads twelve penguins under arches of ice](docs/stills/big-mountain.jpg) | ![The character screen, with six riders to choose](docs/stills/characters.jpg) |
 | **The Big Mountain:** all twelve penguins, and their trail | **Characters:** earned with stars |
 
 ---
@@ -78,7 +78,8 @@ Each level has three stars: bring home all twelve penguins, land its named trick
 | **Tiffany** the Arctic Fox, mall pop star | 2 | Fastest |
 | **Cody** the Snow Hare, skater kid | 4 | Jumps highest |
 | **Travis** the Polar Bear, grunge rocker | 6 | Strongest Push |
-| **Chad** the Seal and **Kevin** the Snowy Owl | 8, 10 | Coming soon |
+| **Chad** the Seal, surfer dude | 8 | Fastest on ice |
+| **Kevin** the Snowy Owl, computer whiz | 10 | Has a cassette arrow that points to the hidden mixtape |
 
 ---
 
