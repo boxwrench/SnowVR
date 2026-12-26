@@ -23,8 +23,9 @@
 - Jump, with A on the right controller or J on a keyboard. B still steps through the powers.
   Thanks to Roberto Montalti (rhighs), whose rules keep it from replacing them.
 - Six characters to collect, with stars. Kelly the penguin starts. Tiffany the Arctic Fox is
-  the fastest, Cody the Snow Hare jumps highest, and Travis the Polar Bear has the strongest
-  Push. Chad and Kevin are still in the shadows.
+  the fastest, Cody the Snow Hare jumps highest, Travis the Polar Bear has the strongest
+  Push, Chad the Seal flies on ice, and Kevin the Snowy Owl has an arrow, made from a
+  cassette, that points to the hidden mixtape.
 - Opening the menu brings the rider to a full stop; before, they kept creeping downhill.
 - Rescued penguins give back: each one makes the board faster and jumps higher, and
   adds to a trail of light behind it.

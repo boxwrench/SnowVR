@@ -33,6 +33,8 @@ interface Plan {
   spring?: number
   /** How fast the character is; 1 is as usual. */
   pace?: number
+  /** How fast the character is on ice; 1 is as usual. */
+  glide?: number
   /** Sized casts, made as the rider passes each z. */
   casts?: { at: number; power: PowerId }[]
   /** Jumps, made as the rider passes each z. */
@@ -79,7 +81,7 @@ export function ride(plan: Plan, world: GameWorld = createGameWorld()): Outcome 
     ribbon.step(DT)
     const jump = jumps.length > 0 && position.z >= jumps[0]
     if (jump) jumps.shift()
-    stepRider(rider, { turn, forward: 1, boost: plan.boost ?? false, love: plan.love, spring: plan.spring, pace: plan.pace, jump }, surface, DT)
+    stepRider(rider, { turn, forward: 1, boost: plan.boost ?? false, love: plan.love, spring: plan.spring, pace: plan.pace, glide: plan.glide, jump }, surface, DT)
     stepRollers(world, DT)
     const { catches } = world.chase
     stepChase(world, DT)

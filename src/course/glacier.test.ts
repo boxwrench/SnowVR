@@ -14,8 +14,8 @@ describe('the bends of Glacier Gulch', () => {
   const gulches = GLACIER.gullies.map(([from, to], i) => [i + 1, from, to] as const)
 
   /** A steady player going down one gulch, carving or not. `strayed` is the most metres off the line. */
-  const go = (from: number, to: number, plan: { carve?: boolean; boost?: boolean; pace?: number; lag?: number; aimAt?: number; dt?: number } = {}) => {
-    const { carve = false, boost = false, pace, lag = 0, aimAt = 14, dt = DT } = plan
+  const go = (from: number, to: number, plan: { carve?: boolean; boost?: boolean; pace?: number; glide?: number; lag?: number; aimAt?: number; dt?: number } = {}) => {
+    const { carve = false, boost = false, pace, glide, lag = 0, aimAt = 14, dt = DT } = plan
     const world = createGameWorld()
     const { rider, surface, snow, shapes, caster, aim } = world
     placeRider(rider, surface, gullyCentre(from - 6), from - 6)
@@ -38,7 +38,7 @@ describe('the bends of Glacier Gulch', () => {
       snow.scrollTo(windowCentreFor(position.z, snow.centreZ))
       snow.update(dt, IDLE, 0.15, shapes.active)
       const turn = THREE.MathUtils.clamp((wanted - rider.heading) * 3, -1, 1)
-      stepRider(rider, { turn, forward: 1, boost, pace }, surface, dt)
+      stepRider(rider, { turn, forward: 1, boost, pace, glide }, surface, dt)
       strayed = Math.max(strayed, Math.abs(position.x - gullyCentre(position.z)))
       recent.push(Math.hypot(velocity.x, velocity.z))
       if (recent.length > 8) jolt = Math.max(jolt, recent.shift()! - recent[recent.length - 1])
@@ -59,6 +59,16 @@ describe('the bends of Glacier Gulch', () => {
           expect(coursePowder(line + x, z)).toBeGreaterThan(0.4)
         }
       }
+    }
+  })
+
+  it.each(gulches)('are where the seal shines, in gulch %i', (_, from, to) => {
+    const { glide } = CHARACTERS.find(({ id }) => id === 'seal')!
+    for (const carve of [false, true]) {
+      const usual = go(from, to, { carve })
+      const seal = go(from, to, { carve, glide })
+      expect(seal.arrived).toBe(true)
+      expect(seal.seconds, `carve ${carve}`).toBeLessThan(usual.seconds * 0.97)
     }
   })
 

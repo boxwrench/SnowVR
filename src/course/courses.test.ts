@@ -57,10 +57,10 @@ describe.each([['Powder Bowl', BOWL], ['Pillow Woods', WOODS], ['Boulder Canyon'
     for (const [i, [near, far]] of course.walls.entries()) {
       // On the ground behind the last wall, not on top of it.
       const from = Math.max(near - 26, (course.walls[i - 1]?.[1] ?? -Infinity) + 6)
-      for (const { kind, spring, pace } of CHARACTERS.filter((one) => one.spring || one.pace || one.stars === 0)) {
+      for (const { kind, spring, pace, glide } of CHARACTERS.filter((one) => one.spring || one.pace || one.glide || one.stars === 0)) {
         for (const x of [-8, 0, 8]) {
           const jumps = Array.from({ length: 80 }, (_, i) => near - 40 + i * 0.5)
-          const { furthest } = ride({ from, to: far + 8, x, speed: 18, boost: true, love: 1, spring, pace, jumps, seconds: 5 })
+          const { furthest } = ride({ from, to: far + 8, x, speed: 18, boost: true, love: 1, spring, pace, glide, jumps, seconds: 5 })
           expect(furthest, `${kind} at the wall at ${near}, x ${x}`).toBeLessThan(far)
         }
       }

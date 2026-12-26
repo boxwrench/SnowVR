@@ -32,13 +32,13 @@
 - `riderMotion.ts` is the rider's physics, with no rendering in it. It steps at 120 Hz whatever the frame rate. Faces steeper than 46 degrees are walls, but at walking pace a rider can always climb out of snow they moved themselves.
 - A course's `ice` stretches are rivers of glacier ice. `RideSurface` tells the rider how `slick` the ground is and how much of a carved `groove` it holds: slick ice grips and pushes weakly, a groove grips hard and speeds the board along it. `Caster.ts` cuts Carve shallow there, so grooves are never ramps.
 - `boardPose.ts` lays the drawn board across the snow under its nose and tail.
-- `characters.ts` lists the riders as data: name, stars, model and perk. Perks change speed, jump or Push a little, never enough to pass an obstacle without a power.
+- `characters.ts` lists the riders as data: name, stars, model and perk. Perks change speed, jump, ice or Push a little, never enough to pass an obstacle without a power: `FASTEST` in `riderMotion.ts` caps everyone just below the speed at which a jump would carry over the big chasm.
 - `RideSurface.ts` joins the snow, the solid scenery, and `IceRibbon.ts`, the ice pieces that hang over gaps.
 
 ## Levels, stars and menus
 
 - `levels.ts` says which course each level uses, the power it teaches, and its trick. `progress.ts` holds the rules for unlocking, and saves to `localStorage`.
-- `quests.ts` watches a run for its three stars. `QuestKeeper.tsx` draws the tape and passes each star on as it is earned.
+- `quests.ts` watches a run for its three stars. `QuestKeeper.tsx` draws the tape and passes each star on as it is earned. `tapePointer.ts` works out which way the tape is for a character who can tell, and `TapeArrow.tsx` floats an arrow over them, in the world and not on the view.
 - `menu.ts` holds what the menus say. `MenuScreen.tsx` shows it as a page; `MenuPanel.tsx` draws it on a floating panel in a headset, laid out by `panelLayout.ts`.
 
 ## Powers

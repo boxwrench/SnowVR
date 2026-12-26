@@ -26,6 +26,7 @@ import { POWERS, type Power } from './powers/powers'
 import { WallBoulders } from './scenery/WallBoulders'
 import { SnowChunks } from './powers/SnowChunks'
 import { QuestBar } from './quests/QuestBar'
+import { TapeArrow } from './quests/TapeArrow'
 import { QuestKeeper } from './quests/QuestKeeper'
 import { ContextLossGuard } from './rendering/ContextLossGuard'
 import {
@@ -288,6 +289,7 @@ export function App() {
           <Animals world={world} course={course} />
           <Penguins world={world} />
           <QuestKeeper world={world} playing={playing} onStar={keepStar} />
+          <TapeArrow world={world} finder={playing && character.finder === true} />
           <LoveTrail world={world} />
           <CalloutSign world={world} />
           <PraiseBurst world={world} />

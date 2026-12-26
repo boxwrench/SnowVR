@@ -28,6 +28,8 @@ export interface SnowTestHook {
   chase(): { stage: string; gap: number; danger: number; catches: number; hits: number }
   /** How much the rescued penguins help, 0 to 1. */
   love(): number
+  /** The arrow to the hidden tape: which way, how much of it shows, and how close the tape is. */
+  pointer(): { yaw: number; size: number; near: number }
   /** The words popping up right now, if any. */
   callout(): string | null
   /** What the player hears: files ready, effects started, and music levels. */
