@@ -169,7 +169,7 @@ async function patchColor(page, png, [u, v]) {
 }
 
 /** Scenarios that do not start straight on the big mountain. */
-const QUERIES = { playtest: '&test', spots: '&test&panel=1', menu: '', title: '', panel: '&panel=1', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', seal: '', owl: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', glacier: '&level=glacier', monster: '&level=monster', caught: '&level=monster', finish: '&level=bowl' }
+const QUERIES = { playtest: '&test', spots: '&test&panel=1', menu: '', title: '', panel: '&panel=1', comfortPanel: '&panel=1', comfort: '&level=bowl', steady: '&level=bowl', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', seal: '', owl: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', glacier: '&level=glacier', monster: '&level=monster', caught: '&level=monster', finish: '&level=bowl' }
 for (const z of [40, 100, 160, 300, 380]) QUERIES[`bowl${z}`] = '&level=bowl'
 for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woods'
 
@@ -198,6 +198,50 @@ const earnedAll = (page) => page.addInitScript(() => {
   }
 })
 
+/** An emulated Quest 3 in place of the browser's own VR support, which has no headset. */
+async function headset(page) {
+  await page.addInitScript(() => {
+    for (const name of Object.getOwnPropertyNames(window)) if (/^XR/.test(name)) delete window[name]
+    delete Navigator.prototype.xr
+  })
+  await page.addInitScript({ path: 'node_modules/iwer/build/iwer.min.js' })
+  await page.addInitScript(() => {
+    window.__headset = new window.IWER.XRDevice(window.IWER.metaQuest3)
+    window.__headset.ipd = 0
+    window.__headset.installRuntime()
+  })
+}
+
+/** Chooses how the view turns, enters the headset, turns the rider right round, and reports what the view did. */
+async function turnAbout(page, name) {
+  await playing(page, 'bowl')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'VR comfort' }).click()
+  await page.getByRole('button', { name }).click()
+  await page.waitForSelector(`.menu-choices [aria-pressed=true]:has-text("${name}")`)
+  await page.screenshot({ path: `${SHOT_DIR}/${name.toLowerCase()}Chosen.png` })
+  assert(await page.evaluate(() => localStorage.getItem('snowvr-comfort')) === name.toLowerCase(), 'the choice should be remembered')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Enter VR' }).click()
+  await page.waitForFunction(() => window.__headset.activeSession && !document.querySelector('main.menu'), null, { timeout: SLOWEST })
+  await page.keyboard.press('Escape')
+  await playing(page, 'bowl')
+  await page.evaluate(() => {
+    window.__views = [window.__snowvr.view()]
+    window.__watch = setInterval(() => window.__views.push(window.__snowvr.view()), 2)
+  })
+  await page.keyboard.down('d')
+  await page.waitForFunction(() => Math.abs(window.__snowvr.rider().heading) > 2.6, null, { timeout: SLOWEST })
+  await page.keyboard.up('d')
+  await play(page, 1.5)
+  return page.evaluate(() => {
+    clearInterval(window.__watch)
+    const views = window.__views
+    const steps = views.slice(1).map(({ yaw, veil }, i) => ({ step: Math.abs(yaw - views[i].yaw), veil }))
+    return { jumps: steps.filter(({ step }) => step > 0.3), whitest: Math.max(...views.map(({ veil }) => veil)), end: views.at(-1), heading: window.__snowvr.rider().heading }
+  })
+}
+
 /** Before the page loads. */
 const SETUPS = {
   /** Enough stars for everybody who has been made. */
@@ -206,19 +250,9 @@ const SETUPS = {
   bear: earned,
   seal: earnedAll,
   owl: earnedAll,
-  /** An emulated Quest 3 in place of the browser's own VR support, which has no headset. */
-  async vr(page) {
-    await page.addInitScript(() => {
-      for (const name of Object.getOwnPropertyNames(window)) if (/^XR/.test(name)) delete window[name]
-      delete Navigator.prototype.xr
-    })
-    await page.addInitScript({ path: 'node_modules/iwer/build/iwer.min.js' })
-    await page.addInitScript(() => {
-      window.__headset = new window.IWER.XRDevice(window.IWER.metaQuest3)
-      window.__headset.ipd = 0
-      window.__headset.installRuntime()
-    })
-  },
+  vr: headset,
+  comfort: headset,
+  steady: headset,
 }
 
 /** Chosen from the page, remembered, and ridden. */
@@ -286,6 +320,17 @@ const SCENARIOS = {
     assert(!(await level(page)).playing, 'X should open the menu')
     await press('left', 'y-button')
     assert((await level(page)).playing, 'Y should close it again')
+  },
+  /** Blink: the view jumps once, only while white, and ends up behind the rider. */
+  async comfort(page) {
+    const { jumps, end, heading } = await turnAbout(page, 'Blink')
+    assert(jumps.length === 1 && jumps[0].veil === 1, `one jump, hidden in white: ${JSON.stringify(jumps)}`)
+    assert(end.veil === 0 && Math.abs(Math.sin((end.yaw - heading) / 2)) < 0.15, `the view should be clear, and behind the rider: ${JSON.stringify({ end, heading })}`)
+  },
+  /** Steady: the view never turns. */
+  async steady(page) {
+    const { jumps, whitest, end } = await turnAbout(page, 'Steady')
+    assert(jumps.length === 0 && whitest === 0 && end.yaw === 0, `the view should not turn: ${JSON.stringify({ jumps, whitest, end })}`)
   },
   /** From the title into the first level with the keyboard alone, and out to the menu and back. */
   async menu(page) {
@@ -435,6 +480,26 @@ const SCENARIOS = {
   async controls(page) {
     await page.getByRole('button', { name: 'Controls' }).click()
     await play(page, 0.2)
+  },
+  /** The headset's comfort page, reached from the corner of its title. */
+  async comfortPanel(page) {
+    await page.addStyleTag({ content: 'main.menu{display:none!important}' })
+    await play(page, 0.5)
+    await page.screenshot({ path: `${SHOT_DIR}/comfortTitle.png` })
+    const { width, height } = page.viewportSize()
+    // The panel's middle is the frame's middle; fractions of its size from there.
+    const point = async (u, v) => {
+      const tall = 2 * 2.9 * Math.tan((25 * Math.PI) / 180)
+      const at = [width / 2 + (u - 0.5) * (3.4 / tall) * height, height / 2 + (v - 0.5) * (2.125 / tall) * height]
+      await page.mouse.move(...at)
+      await play(page, 0.2)
+      await page.mouse.down()
+      await page.mouse.up()
+      await play(page, 0.3)
+    }
+    await point(0.12, 0.083)
+    await point(0.5, 0.5)
+    assert(await page.evaluate(() => localStorage.getItem('snowvr-comfort')) === 'blink', 'pointing at Blink should choose it')
   },
   /** The headset's floating panel, pointed at with the mouse. */
   async panel(page) {

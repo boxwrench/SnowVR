@@ -11,12 +11,14 @@ line through the snow?
 ### 1. Ride 0.4.0 in the headset
 
 A first headset ride reported no stutter at all, and slight vertigo on turning right round.
+The menu's Comfort page now offers two gentler views, which have not been tried in a headset.
 
 A baseline, before anything new is added. Use the table in the playtest notes.
 [Playtest mode](DEVICE_TESTING.md#playtest-mode) goes straight to each part.
 
 - [ ] Boulder Canyon, Glacier Gulch and The Snow Monster, which have not been checked on a Quest.
 - [ ] The Big Mountain with all twelve penguins.
+- [ ] Turning right round with Comfort set to Blink, then to Steady. Which should be the default?
 - [ ] Is the ice comfortable, are boulders seen in time, and is the monster exciting, not frightening?
 
 ### 2. A penguin wave

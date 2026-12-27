@@ -80,6 +80,16 @@ describe('the panel in the headset', () => {
     expect(actions(done)[1]).toEqual({ type: 'ride', character: 'fox' })
   })
 
+  it('offers comfort from the title, and marks the one in use', () => {
+    const page = { type: 'page', page: 'comfort' }
+    for (const canResume of [false, true]) {
+      expect(layoutPanel({ ...createMenu(), canResume }).map(({ action }) => action)).toContainEqual(page)
+    }
+    const choices = layoutPanel({ ...createMenu(), page: 'comfort', comfort: 'blink' }).filter(({ action }) => action?.type === 'comfort')
+    expect(choices.map(({ action }) => action)).toEqual(['smooth', 'blink', 'steady'].map((comfort) => ({ type: 'comfort', comfort })))
+    expect(choices.map(({ label }) => label)).toEqual(['Smooth', '✓ Blink', 'Steady'])
+  })
+
   it('starts a level from its card, but not a locked one', () => {
     const buttons = layoutPanel({ ...createMenu(), page: 'levels', progress: fresh })
     const card = (name: string) => buttons.find(({ label }) => label === name)!

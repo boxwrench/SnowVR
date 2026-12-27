@@ -11,6 +11,7 @@ import { createMenu, type MenuAction, type MenuState } from '../menu/menu'
 import { type Power, POWERS } from '../powers/powers'
 import type { StarId } from '../quests/stars'
 import { installTestHook } from '../ui/testHook'
+import { type ComfortId, loadComfort, saveComfort } from '../xr/comfort'
 
 const QUERY = new URLSearchParams(window.location.search)
 export const DEV = QUERY.get('dev') === '1'
@@ -40,6 +41,23 @@ function writeProgress(progress: Progress): void {
   }
 }
 
+/** Kept even in playtest mode: it belongs to the player's stomach, not to the game. */
+function readComfort(): ComfortId {
+  try {
+    return loadComfort(localStorage)
+  } catch {
+    return 'smooth'
+  }
+}
+
+function writeComfort(comfort: ComfortId): void {
+  try {
+    saveComfort(comfort, localStorage)
+  } catch {
+    // Nothing to do: it still applies now.
+  }
+}
+
 /**
  * Which level is being ridden, which menu is open, and what has been earned.
  * `onTeach` hears the power each run begins with, and must not change between renders.
@@ -50,6 +68,7 @@ export function useGameFlow(onTeach: (power: Power) => void) {
   /** Null while riding. */
   const [menu, setMenu] = useState<MenuState | null>(() => (STRAIGHT_TO === 'mountain' ? null : createMenu(progressRef.current, TESTING)))
   const [numbers, setNumbers] = useState(DEV)
+  const [comfort, setComfort] = useState(readComfort)
   const [run, setRun] = useState<Run>({ level: 'mountain', count: 0 })
   const [course, setCourse] = useState<CourseId>('mountain')
   const startingRef = useRef(false)
@@ -94,7 +113,10 @@ export function useGameFlow(onTeach: (power: Power) => void) {
     if (action.type === 'play') void startLevel(action.level, action.from)
     else if (action.type === 'spots') setMenu((now) => now && { ...now, page: 'spots', level: action.level })
     else if (action.type === 'numbers') setNumbers((on) => !on)
-    else if (action.type === 'resume') setMenu(null)
+    else if (action.type === 'comfort') {
+      writeComfort(action.comfort)
+      setComfort(action.comfort)
+    } else if (action.type === 'resume') setMenu(null)
     else if (action.type === 'ride') {
       keep(chooseRider(progressRef.current, action.character))
       setMenu((now) => now && { ...now, progress: progressRef.current })
@@ -128,10 +150,9 @@ export function useGameFlow(onTeach: (power: Power) => void) {
     if (STRAIGHT_TO && STRAIGHT_TO !== 'mountain') void startLevel(STRAIGHT_TO)
   }, [startLevel])
   useEffect(() => installTestHook({
-    level: () => ({ level: run.level, playing }),
     stars: () => progressRef.current.stars[run.level] ?? [],
-  }), [playing, run.level])
+  }), [run.level])
 
-  const shown = useMemo(() => menu && { ...menu, numbers }, [menu, numbers])
-  return { menu: shown, numbers, character: riderOf(progress), run, course, playing, learned, act, toggleMenu, keepStar, runOver }
+  const shown = useMemo(() => menu && { ...menu, numbers, comfort }, [comfort, menu, numbers])
+  return { menu: shown, numbers, comfort, character: riderOf(progress), run, course, playing, learned, act, toggleMenu, keepStar, runOver }
 }

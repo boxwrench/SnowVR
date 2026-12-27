@@ -4,7 +4,8 @@ import { SPOTS } from '../levels/spots'
 import { nextLevel, starCount } from '../levels/progress'
 import { POWERS } from '../powers/powers'
 import { STARS, type StarId } from '../quests/stars'
-import { characterCards, HELP, levelCards, type MenuAction, type MenuState, openLevel, suggestedLevel } from './menu'
+import { COMFORTS } from '../xr/comfort'
+import { characterCards, COMFORT_WORDS, HELP, levelCards, type MenuAction, type MenuState, openLevel, suggestedLevel } from './menu'
 
 const picture = (file: string) => `${import.meta.env.BASE_URL}title/${file}`
 
@@ -53,6 +54,7 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
               Characters<small>{starCount(progress)} stars</small>
             </button>
             <button type="button" className="menu-btn" onClick={go('help')}>Controls</button>
+            <button type="button" className="menu-btn" onClick={go('comfort')}>VR comfort</button>
             <button type="button" className="menu-btn vr" onClick={onEnterVr}>Enter VR</button>
           </div>
           {problem && <p className="menu-problem" role="alert">{problem}</p>}
@@ -60,10 +62,10 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
         </>
       )}
 
-      {(page === 'levels' || page === 'characters' || page === 'help' || page === 'spots') && (
+      {(page === 'levels' || page === 'characters' || page === 'help' || page === 'spots' || page === 'comfort') && (
         <header className="menu-head">
           <button ref={firstRef} type="button" className="menu-btn" onClick={go(page === 'spots' ? 'levels' : 'title')}>Back</button>
-          <h1>{{ levels: 'Levels', characters: 'Characters', help: 'Controls', spots: levelOf(menu.level).name }[page]}</h1>
+          <h1>{{ levels: 'Levels', characters: 'Characters', help: 'Controls', comfort: 'VR comfort', spots: levelOf(menu.level).name }[page]}</h1>
           <span className="menu-total"><span className="stars"><span className="lit">★</span></span> {starCount(progress)}</span>
           {resume}
         </header>
@@ -116,6 +118,23 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
               <b>{character.name}</b>
               <em>{locked ?? (riding ? 'Riding now' : 'Choose')}</em>
               <span>{character.kind}, {character.style.toLowerCase()}. {character.perk}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {page === 'comfort' && (
+        <div className="menu-choices">
+          <p>{COMFORT_WORDS}</p>
+          {COMFORTS.map(({ id, name, words }) => (
+            <button
+              key={id}
+              type="button"
+              className={`menu-btn ${menu.comfort === id ? 'main' : ''}`}
+              aria-pressed={menu.comfort === id}
+              onClick={() => onAct({ type: 'comfort', comfort: id })}
+            >
+              {menu.comfort === id && '✓ '}{name}<small>{words}</small>
             </button>
           ))}
         </div>

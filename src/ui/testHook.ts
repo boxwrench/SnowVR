@@ -16,6 +16,8 @@ export interface SnowTestHook {
   /** Puts the rider at rest somewhere on the run. */
   teleport(x: number, z: number): void
   rider(): { position: number[]; speed: number; heading: number; grounded: boolean }
+  /** Which way a headset's view faces, how white it is, and where the player's floor is. */
+  view(): { yaw: number; veil: number; position: number[] }
   /** Penguins rescued so far this run. */
   followers(): number
   /** The level being ridden, and whether a menu is closed. */

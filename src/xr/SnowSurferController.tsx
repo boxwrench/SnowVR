@@ -37,7 +37,8 @@ import { stepChase } from '../monster/chase'
 import { createRumble, stepRumble } from '../monster/rumble'
 import { stepRollers } from '../scenery/rollers'
 import { stepTricks } from '../tricks/tricks'
-import { clearSightHeight, createView, getXrChaseYaw, stepBlink, stepView } from './chaseCamera'
+import { clearSightHeight, createView, getXrChaseYaw, stepBlink } from './chaseCamera'
+import { type ComfortId, stepComfortView } from './comfort'
 import { createContactShadowMaterial } from './contactShadowMaterial'
 import { resolveTerrainAim } from './terrainAim'
 import { placeRider, stepRider, type RiderInput } from '../ride/riderMotion'
@@ -63,6 +64,7 @@ interface SnowSurferControllerProps {
   readonly playing: boolean
   readonly learned: readonly boolean[]
   readonly character: Character
+  readonly comfort: ComfortId
   readonly onRunOver?: () => void
   readonly onMenu?: () => void
 }
@@ -86,6 +88,7 @@ export function SnowSurferController({
   playing,
   learned,
   character,
+  comfort,
   onRunOver,
   onMenu,
 }: SnowSurferControllerProps) {
@@ -197,6 +200,7 @@ export function SnowSurferController({
     xrOriginPos.current.set(x, rider.position.y + 3.3, z - 6.5)
     xrView.current.yaw = 0
     xrView.current.rate = 0
+    xrView.current.closing = false
     if (session === undefined) {
       camera.position.copy(xrOriginPos.current)
       camera.lookAt(x, rider.position.y + 1.5, z + 5)
@@ -212,6 +216,8 @@ export function SnowSurferController({
     const { x, z } = run.from ? placeOf(run.from) : { x: 0, z: 0 }
     moveRiderRef.current(x, z)
   }, [run, world])
+  // After the rider is put in place, or a test could move them first and have it undone.
+  useEffect(() => installTestHook({ level: () => ({ level: run.level, playing }) }), [playing, run])
 
   useEffect(() => installTestHook({
     teleport: moveRiderTo,
@@ -222,6 +228,7 @@ export function SnowSurferController({
       grounded: rider.grounded,
     }),
     lineAt: gullyCentre,
+    view: () => ({ yaw: xrView.current.yaw, veil: xrView.current.veil, position: xrOriginPos.current.toArray() }),
     love: () => love.level,
   }), [love, moveRiderTo, rider])
 
@@ -311,7 +318,7 @@ export function SnowSurferController({
       onRunOver?.()
     }
     blink.current = stepBlink(blink.current, rider.fallen, dt)
-    const veil = Math.max(runCycle.current.opacity, blink.current)
+    const veil = Math.max(runCycle.current.opacity, blink.current, session === undefined ? 0 : xrView.current.veil)
     if (transitionVeilMaterialRef.current) {
       transitionVeilMaterialRef.current.opacity = veil
     }
@@ -456,8 +463,8 @@ export function SnowSurferController({
       * (1 - Math.exp(-(airborne ? 4 : 12) * dt))
     const camDist = 6.5 + speed * 0.06 + cameraPull.current
     const camHeight = 3.3 + speed * 0.02
-    // In a headset the view turns gently on its own, never with the board.
-    if (session !== undefined) stepView(xrView.current, heading, dt)
+    // In a headset the view turns on its own terms, never with the board.
+    const jumpedView = session !== undefined && stepComfortView(xrView.current, heading, playing, comfort, dt)
     const facing = session === undefined ? heading : xrView.current.yaw
     const camOffset = scratch.camOffset.set(
       -Math.sin(facing) * camDist,
@@ -477,7 +484,7 @@ export function SnowSurferController({
     const camDamp = 1.0 - Math.exp(-8.0 * dt)
 
     if (session !== undefined) {
-      xrOriginPos.current.lerp(targetCamPos, camDamp)
+      xrOriginPos.current.lerp(targetCamPos, jumpedView ? 1 : camDamp)
       if (xrOriginRef.current) {
         xrOriginRef.current.position.copy(xrOriginPos.current)
         xrOriginRef.current.rotation.y = getXrChaseYaw(xrView.current.yaw)

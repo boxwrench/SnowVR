@@ -45,6 +45,8 @@
 | **Right B** | Next power |
 | **Left X / Y** | Menu |
 
+If turning makes you queasy, choose **Comfort** in the menu. **Smooth** swings the view round behind you, **Blink** moves it there in a soft white blink, and **Steady** always faces down the mountain.
+
 ### Desktop
 | Input | Action |
 |-------|--------|

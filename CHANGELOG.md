@@ -4,6 +4,9 @@
 
 ### Added
 
+- A Comfort page, for anyone turning makes queasy in VR. Smooth is the view as it was. Blink holds
+  the view still and puts it behind the rider in a soft white blink after a big turn. Steady always
+  faces down the mountain. The choice is remembered on the device.
 - Playtest mode: open the game with `?test` on the end of its address. Every level, character
   and power is open, each level lists places to go straight to, and nothing is saved.
 - Riders move: knees soak up the snow, arms balance, heads look into the turn and tails swing.

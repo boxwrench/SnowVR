@@ -11,10 +11,18 @@ export interface View {
   yaw: number
   /** Radians per second. */
   rate: number
+  /** How white the view is, 0 to 1, to hide a jump. */
+  veil: number
+  /** On the way to white. */
+  closing: boolean
+  sinceJump: number
+  /** The rider's heading a frame ago, and for how long it has hardly changed. */
+  heading: number
+  held: number
 }
 
 export function createView(): View {
-  return { yaw: 0, rate: 0 }
+  return { yaw: 0, rate: 0, veil: 0, closing: false, sinceJump: Infinity, heading: 0, held: 0 }
 }
 
 /** Radians per second. Faster turning of the whole view is what makes people queasy. */

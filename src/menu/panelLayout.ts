@@ -3,6 +3,7 @@ import { levelOf } from '../levels/levels'
 import type { StarId } from '../quests/stars'
 import { SPOTS } from '../levels/spots'
 import { POWERS } from '../powers/powers'
+import { COMFORTS } from '../xr/comfort'
 import { characterCards, levelCards, type MenuAction, type MenuState, openLevel, type Page, suggestedLevel } from './menu'
 
 export const PANEL_WIDTH = 1536
@@ -65,13 +66,13 @@ export function layoutPanel(state: MenuState): PanelButton[] {
   const resume = canResume ? [{ label: 'Keep riding', look: 'main' as const, action: { type: 'resume' as const } }] : []
   if (page === 'title') {
     const next = suggestedLevel(progress)
-    return bottomRow([
+    return [...bottomRow([
       ...resume,
       { label: 'Play', detail: levelOf(next).name, look: canResume ? 'plain' : 'main', action: { type: 'play', level: next } },
       to('Levels', 'levels'),
       { ...to('Characters', 'characters'), detail: `${starCount(progress)} stars` },
       to('Controls', 'help'),
-    ])
+    ]), { ...to('Comfort', 'comfort'), x: GAP, y: GAP, width: 300, height: 96 }]
   }
   if (page === 'levels') {
     return [
@@ -101,6 +102,17 @@ export function layoutPanel(state: MenuState): PanelButton[] {
         ...resume, to('Levels', 'levels'), to('Characters', 'characters'),
         { label: state.numbers ? 'Hide numbers' : 'Show numbers', look: 'plain', action: { type: 'numbers' } },
       ]),
+    ]
+  }
+  if (page === 'comfort') {
+    const top = 190
+    const height = (PANEL_HEIGHT - top - ROW_HEIGHT - GAP * 4) / 3
+    return [
+      ...COMFORTS.map(({ id, name, words }, i) => ({
+        label: id === state.comfort ? `✓ ${name}` : name, detail: words, look: id === state.comfort ? 'main' as const : 'plain' as const,
+        action: { type: 'comfort' as const, comfort: id }, x: GAP, y: top + i * (height + GAP), width: PANEL_WIDTH - GAP * 2, height,
+      })),
+      ...bottomRow([...resume, to('Back', 'title')]),
     ]
   }
   if (page === 'help') return bottomRow([...resume, to('Back', 'title')])

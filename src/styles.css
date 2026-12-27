@@ -343,6 +343,13 @@ button.menu-card[aria-pressed='true'] { border-color: #ff2fa8; }
   color: #d8cff7;
 }
 
+.menu-choices {
+  display: grid;
+  gap: 14px;
+  width: min(720px, 100%);
+  text-align: center;
+}
+
 .menu-controls {
   width: min(900px, 100%);
   border-collapse: collapse;

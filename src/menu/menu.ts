@@ -4,8 +4,9 @@ import { createProgress, isOpen, isUnlocked, type Progress, riderOf } from '../l
 import type { Spot } from '../levels/spots'
 import type { StarId } from '../quests/stars'
 import type { PowerId } from '../snow/snowShape'
+import type { ComfortId } from '../xr/comfort'
 
-export const PAGES = ['title', 'levels', 'characters', 'help', 'results', 'spots'] as const
+export const PAGES = ['title', 'levels', 'characters', 'help', 'results', 'spots', 'comfort'] as const
 export type Page = typeof PAGES[number]
 
 /** What the run just finished brought. */
@@ -32,6 +33,8 @@ export interface MenuState {
   readonly testing: boolean
   /** Frame times are shown while riding. */
   readonly numbers: boolean
+  /** How the view turns in a headset. */
+  readonly comfort: ComfortId
 }
 
 export type MenuAction =
@@ -39,11 +42,12 @@ export type MenuAction =
   | { readonly type: 'play'; readonly level: LevelId; readonly from?: Spot }
   | { readonly type: 'spots'; readonly level: LevelId }
   | { readonly type: 'numbers' }
+  | { readonly type: 'comfort'; readonly comfort: ComfortId }
   | { readonly type: 'ride'; readonly character: string }
   | { readonly type: 'resume' }
 
 export function createMenu(progress: Progress = createProgress(), testing = false): MenuState {
-  return { page: 'title', progress, level: 'mountain', canResume: false, loading: null, news: null, testing, numbers: false }
+  return { page: 'title', progress, level: 'mountain', canResume: false, loading: null, news: null, testing, numbers: false, comfort: 'smooth' }
 }
 
 /** What the big Play button starts. */
@@ -87,6 +91,8 @@ export function characterCards(progress: Progress): CharacterCard[] {
     riding: character === riderOf(progress),
   }))
 }
+
+export const COMFORT_WORDS = 'If turning makes you queasy in VR, pick a gentler view. You can change it any time.'
 
 /** What there is to do, for either pair of hands. */
 export const HELP: readonly (readonly [string, string, string])[] = [
