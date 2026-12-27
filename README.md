@@ -36,7 +36,7 @@
 |-------|--------|
 | **Left Thumbstick** | Ride and steer |
 | **Left Grip / Trigger** | Speed boost (16 → 28 m/s) |
-| **In the air** | Left Trigger flips, Left Grip spins; hold to keep turning |
+| **In the air** | Left Trigger flips, Left Grip spins; hold to keep turning, or both together for your rider's own trick |
 | **Right Controller** | Aim |
 | **Right Trigger** | Use your power at once. Sweep up as you pull for a bigger ramp |
 | **Right Stick** | Pick a power: up Raise, right Push, down Carve, left Freeze |
@@ -103,6 +103,8 @@ Most obstacles have more than one answer. Twelve penguins are stranded on every 
 ### Tricks
 
 Get off a ramp and turn over: a flip, a spin, or both at once. Hold the button to keep turning. Land it and the sky fills with stars, hearts and a word or two from the nineties: *BACKFLIP!*, *360 SPIN!*, *DOUBLE TROUBLE!* and, for a flip and a spin together, *STELLAR!*
+
+One turn and your rider grabs the board. Two, or a flip and a spin together, and it comes off their feet for a trick nobody else does: Kelly's belly slide, Tiffany's baton twirl, Cody's kickflip, Travis's air guitar, Chad's handstand and Kevin's helicopter.
 
 ---
 

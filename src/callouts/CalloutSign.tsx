@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useXR } from '@react-three/xr'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import type { SignatureId } from '../character/characters'
 import type { GameWorld } from '../game/gameWorld'
 import { installTestHook } from '../ui/testHook'
 import { CALLOUTS, SHOW_SECONDS, stepCallouts } from './callouts'
@@ -17,7 +18,7 @@ const AHEAD = 3
 const FOLLOW = 7
 
 /** Pops up in the world, not on the glasses, so it is easy on the eyes in a headset. */
-export function CalloutSign({ world }: { readonly world: GameWorld }) {
+export function CalloutSign({ world, signature }: { readonly world: GameWorld; readonly signature: SignatureId }) {
   const { callouts, rider, flock, tricks, quests } = world
   const above = useXR((state) => state.session) === undefined ? ABOVE : ABOVE_IN_VR
   const { sprite, texture, canvas } = useMemo(() => {
@@ -52,7 +53,7 @@ export function CalloutSign({ world }: { readonly world: GameWorld }) {
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
-    stepCallouts(callouts, rider, flock, tricks, dt, quests.fresh, world.rollers.smashed + world.chase.hits)
+    stepCallouts(callouts, rider, flock, tricks, dt, quests.fresh, world.rollers.smashed + world.chase.hits, signature)
     const { showing, age } = callouts
     // Kept in the scene at no size from the start, so its first showing does not stutter.
     if (showing === null) {

@@ -8,15 +8,9 @@ line through the snow?
 
 ## Next
 
-### 1. See every hitch
+### 1. Ride 0.4.0 in the headset
 
-The `?dev=1` headset panel starts over every half second, and its p95 leaves out the single worst
-frame, so a brief stall goes unseen.
-
-- [ ] Show the worst frame and the number of hitches for the whole ride.
-- [ ] Keep them readable at the end of the ride.
-
-### 2. Ride 0.4.0 in the headset
+A first headset ride reported no stutter at all, and slight vertigo on turning right round.
 
 A baseline, before anything new is added. Use the table in the playtest notes.
 [Playtest mode](DEVICE_TESTING.md#playtest-mode) goes straight to each part.
@@ -25,7 +19,7 @@ A baseline, before anything new is added. Use the table in the playtest notes.
 - [ ] The Big Mountain with all twelve penguins.
 - [ ] Is the ice comfortable, are boulders seen in time, and is the monster exciting, not frightening?
 
-### 3. A penguin wave
+### 2. A penguin wave
 
 - [ ] After a landed flip or spin, wings go up along the line, one pair after another.
 - [ ] Keep the ordinary cheer for other clean landings.
@@ -33,7 +27,7 @@ A baseline, before anything new is added. Use the table in the playtest notes.
 
 Keep it if players can say what the penguins did without having turned round.
 
-### 4. The playground
+### 3. The playground
 
 A short stretch to ride again in seconds, with every power, no stars and nothing to unlock. The Big
 Mountain stays as it is.

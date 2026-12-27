@@ -6,6 +6,10 @@
 
 - Playtest mode: open the game with `?test` on the end of its address. Every level, character
   and power is open, each level lists places to go straight to, and nothing is saved.
+- Riders move: knees soak up the snow, arms balance, heads look into the turn and tails swing.
+- Riders grab the board in a flip or a spin. Two turns, or a flip and a spin together, take it
+  off their feet for a trick of their own: Kelly's belly slide, Tiffany's baton twirl, Cody's
+  kickflip, Travis's air guitar, Chad's handstand and Kevin's helicopter. Each has its own word.
 
 ## [0.4.0] - 2026-12-25
 

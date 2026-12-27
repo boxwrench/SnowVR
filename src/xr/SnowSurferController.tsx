@@ -142,7 +142,9 @@ export function SnowSurferController({
   )
 
   const characterGroupRef = useRef<THREE.Group>(null)
-  const characterMotionRef = useRef<CharacterMotion>({ bankRoll: 0, speed: 0, crouch: 0, pitch: 0 })
+  const characterMotionRef = useRef<CharacterMotion>({
+    bankRoll: 0, speed: 0, pitch: 0, airborne: false, bracing: false, casting: false, flips: 0, spins: 0, landed: 0,
+  })
   const contactShadowMaterial = useMemo(() => createContactShadowMaterial(), [])
 
   useEffect(() => () => contactShadowMaterial.dispose(), [contactShadowMaterial])
@@ -335,10 +337,15 @@ export function SnowSurferController({
     characterMotionRef.current.speed = speed
     characterMotionRef.current.pitch = uprightPitch(boardPose.current.normal, heading)
     const groundY = surface.getHeight(position.x, position.z, position.y)
-    // Knees bend just before touching down, then ease straight again.
-    const bracing = !rider.grounded && velocity.y < 0 && position.y - groundY < -velocity.y * 0.35
-    characterMotionRef.current.crouch += ((bracing ? 1 : 0) - characterMotionRef.current.crouch)
-      * (1 - Math.exp(-(bracing ? 14 : 5) * dt))
+    const motion = characterMotionRef.current
+    // Set just before touching down, so the board is back underfoot in time.
+    motion.bracing = !rider.grounded && velocity.y < 0 && position.y - groundY < -velocity.y * 0.3
+    // A ripple in the snow is not a jump.
+    motion.airborne = !rider.grounded && rider.airTime > 0.12
+    motion.casting = isCasting
+    motion.flips = Math.round(tricks.flipGoal / (Math.PI * 2))
+    motion.spins = Math.round(tricks.spinGoal / (Math.PI * 2))
+    motion.landed += tricks.landedFlips + tricks.landedSpins
     // Deep powder swallows the board unless ice holds it up.
     powderSink.current += (powder * 0.22 - powderSink.current) * (1 - Math.exp(-6 * dt))
     if (sprayMotionRef.current) {

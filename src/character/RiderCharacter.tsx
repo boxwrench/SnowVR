@@ -3,13 +3,12 @@ import { useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Character, CHARACTERS } from './characters'
+import { createPoser, type Doing, stepPose } from './pose'
+import { type Body, createBody, placeBoard, poseBody } from './poseBody'
+import { BONES, createBones, type Rig, RIGS, skinGeometry } from './rig'
 
 /** Per-frame rider motion, mutated by the controller and read in useFrame. */
-export interface CharacterMotion {
-  bankRoll: number
-  speed: number
-  /** 1 when braced for a landing. */
-  crouch: number
+export type CharacterMotion = { -readonly [part in keyof Doing]: Doing[part] } & {
   /** Radians the body pitches against the board, to stay upright on a slope. */
   pitch: number
 }
@@ -76,67 +75,78 @@ function createBoardTexture([base, wide, middle, stripe]: Character['board']): T
   return new THREE.CanvasTexture(canvas)
 }
 
+/** One copy of each skinned shape, however often its rider is chosen. */
+const skinned = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
+
 /**
  * A rider's model: one unit tall, centred, facing +X, which is across the board.
- * `useGLTF` keeps one copy of each file, so it is cloned before it is changed.
+ * The files have no skeleton, so one is fitted here. `useGLTF` keeps one copy of
+ * each file, which is left as it was.
  */
-function RiderModel({ file }: { readonly file: string }) {
+function RiderModel({ file, rig, bodyRef }: { readonly file: string; readonly rig: Rig; readonly bodyRef: React.RefObject<Body | null> }) {
   const { scene } = useGLTF(modelPath(file))
-  const model = useMemo(() => {
-    const instance = scene.clone(true)
-    instance.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        child.castShadow = true
-        child.receiveShadow = true
-      }
+  const { model, body, dispose } = useMemo(() => {
+    const model = new THREE.Group()
+    const materials: THREE.Material[] = []
+    const bones = createBones(rig)
+    model.add(bones.hips)
+    model.updateMatrixWorld(true)
+    const skeleton = new THREE.Skeleton(BONES.map((name) => bones[name]))
+    scene.traverse((child) => {
+      if (!(child as THREE.Mesh).isMesh) return
+      const { geometry, material } = child as THREE.Mesh
+      if (!skinned.has(geometry)) skinned.set(geometry, skinGeometry(geometry, rig))
+      // Both sides are drawn: where an arm was cut loose from the body, the inside shows and not the snow behind.
+      const cloth = (material as THREE.Material).clone()
+      cloth.side = THREE.DoubleSide
+      materials.push(cloth)
+      const mesh = new THREE.SkinnedMesh(skinned.get(geometry), cloth)
+      // Its bounds are those of the pose at rest.
+      mesh.frustumCulled = false
+      model.add(mesh)
+      mesh.bind(skeleton, new THREE.Matrix4())
     })
-    return instance
-  }, [scene])
+    const dispose = () => {
+      skeleton.dispose()
+      for (const cloth of materials) cloth.dispose()
+    }
+    return { model, dispose, body: createBody(rig, bones) }
+  }, [rig, scene])
+  useEffect(() => {
+    bodyRef.current = body
+    return () => { bodyRef.current = null }
+  }, [body, bodyRef])
+  useEffect(() => dispose, [dispose])
   return <primitive object={model} />
 }
 
 const PENGUIN_FILE = CHARACTERS[0].model!
 useGLTF.preload(modelPath(PENGUIN_FILE))
 
-/**
- * Whoever is riding, and their board. The models have no skeleton, so the whole
- * body moves: a lean into turns, and a crouch at speed and on landing.
- */
+/** Whoever is riding, and their board: bent knees, balancing arms, and tricks. */
 export function RiderCharacter({ character, spellColor = '#00f0ff', motionRef }: RiderCharacterProps) {
-  const { model, height, board } = character
-  const riderRef = useRef<THREE.Group>(null)
-  const stanceRef = useRef<THREE.Group>(null)
+  const { id, model, height, board, signature } = character
+  const boardRef = useRef<THREE.Group>(null)
+  const bodyRef = useRef<Body>(null)
+  const poser = useMemo(createPoser, [])
+  const rig = RIGS[model ? id : 'penguin']
   const boardTexture = useMemo(() => createBoardTexture(board), [board])
 
   useEffect(() => () => boardTexture.dispose(), [boardTexture])
 
-  useFrame((state) => {
-    const rider = riderRef.current
-    if (!rider) return
-
-    const t = state.clock.getElapsedTime()
-    const bankRoll = motionRef.current?.bankRoll ?? 0
-    const speed = motionRef.current?.speed ?? 0
-
-    // Secondary body lean. The parent boardGroup in SnowSurferController
-    // already rolls the whole character by bankRoll, so this is a deliberate
-    // fraction of it — an upper-body follow-through, not a second full lean.
-    rider.rotation.z = bankRoll * 0.35
-    // Pivots at the feet, so they stay in the straps.
-    if (stanceRef.current) stanceRef.current.rotation.x = motionRef.current?.pitch ?? 0
-
-    // Crouch into speed, with a gentle idle bob.
-    const crouch = Math.min(speed / 34, 1) * 0.06
-    // Bracing squashes the body toward the board, with the feet staying put.
-    const brace = (motionRef.current?.crouch ?? 0) * 0.2
-    rider.scale.y = 1 - brace
-    rider.position.y = (height * (1 - brace)) / 2 - crouch + Math.sin(t * 2.2) * 0.012
+  useFrame((_, delta) => {
+    const motion = motionRef.current
+    if (!boardRef.current || !motion) return
+    stepPose(poser, motion, signature, Math.min(delta, 0.05))
+    placeBoard(poser, boardRef.current)
+    // The board already rolls everything into a turn; the body follows through a little further.
+    if (bodyRef.current) poseBody(bodyRef.current, poser, boardRef.current, height, FEET_Y, motion.pitch, motion.bankRoll * 0.35)
   })
 
   return (
     <group>
       {/* ─── SNOWBOARD DECK & BINDINGS ─── */}
-      <group position={[0, 0, 0]}>
+      <group ref={boardRef}>
         {/* Smooth Rounded Snowboard Base */}
         <RoundedBox position={[0, 0.08, 0]} args={[0.55, 0.07, 2.5]} radius={0.03} smoothness={8}>
           <meshStandardMaterial
@@ -176,18 +186,11 @@ export function RiderCharacter({ character, spellColor = '#00f0ff', motionRef }:
         </group>
       </group>
 
-      {/*
-        ─── RIDER ───
-        The outer group leans and squashes about the feet; the inner one only sizes.
-      */}
-      <group ref={stanceRef} position={[0, FEET_Y, 0]}>
-        <group ref={riderRef} position={[0, height / 2, 0]}>
-          <group scale={height}>
-            <Suspense fallback={null}>
-              <RiderModel key={character.id} file={model ?? PENGUIN_FILE} />
-            </Suspense>
-          </group>
-        </group>
+      {/* ─── RIDER ─── standing with the feet over the middle of the board */}
+      <group position={[-rig.ankle[0] * height, FEET_Y + height / 2, 0]} scale={height}>
+        <Suspense fallback={null}>
+          <RiderModel key={id} file={model ?? PENGUIN_FILE} rig={rig} bodyRef={bodyRef} />
+        </Suspense>
       </group>
     </group>
   )

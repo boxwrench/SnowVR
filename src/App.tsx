@@ -291,7 +291,7 @@ export function App() {
           <QuestKeeper world={world} playing={playing} onStar={keepStar} />
           <TapeArrow world={world} finder={playing && character.finder === true} />
           <LoveTrail world={world} />
-          <CalloutSign world={world} />
+          <CalloutSign world={world} signature={character.signature} />
           <PraiseBurst world={world} />
           <PowerCaster world={world} powerRef={powerRef} hand={hand} playing={playing} />
           <SnowChunks world={world} />

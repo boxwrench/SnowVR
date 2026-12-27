@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { CHARACTERS } from '../character/characters'
 import { COURSE } from '../course/courseProfile'
 import { createFlock } from '../penguins/flock'
 import { createRider } from '../ride/riderMotion'
 import { createTricks } from '../tricks/tricks'
-import { createCallouts, stepCallouts, type Callout } from './callouts'
+import { CALLOUTS, createCallouts, stepCallouts, type Callout } from './callouts'
 
 const DT = 1 / 72
 
@@ -81,6 +82,24 @@ describe('callouts', () => {
     step(3)
     land(0.9)
     expect(callouts.forTrick).toBe(false)
+  })
+
+  it('call a big trick by the name of what that rider does, every other time', () => {
+    const names = CHARACTERS.map(({ signature }) => {
+      const { rider, flock, callouts, tricks } = game()
+      const land = () => {
+        tricks.landedFlips = 2
+        stepCallouts(callouts, rider, flock, tricks, DT, null, 0, signature)
+        return callouts.showing
+      }
+      const name = land()
+      expect(land()).toBe('DOUBLE TROUBLE!')
+      expect(land()).toBe(name)
+      return name
+    })
+    expect(names).toEqual(['BELLY SLIDE!', 'BATON TWIRL!', 'KICKFLIP!', 'AIR GUITAR!', 'HANDSTAND!', 'HELICOPTER!'])
+    // They are drawn in two columns.
+    expect(CALLOUTS.length % 2).toBe(0)
   })
 
   it('announce a star over anything else', () => {

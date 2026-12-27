@@ -725,6 +725,29 @@ const SCENARIOS = {
     await page.keyboard.up('w')
     assert(callout === '360 SPIN!', `a landed spin should be praised, not ${callout}`)
   },
+  /** A flip and a spin together: the board comes off, and is back underfoot for the landing. */
+  async signature(page) {
+    await page.evaluate(() => window.__snowvr.teleport(0, 6))
+    await page.evaluate(() => window.__snowvr.cast('raise', 0, 26, 0, 0.8))
+    await play(page, 0.5)
+    await page.keyboard.down('w')
+    await page.waitForFunction(() => {
+      const { grounded, position } = window.__snowvr.rider()
+      return !grounded && position[2] > 26
+    }, null, { timeout: SLOWEST })
+    await page.keyboard.down('q')
+    await page.keyboard.down(' ')
+    await play(page, 0.1)
+    await page.keyboard.up('q')
+    await page.keyboard.up(' ')
+    await play(page, 0.2)
+    await page.screenshot({ path: `${SHOT_DIR}/signatureAir.png` })
+    await page.waitForFunction(() => window.__snowvr.rider().grounded, null, { timeout: SLOWEST })
+    await play(page, 0.1)
+    const callout = await page.evaluate(() => window.__snowvr.callout())
+    await page.keyboard.up('w')
+    assert(callout === 'BELLY SLIDE!', `Kelly's own trick should be named, not ${callout}`)
+  },
   /** Riding into the chasm: airborne, then back at the near edge. */
   async chasm(page) {
     await page.evaluate(() => window.__snowvr.teleport(0, 306))

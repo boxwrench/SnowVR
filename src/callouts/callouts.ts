@@ -1,3 +1,4 @@
+import type { SignatureId } from '../character/characters'
 import { COURSE } from '../course/courseProfile'
 import type { Flock } from '../penguins/flock'
 import type { RiderState } from '../ride/riderMotion'
@@ -8,8 +9,14 @@ import type { Tricks } from '../tricks/tricks'
 export const CALLOUTS = [
   'RADICAL!', 'GNARLY!', 'TUBULAR!', 'COWABUNGA!', 'BOOYAH!', 'WIPEOUT!', 'BFFs 4EVER!', 'AWESOME!',
   'BACKFLIP!', '360 SPIN!', 'DOUBLE TROUBLE!', 'STELLAR!', 'MIXTAPE!', 'ALL STARS!',
+  'BELLY SLIDE!', 'BATON TWIRL!', 'KICKFLIP!', 'AIR GUITAR!', 'HANDSTAND!', 'HELICOPTER!',
 ] as const
 export type Callout = typeof CALLOUTS[number]
+
+const SIGNATURE_NAMES: Record<SignatureId, Callout> = {
+  belly: 'BELLY SLIDE!', twirl: 'BATON TWIRL!', kickflip: 'KICKFLIP!',
+  guitar: 'AIR GUITAR!', handstand: 'HANDSTAND!', helicopter: 'HELICOPTER!',
+}
 
 export interface Callouts {
   showing: Callout | null
@@ -19,6 +26,8 @@ export interface Callouts {
   count: number
   jumps: number
   tricks: number
+  /** Tricks of two turns or more, which each rider does their own way. */
+  bigTricks: number
   /** Whether the latest was earned by a trick. */
   forTrick: boolean
   following: number
@@ -46,12 +55,16 @@ function passing(from: number, to: number): Callout | null {
 }
 
 export function createCallouts(): Callouts {
-  return { showing: null, age: 0, count: 0, jumps: 0, tricks: 0, forTrick: false, following: 0, smashed: 0, lastZ: 0 }
+  return { showing: null, age: 0, count: 0, jumps: 0, tricks: 0, bigTricks: 0, forTrick: false, following: 0, smashed: 0, lastZ: 0 }
 }
 
 /** The trick's own name one time, plain praise the next. */
-function praiseTrick(state: Callouts, { landedFlips, landedSpins }: Tricks): Callout | null {
+function praiseTrick(state: Callouts, { landedFlips, landedSpins }: Tricks, signature: SignatureId | null): Callout | null {
   if (landedFlips + landedSpins === 0) return null
+  if (landedFlips + landedSpins > 1) {
+    state.bigTricks += 1
+    if (signature && state.bigTricks % 2 === 1) return SIGNATURE_NAMES[signature]
+  }
   if (landedFlips > 0 && landedSpins > 0) return 'STELLAR!'
   if (landedFlips + landedSpins > 1) return 'DOUBLE TROUBLE!'
   state.tricks += 1
@@ -75,10 +88,10 @@ function choose(state: Callouts, rider: RiderState, flock: Flock): Callout | nul
 }
 
 /** Call once per frame, after the rider, the tricks and the penguins have moved. */
-export function stepCallouts(state: Callouts, rider: RiderState, flock: Flock, tricks: Tricks, dt: number, star: StarId | null = null, smashed = 0): void {
+export function stepCallouts(state: Callouts, rider: RiderState, flock: Flock, tricks: Tricks, dt: number, star: StarId | null = null, smashed = 0, signature: SignatureId | null = null): void {
   state.age += dt
   if (state.showing && state.age > SHOW_SECONDS) state.showing = null
-  const trick = praiseTrick(state, tricks)
+  const trick = praiseTrick(state, tricks, signature)
   const found = star === 'tape' ? 'MIXTAPE!' : star === 'penguins' ? 'ALL STARS!' : null
   const blast = smashed > state.smashed ? 'BOOYAH!' : null
   const next = trick ?? found ?? blast ?? choose(state, rider, flock)
