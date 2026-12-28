@@ -58,7 +58,10 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
             <button type="button" className="menu-btn vr" onClick={onEnterVr}>Enter VR</button>
           </div>
           {problem && <p className="menu-problem" role="alert">{problem}</p>}
-          <p className="menu-credit">Music and sound effects are machine-generated, with MiniMax-Music3 and Stable Audio 3.</p>
+          <footer className="menu-foot">
+            <p className="menu-credit">Music and sound effects are machine-generated, with MiniMax-Music3 and Stable Audio 3.</p>
+            <a className="menu-link" href="https://github.com/boxwrench/SnowVR" target="_blank" rel="noopener">See how it’s made on GitHub</a>
+          </footer>
         </>
       )}
 

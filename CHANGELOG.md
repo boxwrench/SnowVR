@@ -4,6 +4,7 @@
 
 ### Added
 
+- The title page links to the project on GitHub.
 - A Comfort page, for anyone turning makes queasy in VR. Smooth is the view as it was. Blink holds
   the view still and puts it behind the rider in a soft white blink after a big turn. Steady always
   faces down the mountain. The choice is remembered on the device.

@@ -201,7 +201,7 @@ html, body, #root {
 
 .menu-title {
   justify-content: flex-end;
-  padding: 0 0 20px;
+  padding: 0 0 8px;
 }
 
 .menu-title .menu-hero {
@@ -211,7 +211,7 @@ html, body, #root {
 
 .menu-hero img {
   width: 100%;
-  height: calc(100% - 150px);
+  height: calc(100% - 164px);
   object-fit: cover;
   object-position: 10% 50%;
 }
@@ -264,6 +264,24 @@ html, body, #root {
   color: #c9bdf2;
   padding: 0 16px;
   text-align: center;
+}
+
+/* One line beside the credit where there is room. */
+.menu-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Tall enough for a thumb. */
+.menu-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 0.9rem;
+  color: #ffe45c;
 }
 
 .menu-problem { color: #ffe45c; }

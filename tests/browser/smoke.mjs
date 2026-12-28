@@ -398,6 +398,10 @@ const SCENARIOS = {
     await play(page, 0.6)
   },
   async title(page) {
+    const link = page.getByRole('link', { name: 'GitHub' })
+    assert(await link.getAttribute('href') === 'https://github.com/boxwrench/SnowVR', 'the title should link to the project')
+    const box = await link.boundingBox()
+    assert(box && box.height >= 44 && box.y + box.height <= page.viewportSize().height, `the link should be in sight and easy to tap: ${JSON.stringify(box)}`)
     await play(page, 0.3)
   },
   async levels(page) {
