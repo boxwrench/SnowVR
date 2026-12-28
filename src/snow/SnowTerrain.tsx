@@ -211,6 +211,7 @@ export function SnowTerrain({
     if (riderPositionRef.current) {
       snowMaterial.uniforms.uRiderPosition.value.copy(riderPositionRef.current)
     }
+    snowMaterial.uniforms.uTime.value = gameTime.current
     snowMaterial.uniforms.uGlintScale.value = glintScale
     snowMaterial.uniforms.uGlintIntensity.value = glintIntensity
   })

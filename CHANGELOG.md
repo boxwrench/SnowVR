@@ -4,6 +4,9 @@
 
 ### Added
 
+- A snow lab in playtest mode: billowing powder, rainbow glints, blowing snow and glowing walls,
+  one at a time or together, with a flip back to today's snow while riding. Nothing changes in the
+  ordinary game. The ideas come from the snow in [wobble-fx](https://github.com/dxu/wobble-fx) by dxu.
 - The title page links to the project on GitHub.
 - A Comfort page, for anyone turning makes queasy in VR. Smooth is the view as it was. Blink holds
   the view still and puts it behind the rider in a soft white blink after a big turn. Steady always

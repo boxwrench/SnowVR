@@ -12,9 +12,12 @@ import { EXPOSURE } from './environment/atmosphereConfig'
 import { DistantMountains } from './environment/DistantMountains'
 import { FallingSnowParticles } from './environment/FallingSnowParticles'
 import { FarTerrain } from './environment/FarTerrain'
+import { Spindrift } from './environment/Spindrift'
 import { SnowSpray, type SprayMotion } from './environment/SnowSpray'
 import { createGameWorld } from './game/gameWorld'
-import { DEV, SHOW_PANEL, useGameFlow } from './game/useGameFlow'
+import { DEV, SHOW_PANEL, TESTING, useGameFlow } from './game/useGameFlow'
+import { SnowLabBadge } from './lab/SnowLabBadge'
+import { SnowLabBench } from './lab/SnowLabBench'
 import { SnowMonster } from './monster/SnowMonster'
 import { MenuPanel } from './menu/MenuPanel'
 import { MenuScreen } from './menu/MenuScreen'
@@ -227,6 +230,8 @@ export function App() {
         setGlintIntensity={setGlintIntensity}
       />}
 
+      {!menu && TESTING && <SnowLabBadge />}
+
       {!menu && <PowerBar power={power} learned={learned} onSelect={setPower} />}
 
       {/* 3D WebXR Canvas */}
@@ -265,6 +270,8 @@ export function App() {
             deformationField={world.snow}
             shapes={world.shapes}
           />
+
+          {TESTING && <Spindrift riderPositionRef={riderPositionRef} deformationField={world.snow} />}
 
           <SnowSurferController
             sprayMotionRef={sprayMotionRef}
@@ -318,6 +325,8 @@ export function App() {
             showInHeadset={numbers && playing}
             onStats={publishPerformanceStats}
           />
+
+          {TESTING && <SnowLabBench playing={playing} numbers={numbers} />}
 
           <OrbitControls enabled={isOrbiting} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={4} maxDistance={60} />
         </XR>

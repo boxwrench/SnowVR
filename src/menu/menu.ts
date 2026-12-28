@@ -2,11 +2,12 @@ import { CHARACTERS, type Character } from '../character/characters'
 import { type Level, type LevelId, LEVELS, levelOf } from '../levels/levels'
 import { createProgress, isOpen, isUnlocked, type Progress, riderOf } from '../levels/progress'
 import type { Spot } from '../levels/spots'
+import type { EffectId } from '../lab/snowLab'
 import type { StarId } from '../quests/stars'
 import type { PowerId } from '../snow/snowShape'
 import type { ComfortId } from '../xr/comfort'
 
-export const PAGES = ['title', 'levels', 'characters', 'help', 'results', 'spots', 'comfort'] as const
+export const PAGES = ['title', 'levels', 'characters', 'help', 'results', 'spots', 'comfort', 'snow'] as const
 export type Page = typeof PAGES[number]
 
 /** What the run just finished brought. */
@@ -35,6 +36,8 @@ export interface MenuState {
   readonly numbers: boolean
   /** How the view turns in a headset. */
   readonly comfort: ComfortId
+  /** Playtest mode: the better-snow ideas being tried. */
+  readonly snow: readonly EffectId[]
 }
 
 export type MenuAction =
@@ -43,11 +46,12 @@ export type MenuAction =
   | { readonly type: 'spots'; readonly level: LevelId }
   | { readonly type: 'numbers' }
   | { readonly type: 'comfort'; readonly comfort: ComfortId }
+  | { readonly type: 'snow'; readonly what: EffectId | 'all' | 'none' }
   | { readonly type: 'ride'; readonly character: string }
   | { readonly type: 'resume' }
 
 export function createMenu(progress: Progress = createProgress(), testing = false): MenuState {
-  return { page: 'title', progress, level: 'mountain', canResume: false, loading: null, news: null, testing, numbers: false, comfort: 'smooth' }
+  return { page: 'title', progress, level: 'mountain', canResume: false, loading: null, news: null, testing, numbers: false, comfort: 'smooth', snow: [] }
 }
 
 /** What the big Play button starts. */
@@ -93,6 +97,8 @@ export function characterCards(progress: Progress): CharacterCard[] {
 }
 
 export const COMFORT_WORDS = 'If turning makes you queasy in VR, pick a gentler view. You can change it any time.'
+
+export const SNOW_WORDS = 'Pick one or mix them, then ride. Flip to today’s snow and back: B key, or press in the right stick.'
 
 /** What there is to do, for either pair of hands. */
 export const HELP: readonly (readonly [string, string, string])[] = [

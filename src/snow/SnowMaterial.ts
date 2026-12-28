@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {
   DEEP_ICE_COLOR,
 } from '../environment/atmosphereConfig'
+import { LAB_UNIFORMS } from '../lab/snowLab'
 import { iceChunk, worldNoiseChunk } from './iceChunk'
 import { deformationHeightChunk } from './deformationHeightChunk'
 import { rockChunk } from './rockChunk'
@@ -77,6 +78,10 @@ uniform float uTerrainWorldSize;
 uniform vec3 uDeepIceColor;
 uniform float uGlintScale;
 uniform float uGlintIntensity;
+uniform float uGlints;
+uniform float uDrift;
+uniform float uGlow;
+uniform float uTime;
 uniform vec4 uMonster; // x, z of the shadow's tip, half width, strength
 
 varying vec2 vUv;
@@ -102,13 +107,51 @@ vec3 hash33(vec3 p) {
 }
 
 /** One octave of sparkle: a random crystal facet per cell of a world grid. */
-float sparkleLayer(vec2 p, float level, vec3 H) {
+vec3 sparkleLayer(vec2 p, float level, vec3 H) {
   vec2 cell = floor(p);
   vec3 random = hash33(vec3(cell, level));
   vec3 facet = normalize(vec3(random.x - 0.5, 0.62, random.y - 0.5));
   vec2 offset = fract(p) - 0.5 - (random.zx - 0.5) * 0.4;
   float disc = smoothstep(0.32, 0.1, length(offset));
-  return disc * smoothstep(0.9955, 0.9995, dot(facet, H));
+  float facing = dot(facet, H);
+  float flash = disc * smoothstep(uGlints > 0.5 ? 0.988 : 0.9955, 0.9995, facing);
+  if (uGlints < 0.5 || flash <= 0.0) return vec3(flash);
+  // Most barely show and a few blaze. Some split the light, and run through the colours as the viewer moves.
+  float luck = fract(random.z * 57.31);
+  flash *= 0.3 + 5.0 * pow(luck, 6.0);
+  float hue = random.x * 3.0 + (1.0 - facing) * 260.0;
+  vec3 prism = 0.5 + 0.5 * cos(6.2831853 * (hue + vec3(0.0, 0.33, 0.67)));
+  return flash * mix(vec3(1.0), mix(prism, vec3(1.0), 0.12) * 1.9, step(fract(random.y * 91.7), 0.6));
+}
+
+/** Loose snow streaming over the ground in long ribbons, in gusts, and the thin shadow along their edges. */
+vec2 driftingSnow(vec2 ground, float viewDistance) {
+  vec2 flow = vec2(dot(ground, WIND), dot(ground, vec2(-WIND.y, WIND.x)));
+  float gust = smoothstep(0.35, 0.7, valueNoise(ground * 0.07 - WIND * uTime * 0.45));
+  if (gust <= 0.0) return vec2(0.0);
+  flow.y += (valueNoise(vec2(flow.x * 0.22 - uTime * 0.7, flow.y * 0.3)) - 0.5) * 2.4;
+  float ribbons = valueNoise(vec2(flow.x * 0.32 - uTime * 2.1, flow.y * 2.6));
+  float strands = valueNoise(vec2(flow.x * 0.8 - uTime * 5.6, flow.y * 7.5 + 9.0));
+  strands = mix(strands, 0.5, smoothstep(12.0, 28.0, viewDistance));
+  float depth = ribbons * 0.68 + strands * 0.42;
+  float blown = smoothstep(0.52, 0.85, depth);
+  float under = smoothstep(0.34, 0.54, depth) * (1.0 - blown);
+  return vec2(blown, under) * gust * (1.0 - smoothstep(28.0, 48.0, viewDistance));
+}
+
+/** Sunlight left after crossing the snow between here and the sun: none through a hill, most through a thin crest. */
+float sunThroughSnow(float here, vec2 baseSlope) {
+  vec2 sunward = normalize(uSunDirection.xz);
+  float climb = uSunDirection.y / length(uSunDirection.xz);
+  float crossed = 0.0;
+  for (int i = 1; i <= 4; i++) {
+    float reach = float(i) * 0.4;
+    vec2 at = vUv + vec2(sunward.x, -sunward.y) * reach / uTerrainWorldSize;
+    float there = sampleDeformationHeight(texture2D(uDeformationMap, at)) * uDisplacementScale - dot(baseSlope, sunward) * reach;
+    crossed += clamp((there - here * uDisplacementScale - climb * reach) * 1.1, 0.0, 1.0) * 0.4;
+  }
+  // Eased in from nothing, so the glow has no edge of its own.
+  return exp(-crossed * 2.4) * (1.0 - exp(-crossed * 9.0));
 }
 
 /** Long shadow of the standing rider, treated as a rounded post. */
@@ -227,6 +270,14 @@ void main() {
 
   vec3 color = shadeSnow(albedo, surfaceNormal, L, V, shadow, cavity, thinness);
 
+  if (uGlow > 0.5 && disturbed > 0.0) {
+    // Snow takes the red out of light on its way through, so what soaks into the shade is blue.
+    float shade = (1.0 - shadow * clamp(dot(shapeNormal, L) * 3.0, 0.0, 1.0)) * disturbed * loose * (1.0 - cliff);
+    float wall = 1.0 - smoothstep(0.75, 0.98, shapeNormal.y);
+    color *= mix(vec3(1.0), vec3(0.78, 0.92, 1.18), shade * (0.35 + 0.65 * wall));
+    color += vec3(0.07, 0.23, 0.42) * sunThroughSnow(center, vBaseSlope) * shade * (0.45 + 0.55 * wall);
+  }
+
   color += cliffBounce(albedo) * cliff;
   if (river > 0.0) color += riverGlow(river, groove, shaved);
 
@@ -247,12 +298,22 @@ void main() {
     float detail = max(0.0, log2(viewDistance * 0.55));
     float level = floor(detail);
     vec2 fine = ground * uGlintScale * exp2(-level);
-    float sparkle = mix(
+    vec3 sparkle = mix(
       sparkleLayer(fine, level, H),
       sparkleLayer(fine * 0.5, level + 1.0, H),
       fract(detail)
     );
-    color += uSunColor * sparkle * uGlintIntensity * 2.0 * sparkleFade * shadow * (1.0 - gloss);
+    vec3 light = uSunColor * sparkle * uGlintIntensity * 2.0 * sparkleFade * shadow * (1.0 - gloss);
+    // Colour added to sunlit snow would only be more white, so a rainbow glint takes its place.
+    if (uGlints > 0.5) color *= 1.0 - min(1.0, max(light.r, max(light.g, light.b)));
+    color += light;
+  }
+
+  if (uDrift > 0.5 && viewDistance < 48.0) {
+    // Drawn from above, so it would smear down a steep side.
+    vec2 blown = driftingSnow(ground, viewDistance) * smoothstep(0.6, 0.85, shapeNormal.y);
+    color *= 1.0 - blown.y * vec3(0.30, 0.24, 0.14) * shadow;
+    color = mix(color, uShadeColor * 0.5 + uSunColor * mix(0.25, 1.25, shadow), blown.x * 0.65);
   }
 
   color = mix(color, color * vec3(0.5, 0.42, 0.74), monster.x) + vec3(0.0, 0.42, 0.62) * monster.y;
@@ -291,6 +352,7 @@ export function createSnowMaterial(
         uDeepIceColor: { value: new THREE.Color(DEEP_ICE_COLOR) },
         uGlintScale: { value: 85.0 },
         uGlintIntensity: { value: 2.5 },
+        uTime: { value: 0 },
         uMonster: { value: null },
       },
     ]),
@@ -305,6 +367,9 @@ export function createSnowMaterial(
   material.uniforms.uCourseMap.value = courseMap
   material.uniforms.uCourseGradient.value = courseGradient
   material.uniforms.uMonster = MONSTER_SHADOW
+  material.uniforms.uGlints = LAB_UNIFORMS.glints
+  material.uniforms.uDrift = LAB_UNIFORMS.drift
+  material.uniforms.uGlow = LAB_UNIFORMS.glow
 
   return shareAir(material)
 }

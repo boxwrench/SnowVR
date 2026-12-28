@@ -58,6 +58,19 @@ character and power is open, and no progress is saved, so the stars earned in th
 - X or Y while riding opens that list again, without leaving VR.
 - **Show numbers** turns the frame-time panel on and off while riding.
 
+### Snow lab
+
+**Snow lab**, on the Levels page and each level's list, switches on ideas for better snow. Try them one
+at a time, then together. While riding, press in the **right stick** (or B on a keyboard) to flip
+between today's snow (A) and the mix (B). A sign shows which is in view and the mean frame time of
+each. It stays up when numbers are shown.
+
+- A headset holds every frame to its refresh rate, about 13.9 ms at 72 Hz, so an effect it can afford
+  adds nothing to the frame time. A higher number on B means frames are being missed.
+- "Drawing" is the graphics chip's own time. It appears only if the headset's browser reports it.
+- `?test&snow=powder` arrives with one on. The names are `powder`, `glints`, `drift`, `glow` and `all`.
+- `node tests/browser/snowLab.mjs` compares the cost of each on this computer; `PICTURES=1` takes pictures.
+
 The places are listed in `src/levels/spots.ts`. A test fails if a course gains a feature that no
 place leads to.
 

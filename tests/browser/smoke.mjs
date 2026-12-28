@@ -169,7 +169,7 @@ async function patchColor(page, png, [u, v]) {
 }
 
 /** Scenarios that do not start straight on the big mountain. */
-const QUERIES = { playtest: '&test', spots: '&test&panel=1', menu: '', title: '', panel: '&panel=1', comfortPanel: '&panel=1', comfort: '&level=bowl', steady: '&level=bowl', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', seal: '', owl: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', glacier: '&level=glacier', monster: '&level=monster', caught: '&level=monster', finish: '&level=bowl' }
+const QUERIES = { playtest: '&test', snowLab: '&test', snowLabPanel: '&test&panel=1', snowLabVr: '&test&level=bowl&snow=all', spots: '&test&panel=1', menu: '', title: '', panel: '&panel=1', comfortPanel: '&panel=1', comfort: '&level=bowl', steady: '&level=bowl', vr: '', levels: '', characters: '', fox: '', hare: '', bear: '', seal: '', owl: '', controls: '', bowl: '&level=bowl', woods: '&level=woods', canyon: '&level=canyon', rollers: '&level=canyon', glacier: '&level=glacier', monster: '&level=monster', caught: '&level=monster', finish: '&level=bowl' }
 for (const z of [40, 100, 160, 300, 380]) QUERIES[`bowl${z}`] = '&level=bowl'
 for (const z of [30, 85, 140, 240, 312, 375]) QUERIES[`woods${z}`] = '&level=woods'
 
@@ -251,6 +251,7 @@ const SETUPS = {
   seal: earnedAll,
   owl: earnedAll,
   vr: headset,
+  snowLabVr: headset,
   comfort: headset,
   steady: headset,
 }
@@ -389,6 +390,63 @@ const SCENARIOS = {
     await play(page, 0.3)
     assert(Math.abs(await z() - 428) < 3, `should be near the village, not at ${await z()}`)
     assert(await page.evaluate(() => localStorage.getItem('snowvr-progress')) === null, 'playtesting should save nothing')
+  },
+  /** Better-snow ideas, switched on from the menu and flipped with the old snow while riding. */
+  async snowLab(page) {
+    const lab = () => page.evaluate(() => window.__snowvr.snowLab())
+    await page.getByRole('button', { name: 'Levels' }).click()
+    await page.getByRole('button', { name: 'Snow lab' }).click()
+    await page.getByRole('button', { name: 'Billowing powder' }).click()
+    await page.getByRole('button', { name: 'Rainbow glints' }).click()
+    await page.waitForSelector('.menu-choices [aria-pressed=true]:has-text("Rainbow glints")')
+    await page.screenshot({ path: `${SHOT_DIR}/snowLabPage.png` })
+    await page.getByRole('button', { name: 'Levels' }).click()
+    await page.getByRole('button', { name: 'Powder Bowl' }).click()
+    await page.getByRole('button', { name: 'The start' }).click()
+    await playing(page, 'bowl')
+    await page.keyboard.down('w')
+    await page.waitForFunction(() => window.__snowvr.snowLab().cost.after.reports > 0, null, { timeout: SLOWEST })
+    await page.screenshot({ path: `${SHOT_DIR}/snowLabNew.png` })
+    assert((await lab()).showing, 'the chosen snow should be in view')
+    await page.keyboard.press('b')
+    assert(!(await lab()).showing, 'B should bring back the old snow')
+    await page.waitForFunction(() => window.__snowvr.snowLab().cost.before.reports > 0, null, { timeout: SLOWEST })
+    await page.locator('.lab-badge').click()
+    assert((await lab()).showing, 'a tap should show the new snow again')
+    // Every effect at once must compile and draw too.
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Snow lab' }).click()
+    await page.getByRole('button', { name: 'All four' }).click()
+    await page.getByRole('button', { name: 'Keep riding' }).click()
+    await playing(page, 'bowl')
+    await play(page, 1)
+    assert((await lab()).chosen.length === 4, 'all four should be on')
+  },
+  async snowLabPanel(page) {
+    await page.getByRole('button', { name: 'Levels' }).click()
+    await page.getByRole('button', { name: 'Snow lab' }).click()
+    await page.getByRole('button', { name: 'Blowing snow' }).click()
+    await page.addStyleTag({ content: 'main.menu{display:none!important}' })
+    await play(page, 0.6)
+  },
+  /** In a headset, a click of the right stick flips the snow, once for each press. */
+  async snowLabVr(page) {
+    await playing(page, 'bowl')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Enter VR' }).click()
+    await page.waitForFunction(() => window.__headset.activeSession && !document.querySelector('main.menu'), null, { timeout: SLOWEST })
+    await page.keyboard.press('Escape')
+    await playing(page, 'bowl')
+    await play(page, 0.5)
+    for (const showing of [false, true]) {
+      await page.evaluate(() => window.__headset.controllers.right.updateButtonValue('thumbstick', 1))
+      await play(page, 0.4)
+      assert(await page.evaluate(() => window.__snowvr.snowLab().showing) === showing, `a click should flip the snow to ${showing ? 'new' : 'old'}`)
+      await page.evaluate(() => window.__headset.controllers.right.updateButtonValue('thumbstick', 0))
+      await play(page, 0.2)
+    }
   },
   /** The same list on the headset's panel. */
   async spots(page) {

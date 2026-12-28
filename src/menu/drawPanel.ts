@@ -3,7 +3,7 @@ import { starCount } from '../levels/progress'
 import { levelOf } from '../levels/levels'
 import { POWERS } from '../powers/powers'
 import { STARS } from '../quests/stars'
-import { COMFORT_WORDS, HELP, type MenuState } from './menu'
+import { COMFORT_WORDS, HELP, type MenuState, SNOW_WORDS } from './menu'
 import { PANEL_HEIGHT, PANEL_WIDTH, type PanelButton } from './panelLayout'
 
 type Pen = CanvasRenderingContext2D
@@ -13,7 +13,7 @@ const NIGHT = '#1a0b45'
 const TEAL = '#0fb5ae'
 const PINK = '#ff2fa8'
 const SUN = '#ffe45c'
-const TITLES = { title: '', levels: 'Levels', characters: 'Characters', help: 'Controls', results: '', spots: '', comfort: 'Comfort' }
+const TITLES = { title: '', levels: 'Levels', characters: 'Characters', help: 'Controls', results: '', spots: '', comfort: 'Comfort', snow: 'Snow lab' }
 const WORDS = 'Outfit, system-ui, sans-serif'
 
 function drawCover(pen: Pen, image: HTMLImageElement, x: number, y: number, width: number, height: number, across = 0.5): void {
@@ -195,11 +195,12 @@ export function drawPanel(
       pen.fillText(hands, 620, 160 + i * 76)
     })
   }
-  if (state.page === 'comfort') {
+  if (state.page === 'comfort' || state.page === 'snow') {
     pen.textAlign = 'left'
     pen.fillStyle = '#ffffff'
-    pen.font = `34px ${WORDS}`
-    pen.fillText(COMFORT_WORDS, 32, 142)
+    const words = state.page === 'snow' ? SNOW_WORDS : COMFORT_WORDS
+    fit(pen, words, WORDS, 34, PANEL_WIDTH - 64)
+    pen.fillText(words, 32, 142)
   }
   for (const button of buttons) drawButton(pen, button, button === pointed, pictures)
   if (state.loading) {

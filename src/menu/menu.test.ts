@@ -90,6 +90,22 @@ describe('the panel in the headset', () => {
     expect(choices.map(({ label }) => label)).toEqual(['Smooth', '✓ Blink', 'Steady'])
   })
 
+  it('offers the snow lab only in playtest mode, and marks what is on', () => {
+    const page = { type: 'page', page: 'snow' }
+    const actions = (state: MenuState) => layoutPanel(state).map(({ action }) => action)
+    for (const at of ['levels', 'spots'] as const) {
+      expect(actions({ ...createMenu(everything(), true), page: at, canResume: true })).toContainEqual(page)
+    }
+    for (const at of PAGES.filter((one) => one !== 'spots')) {
+      expect(actions({ ...createMenu(), page: at }), at).not.toContainEqual(page)
+    }
+    const marked = (snow: MenuState['snow']) => layoutPanel({ ...createMenu(), page: 'snow', snow })
+      .filter(({ label }) => label.startsWith('✓')).map(({ label }) => label)
+    expect(marked([])).toEqual(['✓ None'])
+    expect(marked(['glints', 'glow'])).toEqual(['✓ Rainbow glints', '✓ Glowing walls'])
+    expect(marked(['powder', 'glints', 'drift', 'glow'])).toContain('✓ All four')
+  })
+
   it('starts a level from its card, but not a locked one', () => {
     const buttons = layoutPanel({ ...createMenu(), page: 'levels', progress: fresh })
     const card = (name: string) => buttons.find(({ label }) => label === name)!

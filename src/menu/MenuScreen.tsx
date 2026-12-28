@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { levelOf } from '../levels/levels'
+import { EFFECTS } from '../lab/snowLab'
 import { SPOTS } from '../levels/spots'
 import { nextLevel, starCount } from '../levels/progress'
 import { POWERS } from '../powers/powers'
 import { STARS, type StarId } from '../quests/stars'
 import { COMFORTS } from '../xr/comfort'
-import { characterCards, COMFORT_WORDS, HELP, levelCards, type MenuAction, type MenuState, openLevel, suggestedLevel } from './menu'
+import { characterCards, COMFORT_WORDS, HELP, levelCards, type MenuAction, type MenuState, openLevel, SNOW_WORDS, suggestedLevel } from './menu'
 
 const picture = (file: string) => `${import.meta.env.BASE_URL}title/${file}`
 
@@ -65,11 +66,12 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
         </>
       )}
 
-      {(page === 'levels' || page === 'characters' || page === 'help' || page === 'spots' || page === 'comfort') && (
+      {(page === 'levels' || page === 'characters' || page === 'help' || page === 'spots' || page === 'comfort' || page === 'snow') && (
         <header className="menu-head">
           <button ref={firstRef} type="button" className="menu-btn" onClick={go(page === 'spots' ? 'levels' : 'title')}>Back</button>
-          <h1>{{ levels: 'Levels', characters: 'Characters', help: 'Controls', comfort: 'VR comfort', spots: levelOf(menu.level).name }[page]}</h1>
+          <h1>{{ levels: 'Levels', characters: 'Characters', help: 'Controls', comfort: 'VR comfort', snow: 'Snow lab', spots: levelOf(menu.level).name }[page]}</h1>
           <span className="menu-total"><span className="stars"><span className="lit">★</span></span> {starCount(progress)}</span>
+          {menu.testing && page !== 'snow' && <button type="button" className="menu-btn vr" onClick={go('snow')}>Snow lab</button>}
           {resume}
         </header>
       )}
@@ -140,6 +142,28 @@ export function MenuScreen({ menu, onAct, onEnterVr, problem }: MenuScreenProps)
               {menu.comfort === id && '✓ '}{name}<small>{words}</small>
             </button>
           ))}
+        </div>
+      )}
+
+      {page === 'snow' && (
+        <div className="menu-choices">
+          <p>{SNOW_WORDS}</p>
+          {EFFECTS.map(({ id, name, words }) => (
+            <button
+              key={id}
+              type="button"
+              className={`menu-btn ${menu.snow.includes(id) ? 'main' : ''}`}
+              aria-pressed={menu.snow.includes(id)}
+              onClick={() => onAct({ type: 'snow', what: id })}
+            >
+              {menu.snow.includes(id) && '✓ '}{name}<small>{words}</small>
+            </button>
+          ))}
+          <div className="menu-row">
+            <button type="button" className="menu-btn" onClick={() => onAct({ type: 'snow', what: 'all' })}>All four</button>
+            <button type="button" className="menu-btn" onClick={() => onAct({ type: 'snow', what: 'none' })}>None</button>
+            <button type="button" className="menu-btn" onClick={go('levels')}>Levels</button>
+          </div>
         </div>
       )}
 

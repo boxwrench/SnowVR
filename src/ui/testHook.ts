@@ -1,3 +1,4 @@
+import type { SnowLab } from '../lab/snowLab'
 import type { PowerId } from '../snow/snowShape'
 
 export interface SnowTestHook {
@@ -36,6 +37,8 @@ export interface SnowTestHook {
   callout(): string | null
   /** What the player hears: files ready, effects started, and music levels. */
   sounds(): { state: string; ready: number; started: number; music: { ride: number; village: number } }
+  /** Playtest mode: which better-snow ideas are in view, and what each side costs. */
+  snowLab(): SnowLab
   /** The riding line's x at a distance down the run. */
   lineAt(z: number): number
 }

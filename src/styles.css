@@ -133,6 +133,23 @@ html, body, #root {
   cursor: default;
 }
 
+/* Playtest mode: which snow is in view */
+.lab-badge {
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(92vw, 620px);
+  padding: 10px 18px;
+  color: var(--text-dim);
+  font: 600 0.9rem/1.5 var(--font-main);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lab-badge span,
+.lab-badge small { display: block; }
+.lab-badge .lit { color: #ffe45c; }
+
 /* Stars of the run */
 .quest-bar {
   top: 20px;

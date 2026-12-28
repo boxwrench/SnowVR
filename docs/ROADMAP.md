@@ -19,6 +19,8 @@ A baseline, before anything new is added. Use the table in the playtest notes.
 - [ ] Boulder Canyon, Glacier Gulch and The Snow Monster, which have not been checked on a Quest.
 - [ ] The Big Mountain with all twelve penguins.
 - [ ] Turning right round with Comfort set to Blink, then to Steady. Which should be the default?
+- [ ] The [snow lab](DEVICE_TESTING.md#snow-lab): each idea alone, then together. Which are worth keeping,
+      which cost frames, and does blowing snow bother anyone who gets queasy?
 - [ ] Is the ice comfortable, are boulders seen in time, and is the monster exciting, not frightening?
 
 ### 2. A penguin wave

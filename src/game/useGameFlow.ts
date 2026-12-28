@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { commitCourse } from '../course/courseMap'
 import { COURSE } from '../course/courseProfile'
 import { COURSES, type CourseId } from '../course/courses'
+import { chooseSnow, getSnowLab, startSnow, subscribeSnowLab } from '../lab/snowLab'
 import { bakeGently } from '../levels/bakeGently'
 import { type LevelId, levelOf } from '../levels/levels'
 import { chooseRider, earnStar, finishLevel, learnedPowers, loadProgress, newRider, nextLevel, type Progress, riderOf, saveProgress } from '../levels/progress'
@@ -16,7 +17,9 @@ import { type ComfortId, loadComfort, saveComfort } from '../xr/comfort'
 const QUERY = new URLSearchParams(window.location.search)
 export const DEV = QUERY.get('dev') === '1'
 /** `?test` opens every level, character and power, and saves nothing. */
-const TESTING = QUERY.has('test')
+export const TESTING = QUERY.has('test')
+/** `?test&snow=powder,glints` arrives with those better-snow ideas switched on. */
+if (TESTING) startSnow(QUERY.get('snow'))
 /** `?dev=1&panel=1` shows the headset's menu on an ordinary screen. */
 export const SHOW_PANEL = DEV && QUERY.get('panel') === '1'
 /** `?dev=1&level=mountain` goes straight there, which the browser tests do. */
@@ -69,6 +72,7 @@ export function useGameFlow(onTeach: (power: Power) => void) {
   const [menu, setMenu] = useState<MenuState | null>(() => (STRAIGHT_TO === 'mountain' ? null : createMenu(progressRef.current, TESTING)))
   const [numbers, setNumbers] = useState(DEV)
   const [comfort, setComfort] = useState(readComfort)
+  const snow = useSyncExternalStore(subscribeSnowLab, () => getSnowLab().chosen)
   const [run, setRun] = useState<Run>({ level: 'mountain', count: 0 })
   const [course, setCourse] = useState<CourseId>('mountain')
   const startingRef = useRef(false)
@@ -116,7 +120,8 @@ export function useGameFlow(onTeach: (power: Power) => void) {
     else if (action.type === 'comfort') {
       writeComfort(action.comfort)
       setComfort(action.comfort)
-    } else if (action.type === 'resume') setMenu(null)
+    } else if (action.type === 'snow') chooseSnow(action.what)
+    else if (action.type === 'resume') setMenu(null)
     else if (action.type === 'ride') {
       keep(chooseRider(progressRef.current, action.character))
       setMenu((now) => now && { ...now, progress: progressRef.current })
@@ -153,6 +158,6 @@ export function useGameFlow(onTeach: (power: Power) => void) {
     stars: () => progressRef.current.stars[run.level] ?? [],
   }), [run.level])
 
-  const shown = useMemo(() => menu && { ...menu, numbers, comfort }, [comfort, menu, numbers])
+  const shown = useMemo(() => menu && { ...menu, numbers, comfort, snow }, [comfort, menu, numbers, snow])
   return { menu: shown, numbers, comfort, character: riderOf(progress), run, course, playing, learned, act, toggleMenu, keepStar, runOver }
 }

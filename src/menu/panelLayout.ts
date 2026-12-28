@@ -1,5 +1,6 @@
 import { nextLevel, starCount } from '../levels/progress'
 import { levelOf } from '../levels/levels'
+import { EFFECTS } from '../lab/snowLab'
 import type { StarId } from '../quests/stars'
 import { SPOTS } from '../levels/spots'
 import { POWERS } from '../powers/powers'
@@ -80,7 +81,7 @@ export function layoutPanel(state: MenuState): PanelButton[] {
         label: one.name, detail: one.words, picture: `${one.id}.jpg`, stars, locked,
         action: locked === null ? openLevel(state, one.id) : null,
       }))),
-      ...bottomRow([...resume, to('Back', 'title')]),
+      ...bottomRow([...resume, ...(state.testing ? [to('Snow lab', 'snow')] : []), to('Back', 'title')]),
     ]
   }
   if (page === 'characters') {
@@ -99,7 +100,7 @@ export function layoutPanel(state: MenuState): PanelButton[] {
         label: spot.name, detail: POWERS.find(({ id }) => id === spot.power)?.name, action: { type: 'play' as const, level, from: spot },
       }))),
       ...bottomRow([
-        ...resume, to('Levels', 'levels'), to('Characters', 'characters'),
+        ...resume, to('Levels', 'levels'), to('Characters', 'characters'), to('Snow lab', 'snow'),
         { label: state.numbers ? 'Hide numbers' : 'Show numbers', look: 'plain', action: { type: 'numbers' } },
       ]),
     ]
@@ -113,6 +114,23 @@ export function layoutPanel(state: MenuState): PanelButton[] {
         action: { type: 'comfort' as const, comfort: id }, x: GAP, y: top + i * (height + GAP), width: PANEL_WIDTH - GAP * 2, height,
       })),
       ...bottomRow([...resume, to('Back', 'title')]),
+    ]
+  }
+  if (page === 'snow') {
+    const top = 190
+    const width = (PANEL_WIDTH - GAP * 3) / 2
+    const height = (PANEL_HEIGHT - top - ROW_HEIGHT - GAP * 4) / 3
+    const all = state.snow.length === EFFECTS.length
+    return [
+      ...[
+        ...EFFECTS.map(({ id, name, words }) => ({ name, detail: words, on: state.snow.includes(id), what: id })),
+        { name: 'All four', detail: 'Everything at once', on: all, what: 'all' as const },
+        { name: 'None', detail: 'The snow as it is today', on: state.snow.length === 0, what: 'none' as const },
+      ].map(({ name, detail, on, what }, i) => ({
+        label: on ? `✓ ${name}` : name, detail, look: on ? 'main' as const : 'plain' as const, action: { type: 'snow' as const, what },
+        x: GAP + (i % 2) * (width + GAP), y: top + Math.floor(i / 2) * (height + GAP), width, height,
+      })),
+      ...bottomRow([...resume, to('Levels', 'levels'), to('Back', 'title')]),
     ]
   }
   if (page === 'help') return bottomRow([...resume, to('Back', 'title')])
