@@ -228,15 +228,24 @@ async function turnAbout(page, name) {
   await playing(page, 'bowl')
   await page.evaluate(() => {
     window.__views = [window.__snowvr.view()]
-    window.__watch = setInterval(() => window.__views.push(window.__snowvr.view()), 2)
+    // Once in every frame of the headset: a timer can miss the white one on a busy machine.
+    const session = window.__headset.activeSession
+    window.__watching = true
+    const look = () => {
+      if (!window.__watching) return
+      window.__views.push(window.__snowvr.view())
+      session.requestAnimationFrame(look)
+    }
+    session.requestAnimationFrame(look)
   })
   await page.keyboard.down('d')
   await page.waitForFunction(() => Math.abs(window.__snowvr.rider().heading) > 2.6, null, { timeout: SLOWEST })
   await page.keyboard.up('d')
   await play(page, 1.5)
   return page.evaluate(() => {
-    clearInterval(window.__watch)
+    window.__watching = false
     const views = window.__views
+    if (views.length < 20) throw new Error(`only ${views.length} views were seen`)
     const steps = views.slice(1).map(({ yaw, veil }, i) => ({ step: Math.abs(yaw - views[i].yaw), veil }))
     return { jumps: steps.filter(({ step }) => step > 0.3), whitest: Math.max(...views.map(({ veil }) => veil)), end: views.at(-1), heading: window.__snowvr.rider().heading }
   })
@@ -458,8 +467,17 @@ const SCENARIOS = {
   async title(page) {
     const link = page.getByRole('link', { name: 'GitHub' })
     assert(await link.getAttribute('href') === 'https://github.com/boxwrench/SnowVR', 'the title should link to the project')
+    // The window without a graphics card is smaller than any phone, so use the sizes people have.
+    const usual = page.viewportSize()
+    for (const [width, height] of [[1280, 720], [390, 844], [844, 390]]) {
+      await page.setViewportSize({ width, height })
+      const box = await link.boundingBox()
+      assert(box && box.height >= 44 && box.y + box.height <= height, `at ${width} x ${height} the link should be in sight and easy to tap: ${JSON.stringify(box)}`)
+    }
+    await page.setViewportSize(usual)
+    await link.scrollIntoViewIfNeeded()
     const box = await link.boundingBox()
-    assert(box && box.height >= 44 && box.y + box.height <= page.viewportSize().height, `the link should be in sight and easy to tap: ${JSON.stringify(box)}`)
+    assert(box && box.y >= 0 && box.y + box.height <= usual.height + 1, `the link should be a scroll away in a tiny window: ${JSON.stringify(box)}`)
     await play(page, 0.3)
   },
   async levels(page) {
