@@ -113,6 +113,10 @@ occlusion, and light passing through thin edges. `SnowMaterial.ts` adds:
 - rivers of glacier ice with a bright rim, and pale scored grooves where Carve has cut them (`riverGlow` in `iceChunk.ts`);
 - the rider's long shadow.
 
+In playtest mode the [snow lab](DEVICE_TESTING.md#snow-lab) can add three more, each behind a uniform that is 0 in the
+ordinary game: `uGlints` colours the sparkle, `uDrift` slides thin streamers of snow downwind, and `uGlow` lets
+sunlight through raised snow. `uPowder`, in `SnowSpray.tsx`, gives the spray its billows and clumps.
+
 Every pattern is a function of world position. Nothing may depend on screen
 position: it would slide as the head turns and differ between the eyes.
 

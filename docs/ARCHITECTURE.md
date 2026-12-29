@@ -22,6 +22,7 @@
 - `src/xr/store.ts` defines a deliberately small immersive-VR feature set. It disables unsolicited session offers and unused AR features, requests layers, sets fixed foveation to `0.5`, and selects 72 Hz when the runtime exposes it.
 - Native WebXR always takes priority. The IWER Quest emulator is opt-in during development with `?emulate=1`; it is never force-installed over a connected headset.
 - `SnowSurferController.tsx` reads input, steps the rider, and moves the chase camera. `terrainAim.ts` finds where the controller points on the snow.
+- `comfort.ts` decides how the view in a headset comes round after a turn: Smooth, Blink or Steady. The choice is saved apart from progress.
 - Reaching the finish fades to white, goes back to the start (`runCycle.ts`), and opens the results.
 
 ## The course
@@ -33,6 +34,7 @@
 - A course's `ice` stretches are rivers of glacier ice. `RideSurface` tells the rider how `slick` the ground is and how much of a carved `groove` it holds: slick ice grips and pushes weakly, a groove grips hard and speeds the board along it. `Caster.ts` cuts Carve shallow there, so grooves are never ramps.
 - `boardPose.ts` lays the drawn board across the snow under its nose and tail.
 - `characters.ts` lists the riders as data: name, stars, model and perk. Perks change speed, jump, ice or Push a little, never enough to pass an obstacle without a power: `FASTEST` in `riderMotion.ts` caps everyone just below the speed at which a jump would carry over the big chasm.
+- `rig.ts` says where each model bends, and `RiderCharacter.tsx` gives it joints when it loads. `pose.ts` works out each frame what the body should do, including grabs and signature tricks, and `poseBody.ts` bends the model to match. None of it affects the ride.
 - `RideSurface.ts` joins the snow, the solid scenery, and `IceRibbon.ts`, the ice pieces that hang over gaps.
 
 ## Levels, stars and menus
@@ -40,6 +42,12 @@
 - `levels.ts` says which course each level uses, the power it teaches, and its trick. `progress.ts` holds the rules for unlocking, and saves to `localStorage`.
 - `quests.ts` watches a run for its three stars. `QuestKeeper.tsx` draws the tape and passes each star on as it is earned. `tapePointer.ts` works out which way the tape is for a character who can tell, and `TapeArrow.tsx` floats an arrow over them, in the world and not on the view.
 - `menu.ts` holds what the menus say. `MenuScreen.tsx` shows it as a page; `MenuPanel.tsx` draws it on a floating panel in a headset, laid out by `panelLayout.ts`.
+
+## Playtest mode and the snow lab
+
+- `?test` opens everything and saves no progress. `spots.ts` lists the places each level offers.
+- `src/lab/snowLab.ts` holds which snow effects are in the mix and which side is in view. The effects read shared 0 or 1 uniforms, `LAB_UNIFORMS`, so a flip rebuilds nothing. `SnowLabBench.tsx` listens for the flip and times each side; `gpuTimer.ts` asks the graphics chip, where the browser allows it.
+- Blowing snow off crests (`Spindrift.tsx`), the bench and its badge exist only in playtest mode.
 
 ## Powers
 
@@ -69,8 +77,8 @@
 
 ## Effects, audio, and UI
 
-- `tricks.ts` turns the drawn penguin and board in the air; the ride itself is unaffected. `PraiseBurst` draws the rainbow and stickers.
-- `CastAura` draws a power's flames or sparkles on the penguin: 150 points moved entirely by the vertex shader.
+- `tricks.ts` turns the drawn rider and board in the air; the ride itself is unaffected. `PraiseBurst` draws the rainbow and stickers.
+- `CastAura` draws a power's flames or sparkles on the rider: 150 points moved entirely by the vertex shader.
 - Falling snow uses 1,200 CPU-updated points. The board and the powers throw powder from `SprayPool`, a fixed set of 900 particles, and big casts throw solid chunks.
 - The snow terrain material is a non-raw `ShaderMaterial` that includes `tonemapping_fragment`, `colorspace_fragment`, and `fog_fragment` in the same order as Three.js built-in materials. Without those includes the terrain bypasses ACESFilmic tone mapping and sRGB encoding while every other object receives both.
 - Sky, fog, sun, and peak values come from `src/environment/atmosphereConfig.ts`. The sun sits 18 degrees up, ahead and to one side of downhill. `snowLightingChunk.ts` holds the lighting shared by the patch, the far ground, the peaks, and the spray.
@@ -104,7 +112,6 @@
 | Far ground | 32,457 vertices, 1 draw call |
 | Peaks | 2 rings, 2 draw calls, own haze |
 | Board spray | 900 points |
-| Rider character | Draw calls recorded in the v0.2 benchmark; largest single addition in this release |
 | Release gate | p95 frame time < 13.5 ms in all three benchmark scenes |
 
 Run `npm run validate` before deployment. It performs the TypeScript check, unit tests, and the production Vite build. Then run `npm run test:browser`, which plays the built game in a real browser and fails on any shader or console error. Deployment runs both.

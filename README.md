@@ -6,9 +6,9 @@
 
 **🌐 Play it now:** [`https://boxwrench.github.io/SnowVR/`](https://boxwrench.github.io/SnowVR/)
 
-[![A penguin raises a ramp, freezes powder, blasts a snow wall, carves a gully and flips over a chasm](docs/demo-preview.webp)](https://boxwrench.github.io/SnowVR/demo.mp4)
+[![Jumps, an ice bridge, rolling boulders, riders' tricks and a living avalanche](docs/demo-preview.webp)](https://boxwrench.github.io/SnowVR/demo.mp4)
 
-**▶️ [Watch the 60-second demo](https://boxwrench.github.io/SnowVR/demo.mp4)**, with sound: one run from the summit to the village, using all four powers.
+**▶️ [Watch the 55-second trailer](https://boxwrench.github.io/SnowVR/demo.mp4)**, with sound: all six levels, all six riders, and the trick each of them invented.
 
 ---
 
@@ -16,16 +16,18 @@
 
 | | |
 |---|---|
-| ![A penguin sails over a chasm on a rainbow while an eagle passes](docs/stills/powder-bowl.jpg) | ![An arctic fox crosses a chasm on a bridge of ice she has just frozen](docs/stills/pillow-woods.jpg) |
-| **Powder Bowl:** off a ramp and over the gap | **Pillow Woods:** freeze a bridge and ride it |
-| ![A polar bear rides a winding orange gorge as a boulder rolls past](docs/stills/boulder-canyon.jpg) | ![A Push blasts a path through a wall of snow full of boulders](docs/stills/canyon-wall.jpg) |
+| ![A penguin turns upside down over the snow, trailing a rainbow](docs/stills/powder-bowl.jpg) | ![An arctic fox crosses a chasm on a bridge of ice she has just frozen](docs/stills/pillow-woods.jpg) |
+| **Powder Bowl:** a backflip off the big jump | **Pillow Woods:** freeze a bridge and ride it |
+| ![A polar bear rides a winding orange gorge as a boulder rolls towards him](docs/stills/boulder-canyon.jpg) | ![A Push blasts a path through a wall of snow full of boulders](docs/stills/canyon-wall.jpg) |
 | **Boulder Canyon:** dodge the boulders, or Push them | **Boulder Canyon:** blast through the walls |
-| ![A snow hare rides a pale groove carved in a turquoise river of ice, under the northern lights](docs/stills/glacier-gulch.jpg) | ![A polar bear carves a frozen bend between blue glacier cliffs](docs/stills/glacier-canyon.jpg) |
+| ![A snow hare carves a pale groove down a turquoise river of ice](docs/stills/glacier-gulch.jpg) | ![A polar bear throws up snow on a frozen bend between blue glacier cliffs](docs/stills/glacier-canyon.jpg) |
 | **Glacier Gulch:** the ice is slick, so carve a line | **Glacier Gulch:** down the blue canyon |
-| ![The snow monster looms over a wall of snow, roaring](docs/stills/snow-monster.jpg) | ![Its shadow and glowing eyes slide past the rider as an avalanche curls in from both sides](docs/stills/avalanche.jpg) |
-| **The Snow Monster:** Push it off its wall | **The Snow Monster:** do not stop |
-| ![A snow hare leads twelve penguins under arches of ice](docs/stills/big-mountain.jpg) | ![The character screen, with six riders to choose](docs/stills/characters.jpg) |
+| ![The snow monster looms over a wall of snow, eyes glowing](docs/stills/snow-monster.jpg) | ![Seen from ahead, a penguin flees an avalanche with a roaring face](docs/stills/avalanche.jpg) |
+| **The Snow Monster:** Push it off its wall | **The Snow Monster:** what is behind you |
+| ![A snow hare leads twelve penguins under arches of ice, leaving a rainbow trail](docs/stills/big-mountain.jpg) | ![The character screen, with six riders to choose](docs/stills/characters.jpg) |
 | **The Big Mountain:** all twelve penguins, and their trail | **Characters:** earned with stars |
+| ![The title screen: a neon penguin with ice in one hand and fire in the other](docs/stills/title.jpg) | ![The level screen, with six levels and the stars won on each](docs/stills/levels.jpg) |
+| **The title screen** | **Levels:** three stars on each |
 
 ---
 
@@ -45,7 +47,7 @@
 | **Right B** | Next power |
 | **Left X / Y** | Menu |
 
-If turning makes you queasy, choose **Comfort** in the menu. **Smooth** swings the view round behind you, **Blink** moves it there in a soft white blink, and **Steady** always faces down the mountain.
+If turning makes you queasy, choose **VR comfort** in the menu. **Smooth** swings the view round behind you, **Blink** moves it there in a soft white blink, and **Steady** always faces down the mountain.
 
 ### Desktop
 | Input | Action |
@@ -108,6 +110,8 @@ Get off a ramp and turn over: a flip, a spin, or both at once. Hold the button t
 
 One turn and your rider grabs the board. Two, or a flip and a spin together, and it comes off their feet for a trick nobody else does: Kelly's belly slide, Tiffany's baton twirl, Cody's kickflip, Travis's air guitar, Chad's handstand and Kevin's helicopter.
 
+![The six riders in the air, each doing their own trick](docs/stills/tricks.jpg)
+
 ---
 
 ## 🏗️ Technical Architecture
@@ -118,6 +122,7 @@ One turn and your rider grabs the board. Two, or a flip and a spin together, and
 - **One Baked Course:** A 600 m heightmap holds the ground, drifts, powder depth, and the trees and rocks, for both drawing and riding.
 - **3rd-Person VR Chase Rig:** Trailing horizon-stable camera tracking (`<XROrigin>`) following rider position and heading smoothly while preserving free 360° VR head-look.
 - **Scenery in Code:** Pines, canyon rock, ice arches, igloos, animals and rescued penguins are built from simple shapes, one draw call for each kind. The riders are 3D models.
+- **Riders That Move:** Each 3D model is given joints when it loads. Knees soak up bumps, arms balance, heads look into turns, and hands reach for the board in a trick.
 - **Sound:** Recorded music and effects, with wind and board noise synthesised from your speed (`src/audio`).
 - **Low Sun and Long Shadows:** An 18° sun, blue shade, sunlit peaks, and a heightfield shadow pass that includes everything you carve or raise. All of it resolves from `atmosphereConfig.ts`.
 - **Snow That Behaves Like Snow:** Loose piles slide to a natural angle, powder flies off the outside of a turn, and ripples, grain, and sparkle are fixed to the ground.
@@ -143,7 +148,16 @@ npm run build       # Production build
 npm run validate    # Type checking, unit tests, and production build
 npm run test:browser # Plays the built game in a real browser (run after a build)
 node tests/browser/perf.mjs # Measures frame cost along the run (run after a build)
+node tests/browser/snowLab.mjs # Compares the cost of the snow lab's effects (run after a build)
 ```
+
+### Playtest mode
+
+Add `?test` to the game's address to open every level, rider and power, and to go straight to any jump, gap or wall. Nothing is saved, so real progress is safe. Its **Snow lab** compares four ideas for better snow with today's while you ride: billowing powder, rainbow glints, blowing snow and glowing walls. See [playtest mode](docs/DEVICE_TESTING.md#playtest-mode).
+
+### More documentation
+
+[Architecture](docs/ARCHITECTURE.md) · [Snow and shaders](docs/SHADERS.md) · [Deployment](docs/DEPLOYMENT.md) · [Changelog](CHANGELOG.md)
 
 Physical Meta Quest setup and the native-device test gates are documented in
 [`docs/DEVICE_TESTING.md`](docs/DEVICE_TESTING.md).
@@ -152,7 +166,7 @@ Physical Meta Quest setup and the native-device test gates are documented in
 
 ## 🗺️ What's Next
 
-A playground for trying a line again and again, and penguins that celebrate your tricks: see the [roadmap](docs/ROADMAP.md).
+Better snow, once the snow lab has been ridden in a headset, a playground for trying a line again and again, and penguins that celebrate your tricks: see the [roadmap](docs/ROADMAP.md).
 
 ---
 
@@ -170,6 +184,8 @@ A playground for trying a line again and again, and penguins that celebrate your
 SnowVR was heavily inspired by the exceptional work of [**Noniv**](https://github.com/Noniv) and their project [**`Noniv/snowflow_demo`**](https://github.com/Noniv/snowflow_demo) (released under the [MIT License](https://github.com/Noniv/snowflow_demo/blob/main/LICENSE)). 
 
 `snowflow_demo` demonstrated state-of-the-art procedural WebGPU snow rendering, multi-channel toroidal FBO deformation, anisotropic slump diffusion, and elemental landscape manipulation without pre-authored texture or mesh assets. SnowVR adapts these concepts into a 3rd-person WebXR VR experience tailored for Meta Quest 3 using Three.js and React Three Fiber.
+
+The ideas in the snow lab come from the snow in [**`dxu/wobble-fx`**](https://github.com/dxu/wobble-fx) (MIT License). The code is SnowVR's own.
 
 ---
 

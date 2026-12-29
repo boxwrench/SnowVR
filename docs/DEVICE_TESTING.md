@@ -71,6 +71,8 @@ each. It stays up when numbers are shown.
 - `?test&snow=powder` arrives with one on. The names are `powder`, `glints`, `drift`, `glow` and `all`.
 - `node tests/browser/snowLab.mjs` compares the cost of each on this computer; `PICTURES=1` takes pictures.
 
+![Today's snow on the left; billowing powder, rainbow glints, blowing snow, glowing walls and all four on the right](stills/snow-lab.jpg)
+
 The places are listed in `src/levels/spots.ts`. A test fails if a course gains a feature that no
 place leads to.
 
@@ -80,7 +82,7 @@ Verify these interactions with both controllers awake:
 
 - Left thumbstick steers and drives forward/backward.
 - Left trigger, left grip, or Space boosts.
-- In the air, a fresh pull of the left trigger flips and the left grip spins. Only the penguin turns, never the view.
+- In the air, a fresh pull of the left trigger flips and the left grip spins. Only the rider turns, never the view.
 - Pulling the right trigger casts Raise or Push at once. Sweeping up while it is
   held makes the ramp bigger. Riding alone never casts.
 - Holding the right trigger paints with Carve and Freeze.
@@ -88,8 +90,10 @@ Verify these interactions with both controllers awake:
   Freeze. B steps to the next one. Powers not learned yet are skipped.
 - A jumps. Pressing just before landing counts.
 - X or Y opens the menu, which floats in front: point and pull the right trigger.
-- The view turns gently behind the rider, stays still while weaving, and fades
-  briefly when a fallen rider is put back.
+- With Comfort set to Smooth, the view turns gently behind the rider and stays still
+  while weaving. Blink holds still, then moves behind the rider in a soft white blink.
+  Steady always faces down the mountain.
+- The view fades briefly when a fallen rider is put back.
 - The outline on the snow shows where the cast will land.
 - Casting produces throttled right-controller haptics.
 - Disconnecting or ending the XR session clears casting state.

@@ -18,6 +18,10 @@
   off their feet for a trick of their own: Kelly's belly slide, Tiffany's baton twirl, Cody's
   kickflip, Travis's air guitar, Chad's handstand and Kevin's helicopter. Each has its own word.
 
+### Changed
+
+- A new trailer and stills on the project page, showing every level, rider and trick.
+
 ## [0.4.0] - 2026-12-25
 
 SnowVR becomes an adventure: five levels that each ride differently, stars to earn, and
